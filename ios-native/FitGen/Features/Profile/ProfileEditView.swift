@@ -71,7 +71,7 @@ struct ProfileEditView: View {
             }
         }
         .screen()
-        .navigationTitle("Objetivos e dados")
+        .navigationTitle("OBJETIVOS E DADOS")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
     }
@@ -87,55 +87,55 @@ struct ProfileEditView: View {
                     Text("Masculino").tag("male")
                     Text("Feminino").tag("female")
                 }
-            } header: { Text("Dados físicos") }
+            } header: { Text("DADOS FÍSICOS").font(.inter(11, .semibold)).tracking(1.5).foregroundStyle(Theme.inkMuted) }
             .listRowBackground(Theme.card)
 
-            Section("Objetivo") {
+            Section(header: Text("Objetivo".uppercased()).font(.inter(11, .semibold)).tracking(1.5).foregroundStyle(Theme.inkMuted)) {
                 Picker("Objetivo", selection: $goal) { ForEach(Self.goals, id: \.0) { Text($0.1).tag($0.0) } }
                 Picker("Nível de atividade", selection: $activity) { ForEach(Self.activities, id: \.0) { Text($0.1).tag($0.0) } }
             }
             .listRowBackground(Theme.card)
 
-            Section("Dias disponíveis") {
+            Section(header: Text("Dias disponíveis".uppercased()).font(.inter(11, .semibold)).tracking(1.5).foregroundStyle(Theme.inkMuted)) {
                 ChipFlow(options: Self.days, selection: $selectedDays)
                     .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
                 field("Tempo por treino", text: $duration, unit: "min", decimal: false)
             }
             .listRowBackground(Theme.card)
 
-            Section("Equipamentos disponíveis") {
+            Section(header: Text("Equipamentos disponíveis".uppercased()).font(.inter(11, .semibold)).tracking(1.5).foregroundStyle(Theme.inkMuted)) {
                 ChipFlow(options: Self.equipment, selection: $selectedEquipment)
                     .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
             }
             .listRowBackground(Theme.card)
 
-            Section("Lesões e limitações (opcional)") {
+            Section(header: Text("Lesões e limitações (opcional)".uppercased()).font(.inter(11, .semibold)).tracking(1.5).foregroundStyle(Theme.inkMuted)) {
                 TextField("Ex.: dor no joelho", text: $injuries, axis: .vertical).lineLimit(2...5)
             }
             .listRowBackground(Theme.card)
 
-            Section("Restrições alimentares (opcional)") {
+            Section(header: Text("Restrições alimentares (opcional)".uppercased()).font(.inter(11, .semibold)).tracking(1.5).foregroundStyle(Theme.inkMuted)) {
                 TextField("Ex.: sem lactose", text: $diet, axis: .vertical).lineLimit(2...5)
             }
             .listRowBackground(Theme.card)
 
             Section {
-                if let error { Text(error).foregroundStyle(Theme.calories).font(.footnote) }
+                if let error { Text(error).foregroundStyle(Theme.calories).font(.inter(12, relativeTo: .footnote)) }
                 Button {
                     Task { await save() }
                 } label: {
                     HStack {
                         Spacer()
-                        if busy { ProgressView().tint(.black) } else { Text("Salvar").bold() }
+                        if busy { ProgressView().tint(Theme.onAccent) } else { Text("Salvar").font(.inter(15, .semibold)) }
                         Spacer()
                     }
-                    .foregroundStyle(.black).padding(.vertical, 6)
+                    .foregroundStyle(Theme.onAccent).padding(.vertical, 8)
                 }
                 .disabled(busy)
-                .listRowBackground(Theme.volt)
+                .listRowBackground(Theme.accent)
             }
         }
-        .scrollContentBackground(.hidden)
+        .cinematicList()
         .scrollDismissesKeyboard(.interactively)
     }
 
@@ -147,7 +147,7 @@ struct ProfileEditView: View {
                 .keyboardType(decimal ? .decimalPad : .numberPad)
                 .multilineTextAlignment(.trailing)
                 .frame(maxWidth: 90)
-            Text(unit).foregroundStyle(Theme.secondary).frame(width: 36, alignment: .leading)
+            Text(unit).foregroundStyle(Theme.inkMuted).frame(width: 36, alignment: .leading)
         }
     }
 
@@ -214,16 +214,9 @@ struct ChipFlow: View {
         ProfileChipLayout(spacing: 8) {
             ForEach(options, id: \.0) { key, label in
                 let on = selection.contains(key)
-                Button {
+                CChip(title: label, selected: on) {
                     if on { selection.remove(key) } else { selection.insert(key) }
-                } label: {
-                    Text(label).font(.subheadline.weight(.medium))
-                        .padding(.horizontal, 14).padding(.vertical, 8)
-                        .foregroundStyle(on ? Color.black : Color.primary)
-                        .background(on ? Theme.volt : Theme.cardRaised, in: Capsule())
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -30,6 +30,7 @@ from app.modules.gamification.domain.user_streak import UserStreak
 from app.modules.communication.domain.notification import Notification
 from app.modules.communication.domain.feedback import Feedback
 from app.modules.communication.domain.device_token import DeviceToken
+from app.modules.communication.domain.notification_preference import NotificationPreference
 
 # Coach
 from app.modules.coach.domain.chat_message import ChatMessage

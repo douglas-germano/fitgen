@@ -20,11 +20,11 @@ struct ProgressPhotosCard: View {
                     HStack(spacing: 12) {
                         Image(systemName: "camera.fill")
                             .font(.title3)
-                            .foregroundStyle(Theme.voltText)
+                            .foregroundStyle(Theme.accent)
                             .frame(width: 44, height: 44)
-                            .background(Theme.cardRaised, in: Circle())
+                            .overlay(Circle().strokeBorder(Theme.borderControl))
                         Text("Registre sua evolução com fotos privadas")
-                            .font(.subheadline).foregroundStyle(Theme.secondary)
+                            .font(.inter(13, relativeTo: .subheadline)).foregroundStyle(Theme.inkMuted)
                             .multilineTextAlignment(.leading)
                     }
                 } else {
@@ -36,7 +36,7 @@ struct ProgressPhotosCard: View {
                             Color.clear.aspectRatio(3 / 4, contentMode: .fit)
                         }
                     }
-                    Text(summary).font(.footnote).foregroundStyle(Theme.secondary)
+                    Text(summary).font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted)
                 }
             }
         }
@@ -67,7 +67,7 @@ struct PhotoThumb: View {
                 AsyncImage(url: photo.imageURL) { phase in
                     switch phase {
                     case .success(let image): image.resizable().scaledToFill()
-                    case .failure: Image(systemName: "photo").foregroundStyle(Theme.secondary)
+                    case .failure: Image(systemName: "photo").foregroundStyle(Theme.inkMuted)
                     default: ProgressView()
                     }
                 }

@@ -32,32 +32,26 @@ struct HydrationView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: Theme.Space.six) {
                 todayCard
-                HStack(spacing: 12) {
-                    quick("Copo", "200 ml", "cup.and.saucer.fill") { await add(200) }
-                    quick("Garrafa", "500 ml", "waterbottle.fill") { await add(500) }
+                HStack(spacing: 10) {
+                    quick("Copo", "200 ml", "cup.and.saucer") { await add(200) }
+                    quick("Garrafa", "500 ml", "waterbottle") { await add(500) }
                     quick("Outra", "quantidade", "plus") { customText = ""; showCustom = true }
                 }
                 chartCard
-                Button { goalText = String(Int(goal)); showGoal = true } label: {
-                    Card {
-                        HStack {
-                            Image(systemName: "target").foregroundStyle(Theme.water)
-                            Text("Meta diária").foregroundStyle(.primary)
-                            Spacer()
-                            Text("\(Format.liters(goal)) L").foregroundStyle(Theme.secondary)
-                            Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(Theme.secondary)
-                        }
+                VGroup {
+                    VGroupRow("target", title: "Meta diária", value: "\(Format.liters(goal)) L") {
+                        goalText = String(Int(goal)); showGoal = true
                     }
                 }
-                .buttonStyle(.plain)
             }
             .padding(.horizontal, Theme.gutter)
-            .padding(.bottom, 24)
+            .padding(.top, Theme.Space.two)
+            .padding(.bottom, Theme.Space.eight)
         }
         .screen()
-        .navigationTitle("Hidratação")
+        .navigationTitle("HIDRATAÇÃO")
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.success, trigger: haptic)
         .refreshable { await reload() }
@@ -82,52 +76,76 @@ struct HydrationView: View {
     }
 
     private var todayCard: some View {
-        Card(title: "Hoje") {
-            HStack(spacing: 20) {
-                ZStack {
-                    Ring(progress: progress, color: Theme.water, lineWidth: 16)
-                    Image(systemName: "drop.fill").font(.title2).foregroundStyle(Theme.water)
-                }
-                .frame(width: 110, height: 110)
-                VStack(alignment: .leading, spacing: 4) {
-                    MetricValue(value: Format.liters(total), unit: "L", color: Theme.water, size: 34)
+        CPanel {
+            HStack(alignment: .center, spacing: Theme.Space.five) {
+                VStack(alignment: .leading, spacing: 6) {
+                    CEyebrow(text: "Hoje")
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(Format.liters(total)).font(.oswald(44, .bold)).foregroundStyle(Theme.ink).contentTransition(.numericText())
+                        Text("L").font(.oswald(20, .medium)).foregroundStyle(Theme.inkMuted)
+                    }
                     if goal > 0 {
-                        Text("de \(Format.liters(goal)) L · \(Int((progress * 100).rounded()))%")
-                            .font(.subheadline).foregroundStyle(Theme.secondary)
+                        HStack(spacing: 8) {
+                            CTrendBadge(text: "\(Int((progress * 100).rounded()))% da meta", up: true)
+                            Text("de \(Format.liters(goal)) L").font(.inter(12)).foregroundStyle(Theme.inkMuted)
+                        }
                     }
                 }
                 Spacer(minLength: 0)
+                ZStack {
+                    Ring(progress: progress, color: Theme.accent, lineWidth: 10)
+                    Image(systemName: "drop").font(.system(size: 26)).foregroundStyle(Theme.accent)
+                }
+                .frame(width: 96, height: 96)
             }
+            ProgressLine(progress: progress, color: Theme.accent)
         }
     }
 
     private func quick(_ title: String, _ subtitle: String, _ icon: String, action: @escaping () async -> Void) -> some View {
-        Button { Task { await action() } } label: {
-            Card {
-                Image(systemName: icon).font(.title3).foregroundStyle(Theme.water)
-                Text(title).font(.headline).foregroundStyle(.primary)
-                Text(subtitle).font(.caption).foregroundStyle(Theme.secondary)
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.group, style: .continuous)
+        return Button { Task { await action() } } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                Image(systemName: icon).font(.system(size: 20)).foregroundStyle(Theme.accent)
+                Text(title.uppercased()).font(.oswald(16, .semibold)).foregroundStyle(Theme.ink)
+                Text(subtitle).font(.inter(11)).foregroundStyle(Theme.inkMuted)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Theme.Space.three)
+            .background(Theme.surfaceCard, in: shape)
+            .overlay(shape.strokeBorder(Theme.borderControl))
+            .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScale())
         .disabled(busy)
     }
 
     private var chartCard: some View {
         let points = history.suffix(7).compactMap { p in p.day.map { (date: $0, liters: p.value / 1000) } }
-        return Card(title: "Últimos 7 dias") {
+        return CSection(title: "Últimos 7 dias") {
             if points.isEmpty {
-                Text("Sem registros ainda.").foregroundStyle(Theme.secondary).frame(maxWidth: .infinity, minHeight: 80)
+                Text("Sem registros ainda.").font(.inter(13)).foregroundStyle(Theme.inkMuted).frame(maxWidth: .infinity, minHeight: 80)
             } else {
                 Chart(points, id: \.date) { p in
                     BarMark(x: .value("Dia", p.date, unit: .day), y: .value("Litros", p.liters))
-                        .foregroundStyle(Theme.water).cornerRadius(5)
+                        .foregroundStyle(Calendar.current.isDateInToday(p.date) ? Theme.accent : Theme.accentDim)
+                        .cornerRadius(6)
                     if goal > 0 {
                         RuleMark(y: .value("Meta", goal / 1000))
-                            .foregroundStyle(Theme.secondary.opacity(0.5)).lineStyle(StrokeStyle(lineWidth: 1, dash: [4]))
+                            .foregroundStyle(Theme.inkMuted.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 1, dash: [4]))
                     }
                 }
-                .chartXAxis { AxisMarks(values: .automatic(desiredCount: 7)) { _ in AxisValueLabel(format: .dateTime.weekday(.narrow)) } }
+                .chartXAxis {
+                    AxisMarks(values: .automatic(desiredCount: 7)) { _ in
+                        AxisValueLabel(format: .dateTime.weekday(.narrow)).foregroundStyle(Theme.inkMuted)
+                    }
+                }
+                .chartYAxis {
+                    AxisMarks { _ in
+                        AxisGridLine().foregroundStyle(Theme.borderSubtle)
+                        AxisValueLabel().foregroundStyle(Theme.inkMuted)
+                    }
+                }
                 .frame(height: 170)
             }
         }

@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>APIBaseURL</key>
+	<string>$(API_BASE_URL)</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>pt-BR</string>
 	<key>CFBundleDisplayName</key>
@@ -18,10 +20,6 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
-	<key>CFBundleVersion</key>
-	<string>$(CURRENT_PROJECT_VERSION)</string>
-	<key>APIBaseURL</key>
-	<string>$(API_BASE_URL)</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -33,24 +31,41 @@
 			</array>
 		</dict>
 	</array>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Fotografe a refeição para o Otto estimar as calorias.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>O FitGen lê seus passos e sua energia ativa para mostrar o resumo do dia.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>O FitGen salva seus treinos no app Saúde.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>O FitGen usa sua localização para medir o percurso, a distância e o ritmo das atividades ao ar livre.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Permita a localização em segundo plano para continuar medindo a atividade com a tela bloqueada.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>O FitGen usa sua localização para medir o percurso, a distância e o ritmo das atividades ao ar livre.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Escolha a foto da refeição para o Otto estimar as calorias.</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Inter-400.ttf</string>
+		<string>Inter-500.ttf</string>
+		<string>Inter-600.ttf</string>
+		<string>Inter-700.ttf</string>
+		<string>Oswald-500.ttf</string>
+		<string>Oswald-600.ttf</string>
+		<string>Oswald-700.ttf</string>
+	</array>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
 	</array>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Escolha a foto da refeição para o Otto estimar as calorias.</string>
-	<key>NSCameraUsageDescription</key>
-	<string>Fotografe a refeição para o Otto estimar as calorias.</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
@@ -60,10 +75,5 @@
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
-	<key>UIApplicationSceneManifest</key>
-	<dict>
-		<key>UIApplicationSupportsMultipleScenes</key>
-		<false/>
-	</dict>
 </dict>
 </plist>

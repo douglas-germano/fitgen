@@ -37,13 +37,13 @@ struct ProgressPhotosView: View {
                     comparison
                     grid
                 }
-                if let error { Text(error).font(.caption).foregroundStyle(Theme.calories) }
+                if let error { Text(error).font(.inter(11, relativeTo: .caption)).foregroundStyle(Theme.calories) }
             }
             .padding(.horizontal, Theme.gutter)
             .padding(.bottom, 24)
         }
         .screen()
-        .navigationTitle("Fotos de progresso")
+        .navigationTitle("FOTOS DE PROGRESSO")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -107,13 +107,14 @@ struct ProgressPhotosView: View {
             }
         } else {
             HStack(spacing: 10) {
-                Image(systemName: "rectangle.split.2x1").foregroundStyle(Theme.secondary)
+                Image(systemName: "rectangle.split.2x1").foregroundStyle(Theme.inkMuted)
                 Text("Tire outra foto de \(pose.label) para comparar")
-                    .font(.subheadline).foregroundStyle(Theme.secondary)
+                    .font(.inter(13, relativeTo: .subheadline)).foregroundStyle(Theme.inkMuted)
                 Spacer(minLength: 0)
             }
             .padding(16)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.borderSubtle))
         }
     }
 
@@ -128,10 +129,11 @@ struct ProgressPhotosView: View {
                 Text("\(title): \(selected.date.map(Format.dayMonth) ?? "—")")
                 Image(systemName: "chevron.down").font(.caption2.weight(.bold))
             }
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(.primary)
+            .font(.inter(12, .semibold, relativeTo: .footnote))
+            .foregroundStyle(Theme.ink)
             .frame(maxWidth: .infinity, minHeight: 36)
-            .background(Theme.card, in: Capsule())
+            .background(Theme.surfaceCard, in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.borderControl))
         }
     }
 
@@ -151,7 +153,7 @@ struct ProgressPhotosView: View {
                         }
                     }
                 } header: {
-                    Text(monthTitle(items.first?.date)).font(.cardTitle).foregroundStyle(.primary)
+                    Text(monthTitle(items.first?.date).uppercased()).font(.cSectionTitle).foregroundStyle(Theme.ink)
                 }
             }
         }
@@ -168,37 +170,37 @@ struct ProgressPhotosView: View {
 
     private var emptyState: some View {
         VStack(spacing: 18) {
-            Image(systemName: "camera.fill").font(.system(size: 40)).foregroundStyle(Theme.voltText)
-                .padding(.top, 24)
-            Text("Acompanhe sua evolução").font(.cardTitle).foregroundStyle(.primary)
-            Button {
+            CPhotoCard(title: "Sua evolução", category: "Fotos de progresso",
+                       caption: "Compare o antes e o agora lado a lado, sempre na mesma pose.",
+                       meta: "Privadas, só você vê", badge: "Novo", live: false, symbol: "camera", cover: "cover-costas",
+                       trailingSymbol: nil)
+                .padding(.top, Theme.Space.two)
+            Button("Tirar primeira foto") {
                 if CameraPicker.isAvailable { cameraOpen = true } else { showGallery = true }
-            } label: {
-                Text("Tirar primeira foto").font(.headline).foregroundStyle(.black)
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(Theme.volt, in: Capsule())
             }
+            .buttonStyle(.fitgenPrimary)
             VStack(alignment: .leading, spacing: 10) {
                 tip("figure.stand", "Use sempre a mesma pose")
                 tip("sun.max", "Mantenha a mesma luz")
                 tip("arrow.left.and.right", "Fique na mesma distância da câmera")
-                tip("lock.fill", "Suas fotos são privadas, só você vê")
+                tip("lock", "Suas fotos são privadas, só você vê")
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.borderSubtle))
         }
     }
 
     private func tip(_ icon: String, _ text: String) -> some View {
-        Label { Text(text).font(.subheadline).foregroundStyle(Theme.secondary) }
-            icon: { Image(systemName: icon).foregroundStyle(Theme.voltText).frame(width: 24) }
+        Label { Text(text).font(.inter(13, relativeTo: .subheadline)).foregroundStyle(Theme.inkMuted) }
+            icon: { Image(systemName: icon).foregroundStyle(Theme.accent).frame(width: 24) }
     }
 
     private var uploadingOverlay: some View {
         VStack(spacing: 10) {
             ProgressView()
-            Text("Enviando…").font(.footnote.weight(.semibold))
+            Text("Enviando…").font(.inter(12, .semibold, relativeTo: .footnote))
         }
         .padding(24)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))

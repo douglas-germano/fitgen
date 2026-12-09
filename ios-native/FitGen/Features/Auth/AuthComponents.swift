@@ -45,35 +45,30 @@ enum AuthValidation {
 
 // MARK: - Background
 
-/// Theme.background with slow-moving volt glows. Static when Reduce Motion is on.
+/// Cinematic backdrop: a warm cover photo at the top that fades into the near-black background.
+/// `intensity` sets how much of the photo shows (1 on the welcome screen, lower behind forms).
 struct AuthBackground: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var intensity: Double = 1
 
     var body: some View {
-        ZStack {
-            Theme.background
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
-                let t = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
-                GeometryReader { geo in
-                    ZStack {
-                        blob(Theme.volt, 0.34, size: geo.size.width * 0.9)
-                            .offset(x: -geo.size.width * 0.28 + sin(t * 0.35) * 40, y: -geo.size.height * 0.30 + cos(t * 0.30) * 36)
-                        blob(Theme.voltDeep, 0.26, size: geo.size.width * 0.8)
-                            .offset(x: geo.size.width * 0.34 + cos(t * 0.28) * 36, y: -geo.size.height * 0.08 + sin(t * 0.33) * 44)
-                        blob(Theme.voltLime, 0.20, size: geo.size.width * 0.7)
-                            .offset(x: -geo.size.width * 0.1 + sin(t * 0.25) * 50, y: geo.size.height * 0.36 + cos(t * 0.31) * 30)
+        GeometryReader { geo in
+            ZStack(alignment: .top) {
+                Theme.bg
+                Image("cover-fullbody")
+                    .resizable().scaledToFill()
+                    .frame(width: geo.size.width, height: geo.size.height * 0.62, alignment: .trailing)
+                    .clipped()
+                    .opacity(min(1, 0.35 + intensity * 0.65))
+                    .overlay {
+                        LinearGradient(stops: [.init(color: Theme.bg.opacity(0.35), location: 0),
+                                               .init(color: Theme.bg.opacity(0.2), location: 0.45),
+                                               .init(color: Theme.bg, location: 1)],
+                                       startPoint: .top, endPoint: .bottom)
                     }
-                    .frame(width: geo.size.width, height: geo.size.height)
-                }
             }
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
-    }
-
-    private func blob(_ color: Color, _ opacity: Double, size: CGFloat) -> some View {
-        Circle().fill(color.opacity(opacity * intensity)).frame(width: size, height: size).blur(radius: 70)
     }
 }
 
@@ -90,8 +85,8 @@ struct AuthField<Trailing: View>: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
-                .font(.body.weight(.medium))
-                .foregroundStyle(isFocused ? Theme.voltText : Theme.secondary)
+                .font(.inter(15, .medium, relativeTo: .body))
+                .foregroundStyle(isFocused ? Theme.accent : Theme.inkMuted)
                 .frame(width: 22)
                 .accessibilityHidden(true)
             TextField(placeholder, text: $text)
@@ -119,8 +114,8 @@ struct AuthPasswordField: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "lock")
-                .font(.body.weight(.medium))
-                .foregroundStyle(isFocused ? Theme.voltText : Theme.secondary)
+                .font(.inter(15, .medium, relativeTo: .body))
+                .foregroundStyle(isFocused ? Theme.accent : Theme.inkMuted)
                 .frame(width: 22)
                 .accessibilityHidden(true)
             Group {
@@ -131,7 +126,7 @@ struct AuthPasswordField: View {
             .autocorrectionDisabled()
             Button { visible.toggle(); Haptics.tap() } label: {
                 Image(systemName: visible ? "eye.slash" : "eye")
-                    .foregroundStyle(Theme.secondary)
+                    .foregroundStyle(Theme.inkMuted)
                     .frame(width: 32, height: 32)
                     .contentShape(Rectangle())
             }
@@ -145,10 +140,11 @@ extension View {
     fileprivate func authFieldChrome(focused: Bool, error: Bool) -> some View {
         self.padding(.horizontal, 16)
             .frame(minHeight: 54)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .font(.inter(15))
+            .background(Theme.surfaceCard, in: RoundedRectangle(cornerRadius: Theme.Radius.lg, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(error ? Theme.calories : focused ? Theme.volt.opacity(0.8) : Theme.separator.opacity(0.6), lineWidth: focused || error ? 1.5 : 1)
+                RoundedRectangle(cornerRadius: Theme.Radius.lg, style: .continuous)
+                    .strokeBorder(error ? Theme.danger : focused ? Theme.accent : Theme.borderControl, lineWidth: focused || error ? 1.5 : 1)
             )
             .animation(.easeOut(duration: 0.15), value: focused)
     }
@@ -158,7 +154,7 @@ struct AuthErrorLabel: View {
     var message: String
     var body: some View {
         Label(message, systemImage: "exclamationmark.circle.fill")
-            .font(.footnote)
+            .font(.inter(12, relativeTo: .footnote))
             .foregroundStyle(Theme.calories)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
@@ -176,7 +172,7 @@ struct AuthPrimaryButton: View {
         Button(action: action) {
             ZStack {
                 Text(title).opacity(loading ? 0 : 1)
-                if loading { ProgressView().tint(.black) }
+                if loading { ProgressView().tint(Theme.onAccent) }
             }
             .frame(minHeight: 52)
         }
@@ -194,15 +190,16 @@ struct AuthHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Image(systemName: icon)
-                .font(.system(size: 24, weight: .bold))
-                .foregroundStyle(.black)
-                .frame(width: 56, height: 56)
-                .background(Theme.voltGradient, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(Theme.accent)
+                .frame(width: 52, height: 52)
+                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.lg, style: .continuous).strokeBorder(Theme.accent))
                 .accessibilityHidden(true)
-            Text(title)
-                .font(.system(.largeTitle, design: .rounded).bold())
+            Text(title.uppercased())
+                .font(.cScreenTitle)
+                .foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
-            Text(subtitle).foregroundStyle(Theme.secondary)
+            Text(subtitle).font(.inter(15)).foregroundStyle(Theme.inkBody)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

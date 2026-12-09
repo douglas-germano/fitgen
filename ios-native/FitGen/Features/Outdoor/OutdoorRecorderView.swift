@@ -33,7 +33,7 @@ struct OutdoorRecorderView: View {
                 case .saving(let result):
                     VStack(spacing: 16) {
                         ProgressView().controlSize(.large)
-                        Text("Salvando \(result.kind.title.lowercased())…").foregroundStyle(Theme.secondary)
+                        Text("Salvando \(result.kind.title.lowercased())…").foregroundStyle(Theme.inkMuted)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity).screen()
                 case .done(let record):
@@ -90,7 +90,7 @@ struct OutdoorRecorderView: View {
             .overlay(alignment: .top) {
                 if tracker.weakSignal && tracker.phase == .recording {
                     Label("Sinal de GPS fraco", systemImage: "location.slash")
-                        .font(.footnote.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 6)
+                        .font(.inter(12, .semibold, relativeTo: .footnote)).padding(.horizontal, 12).padding(.vertical, 6)
                         .background(.ultraThinMaterial, in: Capsule()).padding(.top, 8)
                 }
             }
@@ -111,24 +111,24 @@ struct OutdoorRecorderView: View {
                 }
                 if !tracker.isAuthorized {
                     Text("Permita o acesso à localização para gravar o trajeto.")
-                        .font(.footnote).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
+                        .font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.center)
                 }
             } else {
                 liveStats
                 HStack(spacing: 12) {
                     if tracker.phase == .recording {
-                        bigButton("Pausar", color: Theme.protein, icon: "pause.fill") { tracker.pause() }
+                        bigButton("Pausar", color: Theme.accent, icon: "pause.fill", outline: true) { tracker.pause() }
                     } else {
                         bigButton("Retomar", color: tracker.kind.color, icon: "play.fill") { tracker.resume() }
                     }
-                    bigButton("Finalizar", color: Theme.calories, icon: "stop.fill") { confirmFinish = true }
+                    bigButton("Finalizar", color: Theme.accent, icon: "stop.fill") { confirmFinish = true }
                 }
             }
         }
         .padding(.horizontal, Theme.gutter)
         .padding(.top, 16)
         .padding(.bottom, 12)
-        .background(Theme.card.clipShape(UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28)).ignoresSafeArea(edges: .bottom))
+        .background(Theme.surfaceCard.clipShape(UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28)).ignoresSafeArea(edges: .bottom))
     }
 
     private var picker: some View {
@@ -137,10 +137,11 @@ struct OutdoorRecorderView: View {
                 let selected = tracker.kind == kind
                 Button { tracker.kind = kind } label: {
                     Label(kind.title, systemImage: kind.icon)
-                        .font(.system(.subheadline, design: .rounded).weight(.semibold))
-                        .foregroundStyle(selected ? .black : .primary)
-                        .frame(maxWidth: .infinity).padding(.vertical, 12)
-                        .background(selected ? kind.color : Theme.cardRaised, in: Capsule())
+                        .font(.inter(13, .semibold, relativeTo: .subheadline))
+                        .foregroundStyle(selected ? Theme.onAccent : Theme.ink)
+                        .frame(maxWidth: .infinity).frame(minHeight: 40)
+                        .background(selected ? Theme.accent : Theme.bg, in: Capsule())
+                        .overlay(Capsule().strokeBorder(selected ? .clear : Theme.borderControl))
                 }
                 .buttonStyle(.plain)
             }
@@ -151,7 +152,8 @@ struct OutdoorRecorderView: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let seconds = tracker.elapsed(at: context.date)
             VStack(spacing: 14) {
-                MetricValue(value: Format.clock(seconds), color: tracker.phase == .paused ? Theme.protein : .primary, size: 64)
+                Text(Format.clock(seconds)).font(.oswald(64, .bold)).monospacedDigit()
+                    .foregroundStyle(tracker.phase == .paused ? Theme.inkMuted : Theme.ink)
                 HStack {
                     liveStat("Distância", OutdoorFormat.km(tracker.meters), "km", tracker.kind.color)
                     if tracker.kind.usesSpeed {
@@ -161,7 +163,7 @@ struct OutdoorRecorderView: View {
                     }
                 }
                 if tracker.phase == .paused {
-                    Text("Pausado").font(.footnote.weight(.semibold)).foregroundStyle(Theme.protein)
+                    CStatusBadge(label: "Pausado", live: false)
                 }
             }
         }
@@ -169,38 +171,40 @@ struct OutdoorRecorderView: View {
 
     private func liveStat(_ title: String, _ value: String, _ unit: String, _ color: Color) -> some View {
         VStack(spacing: 2) {
-            Text(title.uppercased()).font(.caption.weight(.semibold)).foregroundStyle(Theme.secondary)
-            MetricValue(value: value, unit: unit, color: color, size: 34)
+            Text(title.uppercased()).font(.inter(10, .semibold)).tracking(1.5).foregroundStyle(Theme.inkMuted)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(value).font(.oswald(34, .semibold)).foregroundStyle(Theme.ink).monospacedDigit()
+                Text(unit).font(.oswald(14, .medium)).foregroundStyle(Theme.inkMuted)
+            }
         }
         .frame(maxWidth: .infinity)
     }
 
     private var permissionDenied: some View {
         VStack(spacing: 12) {
-            Image(systemName: "location.slash.fill").font(.largeTitle).foregroundStyle(Theme.calories)
-            Text("Sem acesso à localização").font(.headline)
+            Image(systemName: "location.slash").font(.largeTitle).foregroundStyle(Theme.accent)
+            Text("Sem acesso à localização").font(.inter(15, .semibold, relativeTo: .headline))
             Text("Ative a localização do FitGen em Ajustes para gravar seu trajeto.")
-                .font(.subheadline).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
-            bigButton("Abrir Ajustes", color: Theme.volt, icon: "gearshape.fill") {
+                .font(.inter(13, relativeTo: .subheadline)).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.center)
+            bigButton("Abrir Ajustes", color: Theme.accent, icon: "gearshape.fill") {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             }
         }
     }
 
-    private func bigButton(_ title: String, color: Color, icon: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: icon)
-                .font(.system(.headline, design: .rounded)).foregroundStyle(.black)
-                .frame(maxWidth: .infinity).padding(.vertical, 16)
-                .background(color, in: Capsule())
+    @ViewBuilder
+    private func bigButton(_ title: String, color: Color, icon: String, outline: Bool = false, action: @escaping () -> Void) -> some View {
+        if outline {
+            Button(action: action) { Label(title, systemImage: icon) }.buttonStyle(.fitgenOutline)
+        } else {
+            Button(action: action) { Label(title, systemImage: icon) }.buttonStyle(.fitgenPrimary)
         }
-        .buttonStyle(.plain)
     }
 
     private func retryBar(_ result: OutdoorResult, _ message: String) -> some View {
         VStack(spacing: 8) {
-            Text(message).font(.footnote).foregroundStyle(Theme.calories).multilineTextAlignment(.center)
-            bigButton("Tentar salvar novamente", color: Theme.volt, icon: "arrow.clockwise") { Task { await save(result) } }
+            Text(message).font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.calories).multilineTextAlignment(.center)
+            bigButton("Tentar salvar novamente", color: Theme.accent, icon: "arrow.clockwise") { Task { await save(result) } }
         }
         .padding(.horizontal, Theme.gutter).padding(.vertical, 12)
         .background(.ultraThinMaterial)

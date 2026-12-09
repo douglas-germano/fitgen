@@ -217,3 +217,11 @@ def apply_community_sharing_defaults_command():
         connection.execute(migrations.insert().values(name=migration))
 
     click.echo(f'Community sharing defaults applied to {updated} existing settings rows')
+
+
+@click.command(name='agent-tick')
+@with_appcontext
+def agent_tick_command():
+    """Send Otto's notifications that came due (push). Run every ~30 minutes."""
+    from app.modules.communication.application.nudge_agent import tick
+    print(f'{tick()} notificações enviadas.')

@@ -21,10 +21,11 @@ struct DietPreferencesView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 12) {
-                Text("Escolha suas preferências e o Otto monta um cardápio para sua rotina. A geração pode levar alguns instantes.")
-                    .font(.subheadline).foregroundStyle(Theme.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(spacing: Theme.Space.three) {
+                CPhotoCard(title: "Seu cardápio", category: "Otto monta para você",
+                           caption: "Escolha suas preferências e o Otto monta um cardápio para sua rotina.",
+                           meta: "Leva até um minuto", badge: "IA", live: false, symbol: "fork.knife", trailingSymbol: nil)
+                    .padding(.bottom, Theme.Space.two)
 
                 Card(title: "Objetivo") {
                     options($goal, [("saude", "Saúde"), ("emagrecimento", "Perder peso"), ("ganho_massa", "Ganhar massa"), ("manutencao", "Manter peso")])
@@ -32,10 +33,10 @@ struct DietPreferencesView: View {
                 Card(title: "Meta diária") {
                     HStack {
                         TextField("Sua meta de calorias", text: $calories)
-                            .keyboardType(.numberPad).foregroundStyle(.primary)
-                        Text("kcal").foregroundStyle(Theme.secondary)
+                            .keyboardType(.numberPad).foregroundStyle(Theme.ink)
+                        Text("kcal").foregroundStyle(Theme.inkMuted)
                     }
-                    .padding(12).background(Theme.cardRaised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .cinematicField()
                 }
                 Card(title: "Refeições por dia") { options($meals, ["3", "4", "5", "6"].map { ($0, $0) }) }
                 Card(title: "Orçamento mensal") {
@@ -58,28 +59,29 @@ struct DietPreferencesView: View {
                 Card(title: "Alimentos que não gosta (opcional)") { textArea($dislikes) }
 
                 if let error {
-                    Text(error).font(.footnote).foregroundStyle(Theme.calories).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(error).font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.calories).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Button { Task { await submit() } } label: {
                     HStack(spacing: 10) {
-                        if busy { ProgressView().tint(.black) }
-                        Text(busy ? "Otto está montando seu plano…" : "Gerar plano com IA").font(.headline)
+                        if busy { ProgressView().tint(Theme.onAccent) } else { Image(systemName: "sparkles") }
+                        Text(busy ? "Otto está montando seu plano…" : "Gerar plano com IA")
                     }
-                    .foregroundStyle(.black).frame(maxWidth: .infinity).padding(.vertical, 16)
-                    .background(Theme.volt.opacity(busy ? 0.6 : 1), in: Capsule())
                 }
+                .buttonStyle(.fitgenPrimary)
+                .opacity(busy ? 0.6 : 1)
                 .disabled(busy)
                 if busy {
                     Text("Isso pode levar até um minuto. Mantenha o app aberto.")
-                        .font(.caption).foregroundStyle(Theme.secondary)
+                        .font(.inter(11, relativeTo: .caption)).foregroundStyle(Theme.inkMuted)
                 }
             }
             .padding(.horizontal, Theme.gutter)
-            .padding(.bottom, 24)
+            .padding(.top, Theme.Space.two)
+            .padding(.bottom, Theme.Space.eight)
         }
         .scrollDismissesKeyboard(.interactively)
         .screen()
-        .navigationTitle("Criar plano alimentar")
+        .navigationTitle("CRIAR PLANO ALIMENTAR")
         .navigationBarTitleDisplayMode(.inline)
         .interactiveDismissDisabled(busy)
         .alert("Recurso Premium", isPresented: $premiumNeeded) {
@@ -95,8 +97,8 @@ struct DietPreferencesView: View {
 
     private func textArea(_ text: Binding<String>) -> some View {
         TextField("", text: text, axis: .vertical)
-            .lineLimit(2...4).foregroundStyle(.primary)
-            .padding(12).background(Theme.cardRaised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .lineLimit(2...4).foregroundStyle(Theme.ink)
+            .cinematicField()
     }
 
     private func submit() async {
@@ -134,14 +136,7 @@ private struct FlowChips: View {
     var body: some View {
         FlowLayout(spacing: 8) {
             ForEach(items, id: \.0) { value, label in
-                Button { onTap(value) } label: {
-                    Text(label).font(.subheadline.weight(.medium))
-                        .foregroundStyle(isSelected(value) ? .black : .primary)
-                        .padding(.horizontal, 14).padding(.vertical, 9)
-                        .background(isSelected(value) ? Theme.volt : Theme.cardRaised, in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isSelected(value) ? .isSelected : [])
+                CChip(title: label, selected: isSelected(value)) { onTap(value) }
             }
         }
     }

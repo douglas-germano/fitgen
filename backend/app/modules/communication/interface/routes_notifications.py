@@ -202,3 +202,124 @@ def delete_notification(notification_id):
     db.session.commit()
     
     return jsonify({"message": "Notification deleted"}), 200
+
+
+# --------------------------------------------------------------------------- Otto's notification agent
+
+def _agent_user():
+    from uuid import UUID
+    from app.modules.identity.domain.models import User
+    try:
+        user_id = UUID(get_jwt_identity())
+    except (ValueError, TypeError):
+        return None
+    return db.session.get(User, user_id)
+
+
+@notifications_bp.route('/agent', methods=['GET'])
+@jwt_required()
+def get_agent_plan():
+    """
+    Otto's notification plan for the rest of today
+    ---
+    tags:
+      - Notifications
+    description: >
+      What Otto would still send today and why, recomputed from the user's data on every call (log water and
+      the water reminders that are no longer true disappear). `delivery` is "push" when the server will push
+      them; otherwise the phone schedules them as local notifications.
+    responses:
+      200:
+        description: Preferences, learned workout time and planned notifications
+    """
+    from app.modules.communication.application import nudge_agent
+    user = _agent_user()
+    if not user or not user.is_active:
+        return jsonify({"msg": "User not found"}), 404
+    row, state, nudges = nudge_agent.agent_plan(user)
+    return jsonify({
+        "preferences": row.to_dict(),
+        "learned_workout_minutes": state.learned_workout_minutes,
+        "delivery": "push" if nudge_agent.push_ready(user.id) else "local",
+        "nudges": [n.to_dict() for n in nudges],
+    })
+
+
+@notifications_bp.route('/agent/preferences', methods=['PUT'])
+@jwt_required()
+def update_agent_preferences():
+    """
+    Update what Otto may notify about
+    ---
+    tags:
+      - Notifications
+    parameters:
+      - in: body
+        name: body
+        schema:
+          type: object
+          properties:
+            enabled: {type: boolean}
+            workout: {type: boolean}
+            water: {type: boolean}
+            nutrition: {type: boolean}
+            streak: {type: boolean}
+            quiet_start: {type: integer, description: minutes after midnight}
+            quiet_end: {type: integer}
+            workout_minutes: {type: integer, description: null lets Otto learn the time}
+    responses:
+      200:
+        description: Saved preferences
+    """
+    from app.modules.communication.domain.notification_preference import NotificationPreference
+    user = _agent_user()
+    if not user or not user.is_active:
+        return jsonify({"msg": "User not found"}), 404
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"msg": "Expected an object"}), 400
+    row = NotificationPreference.for_user(user.id)
+    for key in ("enabled", "workout", "water", "nutrition", "streak"):
+        if key in data:
+            if not isinstance(data[key], bool):
+                return jsonify({"msg": f"{key} must be a boolean"}), 400
+            setattr(row, key, data[key])
+    for key in ("quiet_start", "quiet_end"):
+        if key in data:
+            value = data[key]
+            if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value < 24 * 60:
+                return jsonify({"msg": f"{key} must be minutes between 0 and 1439"}), 400
+            setattr(row, key, value)
+    if "workout_minutes" in data:
+        value = data["workout_minutes"]
+        if value is not None and (not isinstance(value, int) or isinstance(value, bool) or not 0 <= value < 24 * 60):
+            return jsonify({"msg": "workout_minutes must be null or minutes between 0 and 1439"}), 400
+        row.workout_minutes = value
+    if db.session.get(NotificationPreference, row.user_id) is None:
+        db.session.add(row)
+    db.session.commit()
+    return jsonify(row.to_dict())
+
+
+@notifications_bp.route('/agent/tick', methods=['POST'])
+def agent_tick():
+    """
+    Send the push notifications that came due (cron, every ~30 min)
+    ---
+    tags:
+      - Notifications
+    description: Protected by the X-Agent-Secret header (env NUDGE_AGENT_SECRET). Sends nothing until push is configured.
+    responses:
+      200:
+        description: How many were sent
+      403:
+        description: Wrong or missing secret
+    """
+    import hmac
+    import os
+    from app.modules.communication.application import nudge_agent
+    secret = os.environ.get("NUDGE_AGENT_SECRET", "")
+    given = request.headers.get("X-Agent-Secret", "")
+    if not secret or not hmac.compare_digest(secret.encode(), given.encode()):
+        return jsonify({"msg": "forbidden"}), 403
+    return jsonify({"sent": nudge_agent.tick()})

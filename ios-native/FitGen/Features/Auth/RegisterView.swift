@@ -25,7 +25,7 @@ struct RegisterView: View {
             VStack(spacing: 14) {
                 AuthHeader(icon: "person.crop.circle.badge.plus", title: "Vamos começar.",
                            subtitle: "Crie sua conta e configure seus objetivos de treino e alimentação.")
-                    .padding(.top, 8).padding(.bottom, 6)
+                    .padding(.top, 120).padding(.bottom, 6)
 
                 AuthField(icon: "person", placeholder: "Nome completo", text: $name, isFocused: focus == .name)
                     .textContentType(.name).textInputAutocapitalization(.words)
@@ -59,14 +59,14 @@ struct RegisterView: View {
                     .padding(.top, 4)
 
                 Text("Ao criar a conta, você concorda com os [Termos de Uso](\(WelcomeView.termsURL.absoluteString)) e a [Política de Privacidade](\(WelcomeView.privacyURL.absoluteString)).")
-                    .font(.caption).foregroundStyle(Theme.secondary).multilineTextAlignment(.center).tint(Theme.voltText)
+                    .font(.inter(11, relativeTo: .caption)).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.center).tint(Theme.accent)
 
                 OrDivider().padding(.vertical, 4)
                 SocialSignInButtons(referralCode: referralCode.trimmingCharacters(in: .whitespaces))
 
                 Button { dismiss() } label: {
-                    (Text("Já tenho conta · ").foregroundStyle(Theme.secondary) + Text("Entrar").bold().foregroundStyle(Theme.voltText))
-                        .font(.subheadline).frame(minHeight: 44)
+                    (Text("Já tenho conta · ").foregroundStyle(Theme.inkMuted) + Text("Entrar").bold().foregroundStyle(Theme.accent))
+                        .font(.inter(13, relativeTo: .subheadline)).frame(minHeight: 44)
                 }
             }
             .padding(.horizontal, 24)
@@ -99,14 +99,14 @@ struct RegisterView: View {
     }
 
     private var strengthColor: Color {
-        switch checks.score { case ...1: Theme.calories; case 2, 3: Theme.protein; default: Theme.voltText }
+        switch checks.score { case ...1: Theme.calories; case 2, 3: Theme.protein; default: Theme.accent }
     }
 
     private func requirement(_ text: String, met: Bool) -> some View {
         Label {
-            Text(text).font(.footnote).foregroundStyle(met ? .primary : Theme.secondary)
+            Text(text).font(.inter(12, relativeTo: .footnote)).foregroundStyle(met ? .primary : Theme.secondary)
         } icon: {
-            Image(systemName: met ? "checkmark.circle.fill" : "circle").foregroundStyle(met ? Theme.voltText : Theme.secondary)
+            Image(systemName: met ? "checkmark.circle.fill" : "circle").foregroundStyle(met ? Theme.accent : Theme.secondary)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(text), \(met ? "atendido" : "pendente")")

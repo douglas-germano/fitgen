@@ -1,30 +1,32 @@
 import SwiftUI
 
+/// "Dieta" in the Volt Fit layout (same as the Android app): today's calories with the week, macros,
+/// today's meals as a grouped list, water with quick adds, then the meal plan, shopping list and history.
 struct DietView: View {
     @Environment(AppStore.self) private var store
     @State private var showLogger = false
     @State private var editing: LoggedMeal?
-    @State private var repeating: LoggedMeal?
+    @State private var route: DietRoute?
+
+    enum DietRoute: Hashable { case plan, shopping, history, hydration }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 12) {
+                VStack(spacing: Theme.Space.six) {
                     CaloriesCard()
-                    MacrosCard()
-                    MealsCard(onAdd: { showLogger = true }, onEdit: { editing = $0 })
-                    WaterCard()
-                    NavigationLink { DietPlanView() } label: { PlanCard() }.buttonStyle(.plain)
-                    NavigationLink { NutritionHistoryView() } label: {
-                        Card(title: "Histórico alimentar", showsChevron: true) {
-                            Text("Média de calorias e refeições dos últimos dias").font(.subheadline).foregroundStyle(Theme.secondary)
-                        }
-                    }
-                    .buttonStyle(.plain)
+                    MacrosCard { route = .plan }
+                    MealsGroup(onAdd: { showLogger = true }, onEdit: { editing = $0 })
+                    WaterCard { route = .hydration }
+                    PlanGroup(route: $route)
+                    Button { showLogger = true } label: { Label("Registrar refeição", systemImage: "camera") }
+                        .buttonStyle(.fitgenPrimary)
                 }
                 .padding(.horizontal, Theme.gutter)
-                .padding(.bottom, 24)
+                .padding(.top, Theme.Space.two)
+                .padding(.bottom, Theme.Space.eight)
             }
+            .scrollsToTop(onSelecting: .diet)
             .refreshable {
                 async let a: Void = store.loadNutrition()
                 async let b: Void = store.loadDietPlan()
@@ -32,12 +34,19 @@ struct DietView: View {
                 _ = await (a, b, c)
             }
             .screen()
-            .ottoButton()
-            .navigationTitle("Dieta")
+            .tabTitle("DIETA")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showLogger = true } label: { Image(systemName: "plus") }
                         .accessibilityLabel("Registrar refeição")
+                }
+            }
+            .navigationDestination(item: $route) { route in
+                switch route {
+                case .plan: DietPlanView()
+                case .shopping: ShoppingListView()
+                case .history: NutritionHistoryView()
+                case .hydration: HydrationView()
                 }
             }
             .sheet(isPresented: $showLogger) { MealLoggerSheet() }
@@ -46,47 +55,46 @@ struct DietView: View {
     }
 }
 
+private func percent(_ value: Double, of goal: Double?) -> Double {
+    guard let goal, goal > 0 else { return 0 }
+    return value / goal
+}
+
+// MARK: - Calories
+
 private struct CaloriesCard: View {
     @Environment(AppStore.self) private var store
+    /// kcal per local day, keyed "yyyy-MM-dd" (the API's dates are calendar days, not instants).
+    @State private var week: [String: Double] = [:]
 
     var body: some View {
         let kcal = store.nutrition.value?.totals.calories ?? 0
         let goal = store.calorieGoal
-        Card(title: "Calorias") {
-            HStack(spacing: 18) {
-                ZStack {
-                    Ring(progress: goal.map { kcal / $0 } ?? 0, color: Theme.calories, lineWidth: 14)
-                    VStack(spacing: 0) {
-                        Text(Format.int(kcal)).font(.metric(24))
-                        Text("kcal").font(.caption).foregroundStyle(Theme.secondary)
-                    }
-                }
-                .frame(width: 110, height: 110)
-                VStack(alignment: .leading, spacing: 8) {
-                    if let goal {
-                        row("Meta", Format.int(goal))
-                        // Over the goal is shown neutrally, never in alarm red.
-                        row(kcal <= goal ? "Restam" : "Acima da meta", Format.int(abs(goal - kcal)))
-                        if (store.dietPlan.value ?? nil) == nil {
-                            Text("Estimada pelo seu perfil").font(.caption).foregroundStyle(Theme.secondary)
-                        }
-                    } else {
-                        Text("Sem meta ainda").font(.headline)
-                        Text("Complete peso, altura e idade no perfil ou peça um plano ao Otto.")
-                            .font(.caption).foregroundStyle(Theme.secondary)
-                    }
-                }
-                Spacer(minLength: 0)
+        CPanel {
+            HStack(alignment: .top) {
+                Text("Calorias de hoje").font(.inter(12, relativeTo: .caption)).foregroundStyle(Theme.inkMuted)
+                Spacer()
+                if let goal { CTrendBadge(text: "\(Int((percent(kcal, of: goal) * 100).rounded()))% da meta", up: true) }
             }
-            Divider().overlay(Theme.separator).padding(.vertical, 4)
-            WeekCalories(todayKcal: kcal, goal: goal, values: week)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(Format.int(kcal)).font(.oswald(40, .bold, relativeTo: .largeTitle)).foregroundStyle(Theme.ink)
+                    .contentTransition(.numericText())
+                Text(goal.map { "kcal de \(Format.int($0))" } ?? "kcal").font(.oswald(15, .medium, relativeTo: .caption))
+                    .foregroundStyle(Theme.inkMuted)
+            }
+            if let goal {
+                // Over the goal is shown neutrally, never in alarm red.
+                Text(kcal <= goal ? "Restam \(Format.int(goal - kcal)) kcal" : "\(Format.int(kcal - goal)) kcal acima da meta")
+                    .font(.inter(12, relativeTo: .caption)).foregroundStyle(Theme.inkMuted)
+            } else {
+                Text("Complete peso, altura e idade no perfil ou peça um plano ao Otto para ter uma meta.")
+                    .font(.inter(12, relativeTo: .caption)).foregroundStyle(Theme.inkMuted)
+            }
+            WeekCalories(todayKcal: kcal, goal: goal, values: week).padding(.top, Theme.Space.two)
         }
         // Reload when today's total changes, so the week stays in step after logging a meal.
         .task(id: kcal) { await loadWeek() }
     }
-
-    /// kcal per local day, keyed "yyyy-MM-dd" (the API's dates are calendar days, not instants).
-    @State private var week: [String: Double] = [:]
 
     private func loadWeek() async {
         guard let history = try? await store.fetchNutritionHistory(days: 7) else { return }
@@ -94,7 +102,7 @@ private struct CaloriesCard: View {
     }
 }
 
-/// Mon–Sun: a small ring per day (kcal vs goal), today highlighted, plus the week's average.
+/// Mon–Sun: a small volt ring per day (kcal vs goal), today on a chip, plus the week's average.
 private struct WeekCalories: View {
     let todayKcal: Double
     let goal: Double?
@@ -109,34 +117,12 @@ private struct WeekCalories: View {
         }
         let logged = days.compactMap { kcal($0) }.filter { $0 > 0 }
 
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Esta semana").font(.subheadline.weight(.semibold))
-                Spacer()
-                if !logged.isEmpty {
-                    Text("Média \(Format.int(logged.reduce(0, +) / Double(logged.count))) kcal")
-                        .font(.subheadline).foregroundStyle(Theme.secondary)
-                }
-            }
-            HStack(spacing: 0) {
-                ForEach(days, id: \.self) { day in
-                    let value = kcal(day)
-                    let isToday = Calendar.current.isDateInToday(day)
-                    VStack(spacing: 6) {
-                        Text(Weekday(date: day).initial).font(.caption2.weight(.semibold))
-                            .foregroundStyle(isToday ? .primary : Theme.secondary)
-                        Ring(progress: (value ?? 0) / max(goal ?? 2000, 1), color: Theme.calories, lineWidth: 5)
-                            .frame(width: 34, height: 34)
-                            .opacity(day > .now && !isToday ? 0.35 : 1)
-                        Text(value.map { $0 > 0 ? Format.int($0) : "–" } ?? " ")
-                            .font(.system(size: 10, weight: .medium, design: .rounded))
-                            .foregroundStyle(isToday ? Theme.calories : Theme.secondary)
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
-                    .background(isToday ? Theme.cardRaised : .clear, in: RoundedRectangle(cornerRadius: 12))
-                }
+        let todayIndex = days.firstIndex { Calendar.current.isDateInToday($0) }
+        VStack(alignment: .leading, spacing: Theme.Space.two) {
+            CWeekChart(values: days.map { kcal($0) ?? 0 }, selected: todayIndex, height: 90)
+            if !logged.isEmpty {
+                Text("Média da semana: \(Format.int(logged.reduce(0, +) / Double(logged.count))) kcal")
+                    .font(.inter(11, .medium, relativeTo: .caption2)).foregroundStyle(Theme.inkMuted)
             }
         }
     }
@@ -147,131 +133,125 @@ private struct WeekCalories: View {
     }
 }
 
-private extension CaloriesCard {
-    func row(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(.subheadline).foregroundStyle(Theme.secondary)
-            Text("\(value) kcal").font(.metric(20)).foregroundStyle(Theme.calories)
-        }
-    }
-}
+// MARK: - Macros
 
 private struct MacrosCard: View {
     @Environment(AppStore.self) private var store
+    var openPlan: () -> Void
 
     var body: some View {
         let totals = store.nutrition.value?.totals ?? Macros()
         let targets = (store.dietPlan.value ?? nil)?.macroTargets
-        Card(title: "Macronutrientes") {
-            HStack(spacing: 14) {
-                macro("Proteína", totals.protein, targets?.protein, Theme.protein)
-                macro("Carbos", totals.carbs, targets?.carbs, Theme.water)
-                macro("Gorduras", totals.fats, targets?.fats, Theme.weight)
-            }
+        VStack(alignment: .leading, spacing: Theme.Space.two) {
+            VGroupTitle(title: "Macronutrientes", action: targets == nil ? "Criar plano" : "Ver plano", onAction: openPlan)
+            CMetricRow(items: [
+                CMetric(value: Format.int(totals.protein), unit: "g", label: targets.map { "Proteína · \(Format.int($0.protein))" } ?? "Proteína"),
+                CMetric(value: Format.int(totals.carbs), unit: "g", label: targets.map { "Carbo · \(Format.int($0.carbs))" } ?? "Carboidratos"),
+                CMetric(value: Format.int(totals.fats), unit: "g", label: targets.map { "Gordura · \(Format.int($0.fats))" } ?? "Gorduras"),
+            ])
         }
     }
 
     private func macro(_ title: String, _ value: Double, _ goal: Double?, _ color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.subheadline).foregroundStyle(Theme.secondary)
-            MetricValue(value: Format.int(value), unit: "g", color: color, size: 22)
-            ProgressLine(progress: goal.map { value / $0 } ?? 0, color: color)
-            Text(goal.map { "de \(Format.int($0)) g" } ?? " ").font(.caption2).foregroundStyle(Theme.secondary)
+        VStack(alignment: .leading, spacing: Theme.Space.two) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(Format.int(value)) g").font(.jakarta(18, .bold, relativeTo: .headline)).monospacedDigit()
+                    .foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.7)
+                Text(goal.map { "\(title) · \(Format.int($0)) g" } ?? title)
+                    .font(.jakarta(12, relativeTo: .caption)).foregroundStyle(Theme.inkMuted).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            VProgressBar(progress: percent(value, of: goal), color: color, track: Theme.surfaceChip, height: 6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 
-private struct MealsCard: View {
+// MARK: - Meals
+
+private struct MealsGroup: View {
     @Environment(AppStore.self) private var store
     let onAdd: () -> Void
     let onEdit: (LoggedMeal) -> Void
 
     var body: some View {
         let meals = (store.nutrition.value?.meals ?? []).sorted { ($0.createdAt ?? "") < ($1.createdAt ?? "") }
-        Card(title: "Refeições") {
+        VGroup(title: "Refeições de hoje") {
             if meals.isEmpty {
-                Text("Nada registrado hoje.").foregroundStyle(Theme.secondary)
-            }
-            ForEach(meals) { meal in
-                Button { onEdit(meal) } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: meal.type.symbol).foregroundStyle(Theme.calories)
-                            .frame(width: 38, height: 38).background(Theme.cardRaised, in: Circle())
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(meal.name).font(.body.weight(.medium)).lineLimit(1)
-                            Text(meal.type.label).font(.caption).foregroundStyle(Theme.secondary)
-                        }
-                        Spacer()
-                        Text("\(Format.int(meal.calories)) kcal").font(.metric(16)).foregroundStyle(Theme.calories)
-                    }
-                    .contentShape(Rectangle())
+                VGroupRow("fork.knife", title: "Nenhuma refeição registrada", caption: "Tire uma foto ou descreva o que você comeu", action: onAdd)
+            } else {
+                ForEach(meals) { meal in
+                    VGroupRow(meal.type.symbol.replacingOccurrences(of: ".fill", with: ""), title: meal.name,
+                              caption: [meal.type.label, time(meal)].compactMap { $0 }.joined(separator: " · "),
+                              value: "\(Format.int(meal.calories)) kcal") { onEdit(meal) }
                 }
-                .buttonStyle(.plain)
+                VGroupRow("plus.circle", title: "Adicionar refeição", chevron: false, action: onAdd)
             }
-            Button(action: onAdd) {
-                Label("Registrar refeição", systemImage: "plus.circle.fill").font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-            }
-            .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(Theme.calories)
-            .padding(.top, 4)
         }
+    }
+
+    private func time(_ meal: LoggedMeal) -> String? {
+        guard let raw = meal.createdAt, let date = ISODate.parse(raw) else { return nil }
+        return date.formatted(.dateTime.hour().minute().locale(Locale(identifier: "pt_BR")))
     }
 }
 
+// MARK: - Water
+
 private struct WaterCard: View {
     @Environment(AppStore.self) private var store
+    var openDetails: () -> Void
     @State private var saving = false
 
     var body: some View {
         let water = store.hydration.value
-        Card(title: "Água") {
-            HStack(alignment: .firstTextBaseline) {
-                MetricValue(value: Format.liters(water?.totalIntakeMl ?? 0), unit: "L",
-                            goal: water.map { Format.liters($0.dailyGoalMl) }, color: Theme.water, size: 28)
-                Spacer()
-            }
-            ProgressLine(progress: water.map { $0.totalIntakeMl / max($0.dailyGoalMl, 1) } ?? 0, color: Theme.water)
-            HStack(spacing: 8) {
-                ForEach([200, 300, 500], id: \.self) { ml in
-                    Button {
-                        saving = true
-                        Task { try? await store.logWater(ml); saving = false }
-                    } label: {
-                        Text("+\(ml) ml").font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 38)
+        let liters = Format.liters(water?.totalIntakeMl ?? 0)
+        VHeaderCard(title: "Água", value: water.map { "\(liters) de \(Format.liters($0.dailyGoalMl)) L" } ?? "\(liters) L", action: openDetails) {
+            VStack(alignment: .leading, spacing: Theme.Space.three) {
+                VProgressBar(progress: water.map { $0.totalIntakeMl / max($0.dailyGoalMl, 1) } ?? 0,
+                             color: Theme.accent, track: Theme.accentDim, height: 8)
+                HStack(spacing: Theme.Space.two) {
+                    ForEach([200, 300, 500], id: \.self) { ml in
+                        Button {
+                            saving = true
+                            Task { try? await store.logWater(ml); saving = false }
+                        } label: {
+                            Text("+\(ml) ml").font(.inter(13, .medium, relativeTo: .subheadline))
+                                .foregroundStyle(Theme.ink)
+                                .frame(maxWidth: .infinity, minHeight: 36)
+                                .background(Theme.surfaceCard, in: Capsule())
+                                .overlay(Capsule().strokeBorder(Theme.borderControl))
+                        }
+                        .buttonStyle(PressScale())
+                        .disabled(saving)
                     }
-                    .buttonStyle(.bordered).tint(Theme.water).disabled(saving)
                 }
+                .sensoryFeedback(.success, trigger: water?.totalIntakeMl)
             }
-            .sensoryFeedback(.success, trigger: water?.totalIntakeMl)
-            NavigationLink { HydrationView() } label: {
-                HStack {
-                    Text("Meta, outra quantidade e últimos 7 dias").font(.subheadline)
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.footnote.bold())
-                }
-                .foregroundStyle(Theme.water)
-                .padding(.top, 4)
-            }
+            .padding(.horizontal, Theme.Space.four)
+            .padding(.bottom, Theme.Space.four)
         }
     }
 }
 
-private struct PlanCard: View {
+// MARK: - Plan
+
+private struct PlanGroup: View {
     @Environment(AppStore.self) private var store
+    @Binding var route: DietView.DietRoute?
 
     var body: some View {
         let plan = store.dietPlan.value ?? nil
-        Card(title: "Plano alimentar", showsChevron: true) {
-            HStack(spacing: 12) {
-                Image(systemName: "sparkles").font(.title3).foregroundStyle(Theme.voltText)
-                    .frame(width: 40, height: 40).background(Theme.cardRaised, in: Circle())
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(plan == nil ? "Peça um cardápio ao Otto" : "Cardápio da semana").font(.headline)
-                    Text(plan == nil ? "Refeições montadas para o seu objetivo" : "\(plan!.shoppingListCount) itens na lista de compras")
-                        .font(.caption).foregroundStyle(Theme.secondary)
-                }
+        VGroup(title: "Plano alimentar") {
+            VGroupRow(title: plan == nil ? "Peça um plano ao Otto" : "Cardápio da semana",
+                      caption: plan == nil ? "Um cardápio com base nas suas preferências" : "Refeições e metas montadas pelo Otto",
+                      action: { route = .plan }) {
+                Image("OttoAvatar").resizable().scaledToFill().frame(width: 26, height: 26).clipShape(Circle())
             }
+            if let plan, plan.shoppingListCount > 0 {
+                VGroupRow("basket", title: "Lista de compras", value: "\(plan.shoppingListCount) itens") { route = .shopping }
+            }
+            VGroupRow("clock.arrow.circlepath", title: "Histórico alimentar", caption: "Média de calorias dos últimos dias") { route = .history }
         }
     }
 }

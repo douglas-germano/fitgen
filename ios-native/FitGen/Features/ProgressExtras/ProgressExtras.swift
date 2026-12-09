@@ -72,12 +72,12 @@ struct HealthImportRow: View {
             HStack(spacing: 12) {
                 Image(systemName: "heart.text.square.fill").font(.title2).foregroundStyle(Theme.calories)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("App Saúde").font(.headline).foregroundStyle(.primary)
-                    Text(status(health)).font(.footnote).foregroundStyle(Theme.secondary)
+                    Text("App Saúde").font(.inter(15, .semibold, relativeTo: .headline)).foregroundStyle(Theme.ink)
+                    Text(status(health)).font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted)
                 }
                 Spacer()
                 if health.bodySyncRunning {
-                    ProgressView().tint(Theme.voltText)
+                    ProgressView().tint(Theme.accent)
                 } else if health.available && !health.connected {
                     Button("Conectar") {
                         Task {
@@ -87,7 +87,7 @@ struct HealthImportRow: View {
                     }
                     .buttonStyle(.fitgenPrimaryCompact)
                 } else if health.connected {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.voltText)
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent)
                 }
             }
         }
@@ -146,28 +146,28 @@ struct TrainingProgressCard: View {
     var body: some View {
         Card(title: "Treino") {
             if !loaded {
-                ProgressView().tint(Theme.voltText).frame(maxWidth: .infinity)
+                ProgressView().tint(Theme.accent).frame(maxWidth: .infinity)
             } else if !hasVolume && records.isEmpty {
                 Text("Treine para ver seu volume e recordes aqui.")
-                    .font(.subheadline).foregroundStyle(Theme.secondary)
+                    .font(.inter(13, relativeTo: .subheadline)).foregroundStyle(Theme.inkMuted)
             } else {
                 if let volume, hasVolume {
                     VStack(alignment: .leading, spacing: 6) {
-                        MetricValue(value: Format.int(volume.volumeKg), unit: "kg", color: Theme.voltText)
+                        MetricValue(value: Format.int(volume.volumeKg), unit: "kg", color: Theme.accent)
                         HStack(spacing: 8) {
-                            Text("esta semana").font(.footnote).foregroundStyle(Theme.secondary)
+                            Text("esta semana").font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted)
                             changeBadge(volume.changePercentage)
                         }
                     }
                 }
                 if !records.isEmpty {
-                    if hasVolume { Divider().overlay(Theme.separator) }
-                    Text("Recordes recentes").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                    if hasVolume { Rectangle().fill(Theme.borderSubtle).frame(height: 1) }
+                    Text("Recordes recentes").font(.inter(13, .semibold, relativeTo: .subheadline)).foregroundStyle(Theme.ink)
                     ForEach(records.prefix(3)) { record in
                         HStack {
-                            Text(record.name).font(.subheadline).foregroundStyle(.primary).lineLimit(1)
+                            Text(record.name).font(.inter(13, relativeTo: .subheadline)).foregroundStyle(Theme.ink).lineLimit(1)
                             Spacer()
-                            Text(detail(record)).font(.footnote).foregroundStyle(Theme.secondary)
+                            Text(detail(record)).font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted)
                         }
                     }
                 }
@@ -190,10 +190,10 @@ struct TrainingProgressCard: View {
 
     private func changeBadge(_ pct: Double) -> some View {
         let up = pct >= 0
-        let color = up ? Theme.voltText : Theme.secondary
+        let color = up ? Theme.accent : Theme.secondary
         let text = "\(up ? "+" : "-")\(Format.int(abs(pct)))% vs. semana anterior"
         return Text(text)
-            .font(.caption.weight(.semibold))
+            .font(.inter(11, .semibold, relativeTo: .caption))
             .foregroundStyle(color)
             .padding(.horizontal, 8).padding(.vertical, 3)
             .background(color.opacity(0.15), in: Capsule())

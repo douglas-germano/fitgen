@@ -10,7 +10,7 @@ enum OutdoorKind: String, CaseIterable, Identifiable, Sendable {
     var title: String { switch self { case .run: "Corrida"; case .walk: "Caminhada"; case .bike: "Pedal" } }
     var fullName: String { title + " ao ar livre" }
     var icon: String { switch self { case .run: "figure.run"; case .walk: "figure.walk"; case .bike: "bicycle" } }
-    var color: Color { switch self { case .run: Theme.voltText; case .walk: Theme.steps; case .bike: Theme.water } }
+    var color: Color { Theme.accent }
     /// Fixes implying a faster speed are GPS jumps and get discarded (same limits as the Expo app).
     var maxMetersPerSecond: Double { self == .bike ? 30 : 11 }
     var usesSpeed: Bool { self == .bike }

@@ -23,7 +23,7 @@ struct PhotoViewer: View {
                     AsyncImage(url: photo.imageURL) { phase in
                         switch phase {
                         case .success(let image): image.resizable().scaledToFit()
-                        case .failure: Image(systemName: "photo").font(.largeTitle).foregroundStyle(Theme.secondary)
+                        case .failure: Image(systemName: "photo").font(.largeTitle).foregroundStyle(Theme.inkMuted)
                         default: ProgressView()
                         }
                     }

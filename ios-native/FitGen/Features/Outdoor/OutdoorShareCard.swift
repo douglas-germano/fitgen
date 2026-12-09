@@ -11,10 +11,10 @@ struct OutdoorShareCard: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 Image("LogoMark").resizable().scaledToFit().frame(width: 34, height: 34)
-                Text("FitGen").font(.system(size: 22, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+                Text("FITGEN").font(.oswald(22, .bold)).tracking(2).foregroundStyle(Theme.accent)
                 Spacer()
                 Label(kind.title, systemImage: kind.icon)
-                    .font(.system(size: 15, weight: .semibold, design: .rounded)).foregroundStyle(kind.color)
+                    .font(.oswald(15, .semibold)).foregroundStyle(kind.color)
             }
 
             RouteOutline(segments: record.segments, color: kind.color)
@@ -24,7 +24,7 @@ struct OutdoorShareCard: View {
 
             MetricValue(value: record.distanceText, unit: "km", color: kind.color, size: 64)
             Text(record.date.map { $0.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "pt_BR"))) } ?? "")
-                .font(.system(size: 15, design: .rounded)).foregroundStyle(Theme.secondary)
+                .font(.inter(15)).foregroundStyle(Theme.inkMuted)
 
             HStack(spacing: 0) {
                 item("Tempo", record.durationText)
@@ -35,14 +35,14 @@ struct OutdoorShareCard: View {
         }
         .padding(24)
         .frame(width: 360, height: 450)
-        .background(LinearGradient(colors: [Color(red: 0.07, green: 0.09, blue: 0.04), .black], startPoint: .top, endPoint: .bottom))
+        .background(LinearGradient(colors: [Theme.photoWarmMid, Theme.bg], startPoint: .top, endPoint: .bottom))
         .environment(\.colorScheme, .dark)
     }
 
     private func item(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title.uppercased()).font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(Theme.secondary)
-            Text(value).font(.system(size: 18, weight: .semibold, design: .rounded)).foregroundStyle(.white)
+            Text(title.uppercased()).font(.oswald(11, .semibold)).foregroundStyle(Theme.inkMuted)
+            Text(value).font(.oswald(18, .semibold)).foregroundStyle(.white)
                 .lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

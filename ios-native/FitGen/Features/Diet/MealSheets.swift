@@ -71,7 +71,7 @@ struct MealLoggerSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .screen()
-            .navigationTitle("Registrar refeição")
+            .navigationTitle("REGISTRAR REFEIÇÃO")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
@@ -126,27 +126,29 @@ struct MealLoggerSheet: View {
     private var galleryLink: some View {
         PhotosPicker(selection: $photoItem, matching: .images) {
             Label("Escolher da galeria", systemImage: "photo.on.rectangle")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(Theme.secondary)
+                .font(.inter(13, .medium, relativeTo: .subheadline))
+                .foregroundStyle(Theme.accent)
         }
     }
 
     // MARK: Describe
 
     private var composer: some View {
-        Card(title: "Descreva a refeição") {
+        CSection(title: "Descreva a refeição") {
             TextField("Ex: arroz, feijão, bife e salada", text: $text, axis: .vertical)
                 .lineLimit(3...6)
                 .focused($textFocused)
+                .font(.inter(15))
                 .padding(12)
-                .background(Theme.cardRaised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(Theme.bg, in: RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous).strokeBorder(Theme.borderControl))
             HStack {
                 PhotosPicker(selection: $photoItem, matching: .images) {
-                    Label("Adicionar foto", systemImage: "photo.badge.plus").font(.subheadline.weight(.medium))
+                    Label("Adicionar foto", systemImage: "photo.badge.plus").font(.inter(13, .medium, relativeTo: .subheadline))
                 }
                 Spacer()
                 Button("Voltar") { withAnimation(.snappy) { describing = false; textFocused = false } }
-                    .font(.subheadline).foregroundStyle(Theme.secondary)
+                    .font(.inter(13, relativeTo: .subheadline)).foregroundStyle(Theme.inkMuted)
             }
             ottoButton(enabled: !text.trimmingCharacters(in: .whitespaces).isEmpty)
         }
@@ -162,11 +164,12 @@ struct MealLoggerSheet: View {
                     .frame(maxWidth: .infinity)
                     .frame(height: 340)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.borderSubtle))
                 if estimating {
                     RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(.black.opacity(0.6))
                     VStack(spacing: 12) {
-                        ProgressView().controlSize(.large).tint(.white)
-                        Text("O Otto está analisando…").font(.system(.headline, design: .rounded)).foregroundStyle(.white)
+                        ProgressView().controlSize(.large).tint(Theme.accent)
+                        Text("O OTTO ESTÁ ANALISANDO…").font(.oswald(18, .semibold)).foregroundStyle(Theme.ink)
                     }
                 }
             }
@@ -184,8 +187,10 @@ struct MealLoggerSheet: View {
             TextField("Detalhes (opcional)", text: $text)
                 .focused($textFocused)
                 .submitLabel(.done)
+                .font(.inter(15))
                 .padding(14)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(Theme.surfaceCard, in: RoundedRectangle(cornerRadius: Theme.Radius.lg, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.lg, style: .continuous).strokeBorder(Theme.borderControl))
                 .disabled(estimating)
             ottoButton(enabled: true)
         }
@@ -194,43 +199,37 @@ struct MealLoggerSheet: View {
     private func ottoButton(enabled: Bool) -> some View {
         Button { estimate() } label: {
             HStack(spacing: 8) {
-                if estimating { ProgressView().tint(.black) } else { Image(systemName: "sparkles") }
+                if estimating { ProgressView().tint(Theme.onAccent) } else { Image(systemName: "sparkles") }
                 Text(estimating ? "Analisando…" : "Estimar com o Otto")
             }
-            .font(.system(.headline, design: .rounded))
-            .foregroundStyle(.black)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .background(Theme.volt, in: Capsule())
-            .opacity(enabled && !estimating ? 1 : 0.45)
         }
+        .buttonStyle(.fitgenPrimary)
+        .opacity(enabled && !estimating ? 1 : 0.45)
         .disabled(!enabled || estimating)
     }
 
     // MARK: Messages
 
     private var premiumCard: some View {
-        Card {
-            Label("A estimativa com o Otto faz parte do FitGen Premium.", systemImage: "lock.fill")
-                .font(.subheadline).foregroundStyle(.primary)
-            Button {
+        CPanel {
+            Label("A estimativa com o Otto faz parte do FitGen Premium.", systemImage: "lock")
+                .font(.inter(14)).foregroundStyle(Theme.ink)
+            Button("Registrar manualmente") {
                 review = ReviewSeed(estimate: MealEstimate(name: text.trimmingCharacters(in: .whitespaces), calories: 0, protein: 0, carbs: 0, fats: 0),
                                     photo: photo, fromOtto: false)
-            } label: {
-                Text("Registrar manualmente").font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(.primary)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(Theme.cardRaised, in: Capsule())
             }
+            .buttonStyle(.fitgenOutline)
         }
     }
 
     private func errorLine(_ message: String) -> some View {
-        Text(message).font(.footnote).foregroundStyle(Theme.calories)
+        Text(message).font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.calories)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// Fills the first-use screen with how to get a good estimate.
     private var tipsCard: some View {
-        Card(title: "Para o Otto acertar") {
+        CSection(title: "Para o Otto acertar") {
             VStack(alignment: .leading, spacing: 10) {
                 tip("camera.viewfinder", "Fotografe o prato de cima, com boa luz.")
                 tip("text.bubble", "Conte o que a foto não mostra: óleo, molho, açúcar.")
@@ -242,8 +241,8 @@ struct MealLoggerSheet: View {
 
     private func tip(_ symbol: String, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol).foregroundStyle(Theme.voltText).frame(width: 22)
-            Text(text).font(.subheadline).foregroundStyle(.primary.opacity(0.85))
+            Image(systemName: symbol).foregroundStyle(Theme.accent).frame(width: 22)
+            Text(text).font(.inter(13, relativeTo: .subheadline)).foregroundStyle(Theme.inkBody)
         }
     }
 
@@ -251,33 +250,34 @@ struct MealLoggerSheet: View {
 
     private var recentSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Recentes").font(.cardTitle).foregroundStyle(.primary)
+            VGroupTitle(title: "Recentes")
             VStack(spacing: 0) {
                 ForEach(Array(recent.enumerated()), id: \.element.id) { index, meal in
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(meal.name).font(.body.weight(.medium)).foregroundStyle(.primary).lineLimit(1)
+                            Text(meal.name).font(.inter(15, .medium, relativeTo: .body)).foregroundStyle(Theme.ink).lineLimit(1)
                             Text("\(Format.int(meal.calories)) kcal · P \(Format.int(meal.protein)) g")
-                                .font(.caption).foregroundStyle(Theme.secondary)
+                                .font(.inter(11, relativeTo: .caption)).foregroundStyle(Theme.inkMuted)
                         }
                         Spacer()
                         Button { logRecent(meal) } label: {
                             Group {
-                                if loggingId == meal.id { ProgressView().tint(.black) } else { Image(systemName: "plus").font(.system(size: 15, weight: .bold)) }
+                                if loggingId == meal.id { ProgressView().tint(Theme.accent) } else { Image(systemName: "plus").font(.system(size: 15, weight: .bold)) }
                             }
-                            .foregroundStyle(.black)
+                            .foregroundStyle(Theme.accent)
                             .frame(width: 34, height: 34)
-                            .background(Theme.volt, in: Circle())
+                            .overlay(Circle().strokeBorder(Theme.accent))
                         }
                         .disabled(loggingId != nil)
                         .accessibilityLabel("Registrar \(meal.name)")
                     }
                     .padding(.vertical, 10)
-                    if index < recent.count - 1 { Divider().overlay(Theme.separator) }
+                    if index < recent.count - 1 { Rectangle().fill(Theme.borderSubtle).frame(height: 1) }
                 }
             }
             .padding(.horizontal, 16)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.borderSubtle))
         }
     }
 
@@ -368,7 +368,7 @@ private struct MealReviewView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 18) {
+            VStack(spacing: Theme.Space.five) {
                 hero
                 nameField
                 ringCard
@@ -377,15 +377,15 @@ private struct MealReviewView: View {
                 typePicker
                 if fromOtto {
                     Label("Inclua óleo, manteiga e molhos", systemImage: "info.circle")
-                        .font(.footnote).foregroundStyle(Theme.secondary)
+                        .font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if let error {
-                    Text(error).font(.footnote).foregroundStyle(Theme.calories).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(error).font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.calories).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if isEditing {
                     Button("Excluir refeição", role: .destructive) { confirmDelete = true }
-                        .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                        .font(.inter(13, .semibold, relativeTo: .subheadline))
                         .padding(.top, 4)
                 }
             }
@@ -395,7 +395,7 @@ private struct MealReviewView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .screen()
-        .navigationTitle(isEditing ? "Editar refeição" : "Revisar refeição")
+        .navigationTitle(isEditing ? "EDITAR REFEIÇÃO" : "REVISAR REFEIÇÃO")
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) { saveBar }
         .toolbar {
@@ -417,24 +417,26 @@ private struct MealReviewView: View {
             Image(uiImage: image).resizable().scaledToFill()
                 .frame(maxWidth: .infinity).frame(height: 220)
                 .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.borderSubtle))
         }
     }
 
     private var nameField: some View {
         TextField("O que você comeu?", text: $base.name)
-            .font(.system(size: 24, weight: .bold, design: .rounded))
+            .font(.oswald(28, .bold))
+            .foregroundStyle(Theme.ink)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 8)
             .submitLabel(.done)
     }
 
     private var ringCard: some View {
-        Card {
+        CPanel {
             ZStack {
-                Ring(progress: scaled(.calories) / 800, color: Theme.calories, lineWidth: 18)
+                Ring(progress: scaled(.calories) / 800, color: Theme.accent, lineWidth: 12)
                 VStack(spacing: 0) {
-                    numberView(.calories, size: 44, color: Theme.calories)
-                    Text("kcal").font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(Theme.secondary)
+                    numberView(.calories, size: 48, color: Theme.ink)
+                    Text("KCAL").font(.inter(11, .semibold)).tracking(1.5).foregroundStyle(Theme.inkMuted)
                 }
                 .padding(.horizontal, 30)
             }
@@ -445,44 +447,46 @@ private struct MealReviewView: View {
 
     private var macroRow: some View {
         HStack(spacing: 10) {
-            macroPill("Proteína", .protein, Theme.protein, reference: 50)
-            macroPill("Carbos", .carbs, Theme.water, reference: 100)
-            macroPill("Gorduras", .fats, Theme.weight, reference: 40)
+            macroPill("Proteína", .protein, Theme.accent, reference: 50)
+            macroPill("Carbos", .carbs, Theme.accent, reference: 100)
+            macroPill("Gorduras", .fats, Theme.accent, reference: 40)
         }
     }
 
     private func macroPill(_ title: String, _ field: MacroField, _ color: Color, reference: Double) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.caption.weight(.medium)).foregroundStyle(Theme.secondary)
+            Text(title.uppercased()).font(.inter(10, .semibold)).tracking(1.2).foregroundStyle(Theme.inkMuted)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
-                numberView(field, size: 24, color: color)
-                Text("g").font(.metric(13)).foregroundStyle(color)
+                numberView(field, size: 24, color: Theme.ink)
+                Text("g").font(.oswald(13, .medium)).foregroundStyle(Theme.inkMuted)
             }
             ProgressLine(progress: scaled(field) / reference, color: color)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(Theme.surfaceCard, in: RoundedRectangle(cornerRadius: Theme.Radius.group, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.group, style: .continuous).strokeBorder(Theme.borderSubtle))
     }
 
     private var portionCard: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Porção").font(.cardTitle).foregroundStyle(.primary)
+                Text("PORÇÃO").font(.cSectionTitle).foregroundStyle(Theme.ink)
                 if let size = base.portionSize, !size.isEmpty {
-                    Text(size).font(.caption).foregroundStyle(Theme.secondary).lineLimit(1)
+                    Text(size).font(.inter(11, relativeTo: .caption)).foregroundStyle(Theme.inkMuted).lineLimit(1)
                 }
             }
             Spacer()
             stepButton("minus", enabled: portion > 0.5) { portion = max(0.5, portion - 0.5) }
             Text("\(Format.decimal(portion))x")
-                .font(.metric(22)).foregroundStyle(.primary)
+                .font(.metric(22)).foregroundStyle(Theme.ink)
                 .frame(minWidth: 56)
                 .contentTransition(.numericText())
             stepButton("plus", enabled: portion < 3) { portion = min(3, portion + 0.5) }
         }
         .padding(16)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.borderSubtle))
         .animation(.snappy, value: portion)
     }
 
@@ -492,33 +496,31 @@ private struct MealReviewView: View {
             action()
         } label: {
             Image(systemName: symbol).font(.system(size: 16, weight: .bold))
-                .foregroundStyle(enabled ? .primary : Theme.secondary.opacity(0.5))
+                .foregroundStyle(enabled ? Theme.accent : Theme.inkMuted.opacity(0.5))
                 .frame(width: 40, height: 40)
-                .background(Theme.cardRaised, in: Circle())
+                .overlay(Circle().strokeBorder(enabled ? Theme.accent : Theme.borderControl))
         }
         .disabled(!enabled)
         .accessibilityLabel(symbol == "plus" ? "Aumentar porção" : "Diminuir porção")
     }
 
     private var typePicker: some View {
-        Picker("Refeição", selection: $type) {
-            ForEach(MealType.allCases) { Text($0.label).tag($0) }
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(MealType.allCases) { t in CChip(title: t.label, selected: type == t) { type = t } }
+            }
         }
-        .pickerStyle(.segmented)
     }
 
     private var saveBar: some View {
         Button { save() } label: {
             HStack {
-                if saving { ProgressView().tint(.black) }
+                if saving { ProgressView().tint(Theme.onAccent) }
                 Text(isEditing ? "Salvar" : "Salvar refeição")
             }
-            .font(.system(.headline, design: .rounded))
-            .foregroundStyle(.black)
-            .frame(maxWidth: .infinity, minHeight: 54)
-            .background(Theme.volt, in: Capsule())
-            .opacity(canSave ? 1 : 0.45)
         }
+        .buttonStyle(.fitgenPrimary)
+        .opacity(canSave ? 1 : 0.45)
         .disabled(!canSave)
         .padding(.horizontal, Theme.gutter)
         .padding(.top, 10)
@@ -646,14 +648,15 @@ private struct TileLabel: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 30, weight: .semibold))
-                .foregroundStyle(color)
-            Text(label).font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(.primary)
+            Image(systemName: symbol.replacingOccurrences(of: ".fill", with: ""))
+                .font(.system(size: 28, weight: .regular))
+                .foregroundStyle(Theme.accent)
+            Text(label.uppercased()).font(.oswald(15, .semibold)).tracking(1).foregroundStyle(Theme.ink)
                 .lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, minHeight: 112, maxHeight: 112)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.borderSubtle))
         .contentShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 }

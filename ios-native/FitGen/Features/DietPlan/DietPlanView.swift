@@ -14,12 +14,12 @@ struct DietPlanView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: Theme.Space.five) {
                 if loading && plan == nil {
                     LoadingView()
                 } else if let loadError, plan == nil {
                     Card(title: "Não foi possível carregar") {
-                        Text(loadError).font(.subheadline).foregroundStyle(Theme.secondary)
+                        Text(loadError).font(.inter(13, relativeTo: .subheadline)).foregroundStyle(Theme.inkMuted)
                         Button("Tentar novamente") { Task { await load() } }
                             .buttonStyle(.fitgenPrimaryCompact)
                     }
@@ -30,11 +30,12 @@ struct DietPlanView: View {
                 }
             }
             .padding(.horizontal, Theme.gutter)
-            .padding(.bottom, 24)
+            .padding(.top, Theme.Space.two)
+            .padding(.bottom, Theme.Space.eight)
         }
         .refreshable { await load() }
         .screen()
-        .navigationTitle("Plano alimentar")
+        .navigationTitle("PLANO ALIMENTAR")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .alert("Recurso Premium", isPresented: $premiumNeeded) {
@@ -61,21 +62,14 @@ struct DietPlanView: View {
     }
 
     private var emptyState: some View {
-        Card {
-            VStack(spacing: 12) {
-                Image(systemName: "fork.knife.circle.fill").font(.system(size: 44)).foregroundStyle(Theme.voltText)
-                Text("Nenhum plano ativo").font(.cardTitle)
-                Text("Defina suas preferências para o Otto montar o cardápio da semana.")
-                    .font(.subheadline).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
-                NavigationLink { DietPreferencesView() } label: {
-                    Text("Criar plano alimentar").font(.headline).foregroundStyle(.black)
-                        .frame(maxWidth: .infinity).padding(.vertical, 14)
-                        .background(Theme.volt, in: Capsule())
-                }
-            }
-            .frame(maxWidth: .infinity)
+        VStack(alignment: .leading, spacing: Theme.Space.four) {
+            CPhotoCard(title: "Seu cardápio", category: "Coach IA",
+                       caption: "Defina suas preferências para o Otto montar o cardápio da semana.",
+                       meta: "Leva 1 minuto", badge: "Novo", live: false, symbol: "fork.knife", trailingSymbol: nil)
+            NavigationLink { DietPreferencesView() } label: { Text("Criar plano alimentar") }
+                .buttonStyle(.fitgenPrimary)
         }
-        .padding(.top, 24)
+        .padding(.top, Theme.Space.two)
     }
 
     @ViewBuilder
@@ -84,18 +78,16 @@ struct DietPlanView: View {
         goalCard(plan)
 
         let meals = plan.meals(on: day)
-        Text("Cardápio de \(day.long)")
-            .font(.headline).foregroundStyle(.primary)
-            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4)
+        VGroupTitle(title: "Cardápio de \(day.long)")
 
         if meals.isEmpty {
-            Card {
-                Text("Nenhuma refeição planejada para este dia.").font(.subheadline).foregroundStyle(Theme.secondary)
+            CPanel {
+                Text("Nenhuma refeição planejada para este dia.").font(.inter(13, relativeTo: .subheadline)).foregroundStyle(Theme.inkMuted)
                 Button { Task { await regenerate() } } label: {
                     Label(regenerating ? "Gerando…" : "Gerar cardápio do dia", systemImage: "arrow.triangle.2.circlepath")
                 }
+                .buttonStyle(.fitgenOutline)
                 .disabled(regenerating)
-                .tint(Theme.voltText)
             }
         } else {
             ForEach(meals, id: \.slot) { entry in
@@ -115,15 +107,9 @@ struct DietPlanView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(PlanDay.allCases) { d in
-                        Button {
+                        CChip(title: d.short, selected: d == day) {
                             day = d
                             expanded = []
-                        } label: {
-                            Text(d.short)
-                                .font(.system(.subheadline, design: .rounded).weight(.semibold))
-                                .foregroundStyle(d == day ? .black : .primary)
-                                .padding(.horizontal, 16).padding(.vertical, 10)
-                                .background(d == day ? Theme.volt : Theme.card, in: Capsule())
                         }
                         .id(d)
                         .accessibilityLabel(d.long.capitalized)
@@ -136,59 +122,54 @@ struct DietPlanView: View {
     }
 
     private func goalCard(_ plan: FullDietPlan) -> some View {
-        Card(title: "Meta diária") {
-            MetricValue(value: Format.int(plan.calories), unit: "kcal", color: Theme.calories, size: 34)
+        CPanel {
+            CEyebrow(text: "Meta diária")
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(Format.int(plan.calories)).font(.oswald(40, .bold)).foregroundStyle(Theme.ink)
+                Text("kcal").font(.oswald(18, .medium)).foregroundStyle(Theme.inkMuted)
+            }
             if let t = plan.macroTargets {
-                HStack(spacing: 12) {
-                    macro("Proteína", t.protein, Theme.protein)
-                    macro("Carbos", t.carbs, Theme.water)
-                    macro("Gorduras", t.fats, Theme.weight)
-                }
+                CMetricRow(items: [
+                    CMetric(value: Format.int(t.protein), unit: "g", label: "Proteína"),
+                    CMetric(value: Format.int(t.carbs), unit: "g", label: "Carboidratos"),
+                    CMetric(value: Format.int(t.fats), unit: "g", label: "Gorduras"),
+                ])
             }
         }
-    }
-
-    private func macro(_ title: String, _ grams: Double, _ color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption).foregroundStyle(Theme.secondary)
-            Text("\(Format.int(grams)) g").font(.metric(20)).foregroundStyle(color)
-            ProgressLine(progress: 1, color: color)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func optionsCard(_ plan: FullDietPlan) -> some View {
-        Card(title: "Opções") {
-            VStack(spacing: 0) {
-                NavigationLink { ShoppingListView() } label: {
-                    optionRow("cart.fill", "Lista de compras", plan.shoppingList.isEmpty ? nil : "\(plan.shoppingList.count) itens", chevron: true)
-                }
-                Divider().overlay(Theme.separator)
-                Button { Task { await regenerate() } } label: {
-                    optionRow("arrow.triangle.2.circlepath", "Gerar novo cardápio para este dia",
-                              regenerating ? "Gerando…" : "O Otto troca as refeições do dia", chevron: false)
-                }
-                .disabled(regenerating)
-                Divider().overlay(Theme.separator)
-                NavigationLink { DietPreferencesView() } label: {
-                    optionRow("sparkles", "Criar outro plano alimentar", nil, chevron: true)
-                }
+        VGroup(title: "Opções") {
+            NavigationLink { ShoppingListView() } label: {
+                optionRow("cart", "Lista de compras", plan.shoppingList.isEmpty ? nil : "\(plan.shoppingList.count) itens", chevron: true)
             }
+            .buttonStyle(RowPress())
+            Button { Task { await regenerate() } } label: {
+                optionRow("arrow.triangle.2.circlepath", "Gerar novo cardápio para este dia",
+                          regenerating ? "Gerando…" : "O Otto troca as refeições do dia", chevron: false)
+            }
+            .buttonStyle(RowPress())
+            .disabled(regenerating)
+            NavigationLink { DietPreferencesView() } label: {
+                optionRow("sparkles", "Criar outro plano alimentar", nil, chevron: true)
+            }
+            .buttonStyle(RowPress())
         }
     }
 
     private func optionRow(_ icon: String, _ title: String, _ caption: String?, chevron: Bool) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon).foregroundStyle(Theme.voltText).frame(width: 26)
+        HStack(spacing: Theme.Space.four) {
+            Image(systemName: icon).font(.system(size: 19)).foregroundStyle(Theme.accent).frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.body).foregroundStyle(.primary).multilineTextAlignment(.leading)
-                if let caption { Text(caption).font(.caption).foregroundStyle(Theme.secondary) }
+                Text(title).font(.inter(15, .medium)).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
+                if let caption { Text(caption).font(.inter(12)).foregroundStyle(Theme.inkMuted) }
             }
             Spacer()
-            if regenerating && !chevron { ProgressView().tint(.primary) }
-            else if chevron { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondary) }
+            if regenerating && !chevron { ProgressView().tint(Theme.accent) }
+            else if chevron { Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.inkMuted) }
         }
-        .padding(.vertical, 12)
+        .padding(.horizontal, Theme.Space.four).padding(.vertical, Theme.Space.three)
+        .frame(minHeight: 56)
         .contentShape(Rectangle())
     }
 
@@ -218,15 +199,18 @@ private struct MealCard: View {
             Button(action: toggle) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(slot.label).font(.cardTitle).foregroundStyle(.primary)
+                        Text(slot.label.uppercased()).font(.oswald(17, .semibold)).foregroundStyle(Theme.ink)
                         if !meal.nome.isEmpty {
-                            Text(meal.nome).font(.subheadline).foregroundStyle(Theme.secondary).multilineTextAlignment(.leading)
+                            Text(meal.nome).font(.inter(13, relativeTo: .subheadline)).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
                         }
                     }
                     Spacer(minLength: 8)
                     VStack(alignment: .trailing, spacing: 2) {
-                        MetricValue(value: Format.int(meal.calorias), unit: "kcal", color: Theme.calories, size: 20)
-                        Image(systemName: "chevron.down").font(.footnote.weight(.bold)).foregroundStyle(Theme.secondary)
+                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                            Text(Format.int(meal.calorias)).font(.oswald(20, .semibold)).foregroundStyle(Theme.accent)
+                            Text("kcal").font(.oswald(12, .medium)).foregroundStyle(Theme.inkMuted)
+                        }
+                        Image(systemName: "chevron.down").font(.inter(12, .bold, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted)
                             .rotationEffect(.degrees(isOpen ? 180 : 0))
                     }
                 }
@@ -238,19 +222,19 @@ private struct MealCard: View {
             if isOpen {
                 if !meal.ingredientes.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Ingredientes").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.voltText)
+                        Text("Ingredientes").font(.inter(13, .semibold, relativeTo: .subheadline)).foregroundStyle(Theme.accent)
                         ForEach(Array(meal.ingredientes.enumerated()), id: \.offset) { _, ing in
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Circle().fill(Theme.secondary).frame(width: 4, height: 4).offset(y: -3)
-                                Text(ing).font(.subheadline).foregroundStyle(.primary)
+                                Circle().fill(Theme.accent).frame(width: 4, height: 4).offset(y: -3)
+                                Text(ing).font(.inter(13, relativeTo: .subheadline)).foregroundStyle(Theme.ink)
                             }
                         }
                     }
                 }
                 if let preparo = meal.preparo {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Modo de preparo").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.voltText)
-                        Text(preparo).font(.subheadline).foregroundStyle(Theme.secondary)
+                        Text("Modo de preparo").font(.inter(13, .semibold, relativeTo: .subheadline)).foregroundStyle(Theme.accent)
+                        Text(preparo).font(.inter(13, relativeTo: .subheadline)).foregroundStyle(Theme.inkMuted)
                     }
                 }
             }
@@ -258,5 +242,6 @@ private struct MealCard: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.borderSubtle))
     }
 }

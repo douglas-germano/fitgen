@@ -10,11 +10,11 @@ struct DeleteAccountView: View {
         List {
             Section {
                 VStack(spacing: 12) {
-                    Image(systemName: "trash.fill").font(.system(size: 28)).foregroundStyle(Theme.calories)
-                        .frame(width: 64, height: 64).background(Theme.cardRaised, in: Circle())
-                    Text("Solicitação de exclusão").font(.title3.bold())
+                    Image(systemName: "trash").font(.system(size: 26)).foregroundStyle(Theme.danger)
+                        .frame(width: 64, height: 64).overlay(Circle().strokeBorder(Theme.danger))
+                    Text("SOLICITAÇÃO DE EXCLUSÃO").font(.oswald(24, .bold)).foregroundStyle(Theme.ink)
                     Text("Envie a solicitação pelo email cadastrado na sua conta. O botão abre uma mensagem para você revisar e enviar no seu aplicativo de email.")
-                        .font(.subheadline).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
+                        .font(.inter(13, relativeTo: .subheadline)).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 8)
             }
@@ -22,7 +22,7 @@ struct DeleteAccountView: View {
 
             Section("Seus dados de treino e alimentação") {
                 Text("A solicitação inclui a conta, seu histórico de treinos, refeições e preferências. Confirme com o suporte os dados que serão removidos antes da exclusão.")
-                    .font(.subheadline)
+                    .font(.inter(13, relativeTo: .subheadline))
             }
             .listRowBackground(Theme.card)
 
@@ -30,17 +30,18 @@ struct DeleteAccountView: View {
                 Button {
                     request()
                 } label: {
-                    Label("Abrir email de solicitação", systemImage: "envelope.fill").frame(maxWidth: .infinity)
+                    Label("Abrir email de solicitação", systemImage: "envelope").frame(maxWidth: .infinity)
+                        .font(.inter(15, .semibold))
                 }
-                .foregroundStyle(Theme.calories)
+                .foregroundStyle(Theme.danger)
             } footer: {
                 Text("Sua conta continua ativa até o atendimento da solicitação pelo suporte.")
             }
             .listRowBackground(Theme.card)
         }
-        .scrollContentBackground(.hidden)
+        .cinematicList()
         .screen()
-        .navigationTitle("Excluir minha conta")
+        .navigationTitle("EXCLUIR MINHA CONTA")
         .navigationBarTitleDisplayMode(.inline)
         .alert("Solicitar exclusão", isPresented: $fallback) {
             Button("OK", role: .cancel) {}

@@ -4,7 +4,7 @@ from datetime import datetime
 
 class NotificationService:
     @staticmethod
-    def trigger_notification(user_id, type, title, message, link_type=None, link_id=None):
+    def trigger_notification(user_id, type, title, message, link_type=None, link_id=None, category=None, dedupe=True):
         """
         Creates a new notification if a similar one hasn't been sent recently (today).
         Also sends push notification via FCM (mobile) and Web Push (web/PWA).
@@ -15,15 +15,15 @@ class NotificationService:
         today = get_today_cuiaba()
         start_of_day = datetime.combine(today, datetime.min.time())
         
-        dedupe = Notification.query.filter(
+        dedupe_query = Notification.query.filter(
             Notification.user_id == user_id,
             Notification.type == type,
             Notification.title == title,
             Notification.created_at >= start_of_day
         )
         if type == 'social':
-            dedupe = dedupe.filter(Notification.link_type == link_type, Notification.link_id == link_id)
-        existing = dedupe.first()
+            dedupe_query = dedupe_query.filter(Notification.link_type == link_type, Notification.link_id == link_id)
+        existing = dedupe_query.first() if dedupe else None
         
         if existing:
             return None # Already notified today
@@ -62,7 +62,14 @@ class NotificationService:
             
             results = []
             for device in devices:
-                if device.platform in ['ios', 'android'] and device.token:
+                if device.platform == 'ios_apns' and device.token:
+                    # Native iOS app: straight to APNs (inert until APNS_* is configured)
+                    from app.modules.communication.application.apns_service import ApnsService
+                    result = ApnsService.send(device.token, title, message, data, category=category)
+                    results.append({"platform": "ios_apns", **result})
+                    if result.get("should_delete"):
+                        device.is_active = False
+                elif device.platform in ['ios', 'android'] and device.token:
                     # Mobile: FCM Push
                     result = FCMService.send_notification(
                         device.token,

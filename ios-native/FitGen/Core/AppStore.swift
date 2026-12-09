@@ -57,6 +57,7 @@ final class Session {
 
     func signOut() async {
         await APIClient.shared.clearTokens()
+        await OttoNotificationScheduler.clear()
         status = .signedOut
     }
 }

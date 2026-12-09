@@ -111,11 +111,16 @@ actor APIClient {
                 return try await send(path, method: method, body: body, publicRoute: publicRoute, isRetry: true)
             }
             clearTokens()
+            await OttoNotificationScheduler.clear()
             onUnauthorized?()
             throw APIError(status: 401, message: "Sua sessão expirou. Entre novamente.")
         }
 
         guard (200..<300).contains(status) else { throw Self.error(status: status, data: data) }
+        if method != "GET", ["/hydration/", "/nutrition/", "/diet", "/workouts", "/exercises/outdoor",
+                             "/exercises/sessions"].contains(where: { path.hasPrefix($0) }) {
+            Task { @MainActor in OttoNotificationScheduler.refresh() }
+        }
         if T.self == Empty.self { return Empty() as! T }
         if data.isEmpty, let empty = Empty() as? T { return empty }
         do {

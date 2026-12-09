@@ -66,25 +66,23 @@ struct NutritionHistoryView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 12) {
-                Picker("Período", selection: $range) {
-                    ForEach([7, 30, 90], id: \.self) { Text("\($0) dias").tag($0) }
-                }
-                .pickerStyle(.segmented)
+            VStack(alignment: .leading, spacing: Theme.Space.six) {
+                VChips(options: [7, 30, 90], selection: $range) { "\($0) dias" }
 
                 if loading && history == nil {
                     LoadingView(cards: [140, 88, 88])
                 } else if let error, history == nil {
-                    Card { Text(error).foregroundStyle(Theme.secondary) }
+                    CPanel { Text(error).font(.inter(14)).foregroundStyle(Theme.inkMuted) }
                 } else if let history {
                     content(history)
                 }
             }
             .padding(.horizontal, Theme.gutter)
-            .padding(.bottom, 24)
+            .padding(.top, Theme.Space.two)
+            .padding(.bottom, Theme.Space.eight)
         }
         .screen()
-        .navigationTitle("Histórico alimentar")
+        .navigationTitle("HISTÓRICO ALIMENTAR")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
         .task(id: range) { await load() }
@@ -104,54 +102,50 @@ struct NutritionHistoryView: View {
     @ViewBuilder private func content(_ h: NutritionHistory) -> some View {
         let records = h.data
         let meals = records.reduce(0) { $0 + $1.mealsCount }
-        HStack(spacing: 12) {
-            tile("kcal por dia", Format.int(h.avgCalories ?? 0), Theme.calories)
-            tile("Refeições", "\(meals)", Theme.voltText)
-            tile("Dias", "\(records.count)", Theme.water)
-        }
+        CMetricRow(items: [
+            CMetric(value: Format.int(h.avgCalories ?? 0), unit: "kcal", label: "Média por dia"),
+            CMetric(value: "\(meals)", label: "Refeições"),
+            CMetric(value: "\(records.count)", label: "Dias registrados"),
+        ])
         if records.isEmpty {
-            Card {
+            CPanel {
                 VStack(spacing: 8) {
-                    Image(systemName: "fork.knife").font(.title).foregroundStyle(Theme.secondary)
+                    Image(systemName: "fork.knife").font(.title).foregroundStyle(Theme.accent)
                     Text("Nenhuma refeição registrada neste período.")
-                        .multilineTextAlignment(.center).foregroundStyle(Theme.secondary)
+                        .font(.inter(14)).multilineTextAlignment(.center).foregroundStyle(Theme.inkMuted)
                 }
                 .frame(maxWidth: .infinity, minHeight: 100)
             }
         } else {
             let recent = records.suffix(7).compactMap { r in r.day.map { (date: $0, kcal: r.calories) } }
-            Card(title: "Calorias por dia") {
+            CSection(title: "Calorias por dia") {
                 Chart(recent, id: \.date) { p in
                     BarMark(x: .value("Dia", p.date, unit: .day), y: .value("kcal", p.kcal))
-                        .foregroundStyle(Theme.calories).cornerRadius(5)
+                        .foregroundStyle(Calendar.current.isDateInToday(p.date) ? Theme.accent : Theme.accentDim).cornerRadius(6)
                 }
-                .chartXAxis { AxisMarks(values: .automatic(desiredCount: 7)) { _ in AxisValueLabel(format: .dateTime.day().month(.defaultDigits)) } }
+                .cinematicChartAxes(xFormat: .dateTime.day().month(.defaultDigits))
                 .frame(height: 180)
             }
-            Card(title: "Dias") {
+            CSection(title: "Dias") {
                 VStack(spacing: 0) {
                     ForEach(Array(records.reversed().enumerated()), id: \.element.id) { index, r in
-                        if index > 0 { Divider().overlay(Theme.separator) }
+                        if index > 0 { Rectangle().fill(Theme.borderSubtle).frame(height: 1) }
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(r.day.map(Format.dayMonth) ?? r.date).foregroundStyle(.primary)
+                                Text(r.day.map(Format.dayMonth) ?? r.date).font(.oswald(16, .semibold)).foregroundStyle(Theme.ink)
                                 Text("\(r.mealsCount) \(r.mealsCount == 1 ? "refeição" : "refeições") · P \(Format.int(r.protein)) · C \(Format.int(r.carbs)) · G \(Format.int(r.fats)) g")
-                                    .font(.caption).foregroundStyle(Theme.secondary)
+                                    .font(.inter(11, relativeTo: .caption)).foregroundStyle(Theme.inkMuted)
                             }
                             Spacer()
-                            MetricValue(value: Format.int(r.calories), unit: "kcal", color: Theme.calories, size: 20)
+                            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                                Text(Format.int(r.calories)).font(.oswald(20, .semibold)).foregroundStyle(Theme.ink)
+                                Text("kcal").font(.oswald(12, .medium)).foregroundStyle(Theme.inkMuted)
+                            }
                         }
                         .padding(.vertical, 10)
                     }
                 }
             }
-        }
-    }
-
-    private func tile(_ title: String, _ value: String, _ color: Color) -> some View {
-        Card {
-            MetricValue(value: value, color: color, size: 26)
-            Text(title).font(.caption).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.7)
         }
     }
 }

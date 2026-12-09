@@ -370,8 +370,8 @@ struct WorkoutPlayerView: View {
 
     @ViewBuilder private func content(_ model: WorkoutSessionModel) -> some View {
         ScrollView {
-            VStack(spacing: 12) {
-                SessionHeader(model: model)
+            VStack(spacing: Theme.Space.three) {
+                SessionHeader(model: model).padding(.bottom, Theme.Space.two)
                 ForEach(model.day.exercises) { exercise in
                     ExerciseCard(model: model, exercise: exercise, expanded: expanded == exercise.id) {
                         withAnimation(.snappy) { expanded = expanded == exercise.id ? nil : exercise.id }
@@ -393,8 +393,7 @@ struct WorkoutPlayerView: View {
             .padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle(model.day.title)
-        .navigationBarTitleDisplayMode(.inline)
+        .tabTitle("TREINO")
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
         .sheet(item: $picker) { mode in
@@ -449,7 +448,7 @@ struct WorkoutPlayerView: View {
                 if !keyboardUp {
                     if model.started {
                         Button { confirmFinish = true } label: {
-                            HStack { if model.busy { ProgressView().tint(.black) }; Label("Finalizar treino", systemImage: "flag.checkered") }
+                            HStack { if model.busy { ProgressView().tint(Theme.onAccent) }; Label("Finalizar treino", systemImage: "flag.checkered") }
                         }
                         .buttonStyle(.fitgenPrimary)
                         .disabled(model.busy)
@@ -457,7 +456,7 @@ struct WorkoutPlayerView: View {
                         Button {
                             Task { _ = await model.start() }
                         } label: {
-                            HStack { if model.busy { ProgressView().tint(.black) }; Label("Começar treino", systemImage: "play.fill") }
+                            HStack { if model.busy { ProgressView().tint(Theme.onAccent) }; Label("Começar treino", systemImage: "play.fill") }
                         }
                         .buttonStyle(.fitgenPrimary)
                     }
@@ -488,30 +487,43 @@ struct WorkoutPlayerView: View {
     }
 }
 
+/// Cover strip with the day's name, then time, sets and exercises as a metric row and an amber progress line.
 private struct SessionHeader: View {
     let model: WorkoutSessionModel
 
     var body: some View {
-        Card {
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Tempo").font(.subheadline).foregroundStyle(Theme.secondary)
-                    if let startedAt = model.startedAt {
-                        TimelineView(.periodic(from: .now, by: 1)) { context in
-                            Text(Format.clock(Int(context.date.timeIntervalSince(startedAt))))
-                                .font(.metric(34)).foregroundStyle(Theme.voltText).monospacedDigit()
-                        }
-                    } else {
-                        Text("0:00").font(.metric(34)).foregroundStyle(Theme.secondary)
+        let progress = model.totalSets == 0 ? 0 : Double(model.doneSets) / Double(model.totalSets)
+        let exercisesDone = model.day.exercises.filter { model.sets[$0.id]?.allSatisfy(\.done) == true }.count
+        VStack(alignment: .leading, spacing: Theme.Space.four) {
+            ZStack(alignment: .bottomLeading) {
+                CPhoto(cover: model.day.cover)
+                    .frame(height: 150)
+                    .overlay {
+                        LinearGradient(colors: [Theme.bg.opacity(0.9), Theme.bg.opacity(0.2)], startPoint: .leading, endPoint: .trailing)
+                    }
+                VStack(alignment: .leading, spacing: 4) {
+                    CStatusBadge(label: model.started ? "Em andamento" : "Pronto para começar", live: model.started)
+                    Text(model.day.title.uppercased()).font(.oswald(28, .bold, relativeTo: .title)).foregroundStyle(Theme.ink)
+                        .lineLimit(2).minimumScaleFactor(0.7)
+                    if let focus = model.day.focus, !focus.isEmpty {
+                        Text(focus.capitalized).font(.cCategory).foregroundStyle(Theme.accent).lineLimit(1)
                     }
                 }
-                Spacer()
-                ZStack {
-                    Ring(progress: model.totalSets == 0 ? 0 : Double(model.doneSets) / Double(model.totalSets), color: Theme.voltText, lineWidth: 8, gradient: true)
-                    Text("\(model.doneSets)/\(model.totalSets)").font(.metric(15))
-                }
-                .frame(width: 64, height: 64)
+                .padding(Theme.Space.four)
             }
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.group, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.group, style: .continuous).strokeBorder(Theme.borderSubtle))
+
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let elapsed = model.startedAt.map { Int(context.date.timeIntervalSince($0)) } ?? 0
+                CMetricRow(items: [
+                    CMetric(value: Format.clock(elapsed), label: "Tempo"),
+                    CMetric(value: "\(model.doneSets)", unit: "/\(model.totalSets)", label: "Séries"),
+                    CMetric(value: "\(exercisesDone)", unit: "/\(model.day.exercises.count)", label: "Exercícios"),
+                ])
+            }
+            ProgressLine(progress: progress, color: Theme.accent)
+                .accessibilityLabel("\(Int(progress * 100))% do treino concluído")
         }
     }
 }
@@ -528,42 +540,47 @@ private struct ExerciseCard: View {
     var body: some View {
         let list = model.sets[exercise.id] ?? []
         let done = list.filter(\.done).count
-        VStack(alignment: .leading, spacing: 12) {
+        let complete = done == list.count && !list.isEmpty
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.group, style: .continuous)
+        VStack(alignment: .leading, spacing: Theme.Space.three) {
             HStack(spacing: 4) {
-            Button(action: onToggle) {
-                HStack(spacing: 12) {
-                    // Still frame while collapsed; the full animation plays below when open.
-                    ExerciseAnimation(url: exercise.animationUrl, size: 52, animating: false)
-                        .overlay(alignment: .bottomTrailing) {
-                            if done == list.count && !list.isEmpty {
-                                Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(.black)
-                                    .frame(width: 20, height: 20).background(Theme.volt, in: Circle()).offset(x: 5, y: 5)
+                Button(action: onToggle) {
+                    HStack(spacing: Theme.Space.three) {
+                        // Still frame while collapsed; the full animation plays below when open.
+                        ExerciseAnimation(url: exercise.animationUrl, size: 52, animating: false)
+                            .overlay(alignment: .bottomTrailing) {
+                                if complete {
+                                    Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy)).foregroundStyle(Theme.onAccent)
+                                        .frame(width: 20, height: 20).background(Theme.accent, in: Circle()).offset(x: 5, y: 5)
+                                }
                             }
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(exercise.name).font(.oswald(17, .semibold, relativeTo: .headline)).foregroundStyle(Theme.ink)
+                                .multilineTextAlignment(.leading)
+                            Text("\(done)/\(list.count) séries · \(exercise.line)").font(.inter(12, relativeTo: .caption))
+                                .foregroundStyle(complete ? Theme.accent : Theme.inkMuted)
                         }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(exercise.name).font(.headline).multilineTextAlignment(.leading)
-                        Text("\(done)/\(list.count) séries · \(exercise.line)").font(.subheadline).foregroundStyle(Theme.secondary)
+                        Spacer(minLength: 0)
+                        Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Theme.inkMuted)
                     }
-                    Spacer()
-                    Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.footnote.bold()).foregroundStyle(Theme.secondary)
+                    .contentShape(Rectangle())
                 }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            Menu {
-                Button { onSwap() } label: { Label("Trocar exercício", systemImage: "arrow.triangle.2.circlepath") }
-                Button(role: .destructive) { onRemove() } label: { Label("Remover", systemImage: "trash") }
-            } label: {
-                Image(systemName: "ellipsis").font(.body.bold()).foregroundStyle(Theme.secondary)
-                    .frame(width: 36, height: 44).contentShape(Rectangle())
-            }
-            .disabled(model.planBusy)
-            .accessibilityLabel("Opções de \(exercise.name)")
+                .buttonStyle(.plain)
+                Menu {
+                    Button { onSwap() } label: { Label("Trocar exercício", systemImage: "arrow.triangle.2.circlepath") }
+                    Button(role: .destructive) { onRemove() } label: { Label("Remover", systemImage: "trash") }
+                } label: {
+                    Image(systemName: "ellipsis").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.inkMuted)
+                        .frame(width: 36, height: 44).contentShape(Rectangle())
+                }
+                .disabled(model.planBusy)
+                .accessibilityLabel("Opções de \(exercise.name)")
             }
 
             if expanded {
                 if exercise.animationUrl != nil {
-                    ExerciseAnimation(url: exercise.animationUrl, size: nil, cornerRadius: 16)
+                    ExerciseAnimation(url: exercise.animationUrl, size: nil, cornerRadius: Theme.Radius.md)
                         .frame(maxWidth: .infinity).frame(height: 220)
                 }
                 HStack {
@@ -573,7 +590,7 @@ private struct ExerciseCard: View {
                     Text("REPS").frame(width: 60)
                     Color.clear.frame(width: 54)
                 }
-                .font(.caption2.bold()).foregroundStyle(Theme.secondary)
+                .font(.inter(10, .semibold, relativeTo: .caption2)).tracking(1.5).foregroundStyle(Theme.inkMuted)
 
                 ForEach(list.indices, id: \.self) { index in
                     SetRow(number: index + 1, entry: Binding(
@@ -593,12 +610,18 @@ private struct ExerciseCard: View {
                     }
                 }
                 if let notes = exercise.notes, !notes.isEmpty {
-                    Label(notes, systemImage: "lightbulb").font(.footnote).foregroundStyle(Theme.secondary)
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "lightbulb").foregroundStyle(Theme.accent)
+                        Text(notes).foregroundStyle(Theme.inkBody)
+                    }
+                    .font(.inter(12, relativeTo: .footnote))
+                    .padding(.top, 2)
                 }
             }
         }
-        .padding(16)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .padding(Theme.Space.four)
+        .background(Theme.surfaceCard, in: shape)
+        .overlay(shape.strokeBorder(expanded ? Theme.borderControl : Theme.borderSubtle))
     }
 }
 
@@ -614,21 +637,24 @@ private struct SetRow: View {
     private var locked: Bool { entry.done && !isEditing }
 
     var body: some View {
+        let field = RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
         HStack {
-            Text("\(number)").font(.metric(17)).foregroundStyle(isNext ? Theme.voltText : .primary).frame(width: 40, alignment: .leading)
-            Text(entry.previous ?? "—").font(.subheadline).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            Text("\(number)").font(.oswald(17, .semibold)).foregroundStyle(isNext ? Theme.accent : Theme.ink)
+                .frame(width: 40, alignment: .leading)
+            Text(entry.previous ?? "—").font(.inter(13, relativeTo: .subheadline)).foregroundStyle(Theme.inkMuted)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityLabel(entry.previous.map { "Última vez: \($0)" } ?? "Sem registro anterior")
             TextField("—", value: $entry.weight, format: .number.precision(.fractionLength(0...1)))
                 .accessibilityLabel("Carga da série \(number), em quilos")
                 .keyboardType(.decimalPad).multilineTextAlignment(.center)
-                .font(.metric(17)).frame(width: 76, height: 38)
-                .background(Theme.cardRaised, in: RoundedRectangle(cornerRadius: 10))
+                .font(.oswald(17, .medium)).foregroundStyle(Theme.ink).frame(width: 76, height: 40)
+                .background(Theme.bg, in: field).overlay(field.strokeBorder(Theme.borderControl))
                 .disabled(locked)
             TextField("0", value: $entry.reps, format: .number)
                 .accessibilityLabel("Repetições da série \(number)")
                 .keyboardType(.numberPad).multilineTextAlignment(.center)
-                .font(.metric(17)).frame(width: 60, height: 38)
-                .background(Theme.cardRaised, in: RoundedRectangle(cornerRadius: 10))
+                .font(.oswald(17, .medium)).foregroundStyle(Theme.ink).frame(width: 60, height: 40)
+                .background(Theme.bg, in: field).overlay(field.strokeBorder(Theme.borderControl))
                 .disabled(locked)
             Button {
                 // A done set is corrected by tapping it: the check opens the edit instead of being a dead button.
@@ -636,19 +662,18 @@ private struct SetRow: View {
             } label: {
                 Group {
                     if isEditing {
-                        Text("Salvar").font(.caption.bold())
+                        Text("Salvar").font(.inter(12, .semibold))
                     } else {
                         Image(systemName: "checkmark").font(.system(size: 16, weight: .heavy))
                     }
                 }
-                .foregroundStyle(entry.done || isNext || isEditing ? .black : .primary)
-                .frame(width: 54, height: 38)
-                .background(entry.done || isEditing ? Theme.volt : (isNext ? Theme.volt.opacity(0.25) : Theme.cardRaised),
-                            in: RoundedRectangle(cornerRadius: 10))
+                .foregroundStyle(entry.done || isEditing ? Theme.onAccent : isNext ? Theme.accent : Theme.inkMuted)
+                .frame(width: 54, height: 40)
+                .background(entry.done || isEditing ? Theme.accent : Theme.bg, in: field)
                 .overlay {
-                    // The next set gets an outline so it reads as "do this now", apart from the filled done sets.
-                    if isNext && !entry.done && !isEditing {
-                        RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.voltText, lineWidth: 2)
+                    // The next set gets an amber outline so it reads as "do this now", apart from the filled done sets.
+                    if !entry.done && !isEditing {
+                        field.strokeBorder(isNext ? Theme.accent : Theme.borderControl, lineWidth: isNext ? 1.5 : 1)
                     }
                 }
             }
@@ -658,8 +683,8 @@ private struct SetRow: View {
             .accessibilityRemoveTraits(.isSelected)
             .accessibilityHint(entry.done && !isEditing ? "Toque na linha para corrigir" : "")
         }
-        .padding(.vertical, 2)
-        .background(locked ? Theme.volt.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 12))
+        .padding(.vertical, 3).padding(.horizontal, 4)
+        .background(locked ? Theme.accentDim.opacity(0.6) : .clear, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
         .contentShape(Rectangle())
         .onTapGesture { if entry.done && !isEditing { onEdit() } }
         .sensoryFeedback(.impact(weight: .medium), trigger: entry.done)
@@ -673,37 +698,49 @@ private struct RestBar: View {
     let onSkip: () -> Void
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.group, style: .continuous)
         TimelineView(.periodic(from: .now, by: 0.5)) { context in
             let left = max(0, end.timeIntervalSince(context.date))
-            HStack(spacing: 12) {
+            HStack(spacing: Theme.Space.three) {
                 ZStack {
-                    Ring(progress: total > 0 ? left / total : 0, color: Theme.water, lineWidth: 6)
-                    Image(systemName: "timer").foregroundStyle(Theme.water)
+                    Ring(progress: total > 0 ? left / total : 0, color: Theme.accent, lineWidth: 5)
+                    Image(systemName: "timer").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.accent)
                 }
                 .frame(width: 46, height: 46)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Descanso").font(.caption).foregroundStyle(Theme.secondary)
-                    Text(Format.clock(Int(left.rounded(.up)))).font(.metric(28)).monospacedDigit()
+                    Text("DESCANSO").font(.inter(10, .semibold)).tracking(1.5).foregroundStyle(Theme.inkMuted)
+                    Text(Format.clock(Int(left.rounded(.up)))).font(.oswald(30, .bold)).foregroundStyle(Theme.ink).monospacedDigit()
                         .lineLimit(1).fixedSize()
                 }
                 .layoutPriority(1)
                 Spacer(minLength: 0)
-                HStack(spacing: 8) {
-                    Button("−15") { onAdjust(-15) }.buttonStyle(.bordered).accessibilityLabel("Menos 15 segundos")
-                    Button("+15") { onAdjust(15) }.buttonStyle(.bordered).accessibilityLabel("Mais 15 segundos")
+                HStack(spacing: 6) {
+                    chip("−15") { onAdjust(-15) }.accessibilityLabel("Menos 15 segundos")
+                    chip("+15") { onAdjust(15) }.accessibilityLabel("Mais 15 segundos")
                     Button("Pular", action: onSkip).buttonStyle(.fitgenPrimaryCompact)
                 }
                 .lineLimit(1).fixedSize()
             }
-            .font(.subheadline.bold())
             .onChange(of: left == 0) { _, over in if over { onSkip() } }
             .sensoryFeedback(.warning, trigger: left == 0)
         }
         .padding(14)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .background(Theme.surfaceCard, in: shape)
+        .overlay(shape.strokeBorder(Theme.borderControl))
+    }
+
+    private func chip(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.inter(13, .semibold)).foregroundStyle(Theme.ink)
+                .frame(width: 48, height: 36)
+                .overlay(Capsule().strokeBorder(Theme.borderControl))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(PressScale())
     }
 }
 
+/// Full-bleed cover of the day, "TREINO CONCLUÍDO" in Oswald, the numbers, then history and done.
 private struct FinishedView: View {
     let day: WorkoutDay
     let duration: Int
@@ -712,48 +749,32 @@ private struct FinishedView: View {
     let onClose: () -> Void
 
     var body: some View {
-        VStack(spacing: 24) {
-            Spacer()
-            ZStack {
-                Circle()
-                    .fill(RadialGradient(colors: [Theme.volt.opacity(0.35), .clear], center: .center, startRadius: 10, endRadius: 150))
-                    .frame(width: 300, height: 300)
-                    .frame(width: 150, height: 150)
-                Ring(progress: 1, color: Theme.voltText, lineWidth: 18, gradient: true).frame(width: 150, height: 150)
-                Image(systemName: "checkmark").font(.system(size: 54, weight: .heavy)).foregroundStyle(Theme.voltText)
-            }
-            VStack(spacing: 6) {
-                Text("Treino concluído!").font(.system(.largeTitle, design: .rounded).bold())
-                Text(day.title).foregroundStyle(Theme.secondary)
-            }
-            HStack(spacing: 12) {
-                stat("Tempo", Format.minutes(duration), Theme.voltText)
-                stat("Calorias", "\(calories)", Theme.calories)
-                stat("Séries", "\(sets)", Theme.water)
-            }
-            Spacer()
-            VStack(spacing: 10) {
-                NavigationLink { HistoryView() } label: {
-                    Text("Ver histórico").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+        VStack(alignment: .leading, spacing: Theme.Space.five) {
+            CHero(symbol: day.symbol, cover: day.cover, badge: "Concluído", live: false, height: 340)
+                .ignoresSafeArea(edges: .top)
+            VStack(alignment: .leading, spacing: Theme.Space.five) {
+                VStack(alignment: .leading, spacing: 4) {
+                    CEyebrow(text: "Bom trabalho")
+                    Text("TREINO\nCONCLUÍDO").font(.cScreenTitle).foregroundStyle(Theme.ink).lineSpacing(-6)
+                    Text(day.title).font(.oswald(19, .medium)).foregroundStyle(Theme.accent)
                 }
-                .buttonStyle(.bordered).buttonBorderShape(.capsule)
-                Button(action: onClose) {
-                    Text("Concluir")
+                CMetricRow(items: [
+                    CMetric(value: Format.minutes(duration), label: "Tempo"),
+                    CMetric(value: "\(calories)", unit: "kcal", label: "Calorias"),
+                    CMetric(value: "\(sets)", label: "Séries"),
+                ])
+                Spacer(minLength: 0)
+                VStack(spacing: 10) {
+                    NavigationLink { HistoryView() } label: { Text("Ver histórico") }
+                        .buttonStyle(.fitgenOutline)
+                    Button("Concluir", action: onClose).buttonStyle(.fitgenPrimary)
                 }
-                .buttonStyle(.fitgenPrimary)
             }
+            .padding(.horizontal, Theme.gutter)
+            .padding(.top, -60)
+            .padding(.bottom, Theme.Space.two)
         }
-        .padding(Theme.gutter)
         .sensoryFeedback(.success, trigger: true)
-    }
-
-    private func stat(_ title: String, _ value: String, _ color: Color) -> some View {
-        VStack(spacing: 4) {
-            Text(title).font(.subheadline).foregroundStyle(Theme.secondary)
-            Text(value).font(.metric(24)).foregroundStyle(color)
-        }
-        .frame(maxWidth: .infinity).padding(.vertical, 14)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }
 

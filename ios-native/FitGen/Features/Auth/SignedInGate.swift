@@ -48,7 +48,7 @@ private struct OnboardingContainer: View {
                     }
                 }
         }
-        .tint(Theme.voltText)
+        .tint(Theme.accent)
         .interactiveDismissDisabled()
     }
 }

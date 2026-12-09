@@ -10,11 +10,14 @@ struct WorkoutsView: View {
     @State private var records: [PersonalRecord] = []
     @State private var outdoorOpen = false
     @State private var confirmGenerate = false
+    @State private var route: WorkoutRoute?
+
+    enum WorkoutRoute: Hashable { case history, outdoorHistory, library, editor }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: Theme.Space.five) {
                     switch store.plan {
                     case .idle, .loading:
                         LoadingView(cards: [140, 88, 88])
@@ -27,8 +30,9 @@ struct WorkoutsView: View {
                     }
                 }
                 .padding(.horizontal, Theme.gutter)
-                .padding(.bottom, 24)
+                .padding(.bottom, Theme.Space.eight)
             }
+            .scrollsToTop(onSelecting: .workout)
             .task { await loadRecords() }
             .refreshable {
                 async let a: Void = store.loadPlan()
@@ -50,11 +54,20 @@ struct WorkoutsView: View {
             }
             .screen()
             .ottoButton()
-            .navigationTitle("Treino")
+            .tabTitle("TREINO")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink { HistoryView() } label: { Image(systemName: "clock.arrow.circlepath") }
+                    Button { route = .history } label: { Image(systemName: "clock.arrow.circlepath") }
                         .accessibilityLabel("Histórico")
+                }
+            }
+            .navigationDestination(item: $route) { route in
+                switch route {
+                case .history: HistoryView()
+                case .outdoorHistory: OutdoorHistoryView()
+                case .library: ExerciseLibraryView()
+                case .editor:
+                    if let plan = store.plan.value ?? nil { PlanEditorView(plan: plan) }
                 }
             }
             .fullScreenCover(item: $player) { route in WorkoutPlayerView(planId: route.planId, day: route.day) }
@@ -66,98 +79,70 @@ struct WorkoutsView: View {
     }
 
     private var emptyPlan: some View {
-        Card {
-            VStack(alignment: .leading, spacing: 12) {
-                Image(systemName: "sparkles").font(.largeTitle).foregroundStyle(Theme.voltText)
-                Text("Nenhum plano ativo").font(.title2.bold())
-                Text("O Otto cria um plano de treino a partir do seu objetivo e dos dias que você tem livres.")
-                    .foregroundStyle(Theme.secondary)
-                Button {
-                    generate()
-                } label: {
-                    HStack { if generating { ProgressView().tint(.black) }; Text(generating ? "Gerando…" : "Gerar plano").bold() }
-                }
-                .buttonStyle(.fitgenPrimary)
-                .disabled(generating)
+        VStack(alignment: .leading, spacing: Theme.Space.four) {
+            CPhotoCard(title: "Nenhum plano ativo", category: "Coach IA",
+                       caption: "O Otto cria um plano a partir do seu objetivo e dos dias que você tem livres.",
+                       meta: "Leva 1 minuto", badge: "Novo", live: false, symbol: "sparkles", trailingSymbol: nil)
+            Button { generate() } label: {
+                HStack { if generating { ProgressView().tint(Theme.onAccent) }; Text(generating ? "Gerando…" : "Gerar plano com IA") }
             }
+            .buttonStyle(.fitgenPrimary)
+            .disabled(generating)
         }
     }
 
     @ViewBuilder private func planContent(_ plan: WorkoutPlan) -> some View {
-        // Weekly goal, not a daily streak: rest days never break it.
-        Card(title: "Esta semana") {
-            let progress = store.weekProgress
-            HStack(alignment: .firstTextBaseline) {
-                MetricValue(value: "\(progress.done)", unit: "treinos", goal: "\(progress.planned)", color: Theme.voltText, size: 30)
-                Spacer()
-                if let streak = store.streaks?.workoutStreak, streak > 0 {
-                    Label("\(streak) \(streak == 1 ? "dia seguido" : "dias seguidos")", systemImage: "flame.fill")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.streak)
-                        .accessibilityLabel("Sequência de \(streak) \(streak == 1 ? "dia" : "dias") com treino")
-                }
-            }
-            WeekDots()
-        }
-
         todayCard(plan)
 
-        if !records.isEmpty { RecordsCard(records: records) }
+        let progress = store.weekProgress
+        let streak = store.streaks?.workoutStreak ?? 0
+        CMetricRow(items: [
+            CMetric(value: "\(progress.done)", unit: progress.planned > 0 ? "de \(progress.planned)" : nil, label: "Treinos na semana"),
+            CMetric(value: "\(streak)", unit: streak == 1 ? "dia" : "dias", label: "Sequência"),
+            CMetric(value: "\(records.count)", unit: nil, label: "Recordes recentes"),
+        ])
 
         if let active = store.activeSession, active.workoutDayId != plan.today?.id,
            let day = plan.days.first(where: { $0.id == active.workoutDayId }) {
             Button { player = PlayerRoute(planId: plan.id, day: day) } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "timer").font(.title3.bold())
-                    VStack(alignment: .leading) {
-                        Text("Treino em andamento").font(.headline)
-                        Text("\(day.title) · toque para retomar").font(.subheadline).opacity(0.75)
-                    }
-                    Spacer()
-                    Image(systemName: "play.fill")
-                }
-                .foregroundStyle(.black).padding(16)
-                .background(Theme.voltGradient, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                Label("Retomar \(day.title)", systemImage: "play.fill")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.fitgenOutline)
         }
 
-        Text(plan.name).font(.title3.bold()).lineLimit(1).padding(.top, 8)
+        VGroupTitle(title: "Plano da semana", action: "Editar", onAction: { route = .editor })
+            .padding(.top, Theme.Space.two)
 
         ForEach(plan.sortedDays) { day in
-            DayCard(day: day, isToday: day.dayOfWeek == Weekday.today.apiName, done: trainedThisWeek(day)) {
-                player = PlayerRoute(planId: plan.id, day: day)
+            let isToday = day.dayOfWeek == Weekday.today.apiName
+            let done = trainedThisWeek(day)
+            NavigationLink {
+                DayDetailView(day: day, isToday: isToday) { player = PlayerRoute(planId: plan.id, day: day) }
+            } label: {
+                CPhotoCard(title: day.shortTitle, category: Weekday(apiName: day.dayOfWeek)?.long ?? "Treino",
+                           caption: day.exercises.prefix(3).map(\.name).joined(separator: ", "),
+                           meta: "\(day.exercises.count) exercícios · \(day.minutes) min",
+                           badge: done ? "Feito" : isToday ? "Hoje" : nil, live: isToday && !done,
+                           symbol: day.symbol, cover: day.cover, trailingSymbol: "chevron.right")
             }
+            .buttonStyle(PressScale())
         }
 
-        Card(title: "Mais") {
-            VStack(spacing: 0) {
-                moreRow("Gravar atividade ao ar livre", "Corrida, caminhada e pedal com GPS", "figure.run", Theme.distance) { outdoorOpen = true }
-                Divider().overlay(Theme.separator)
-                moreLink("Histórico ao ar livre", "Percursos, distância e ritmo", "map.fill", Theme.water) { OutdoorHistoryView() }
-                Divider().overlay(Theme.separator)
-                moreLink("Biblioteca de exercícios", "Como fazer, dicas e erros comuns", "books.vertical.fill", Theme.steps) { ExerciseLibraryView() }
-                Divider().overlay(Theme.separator)
-                moreLink("Editar plano", "Renomear e ajustar exercícios", "slider.horizontal.3", Theme.protein) { PlanEditorView(plan: plan) }
-                Divider().overlay(Theme.separator)
-                Button { confirmGenerate = true } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "sparkles").font(.headline).foregroundStyle(Theme.voltText)
-                            .frame(width: 38, height: 38).background(Theme.cardRaised, in: Circle())
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(generating ? "Gerando novo plano…" : "Gerar novo plano").font(.body.weight(.medium)).foregroundStyle(.primary)
-                            Text("O Otto monta um plano novo para você").font(.caption).foregroundStyle(Theme.secondary)
-                        }
-                        Spacer()
-                        if generating { ProgressView() }
-                    }
-                    .padding(.vertical, 8)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(generating)
-            }
+        if !records.isEmpty { RecordsCard(records: records).padding(.top, Theme.Space.two) }
+
+        VGroup(title: "Mais") {
+            VGroupRow("figure.run", title: "Gravar atividade ao ar livre", caption: "Corrida, caminhada e pedal com GPS") { outdoorOpen = true }
+            VGroupRow("map", title: "Histórico ao ar livre", caption: "Percursos, distância e ritmo") { route = .outdoorHistory }
+            VGroupRow("books.vertical", title: "Biblioteca de exercícios", caption: "Como fazer, dicas e erros comuns") { route = .library }
+            VGroupRow("slider.horizontal.3", title: "Editar plano", caption: "Renomear e ajustar exercícios") { route = .editor }
         }
-        .padding(.top, 4)
+        .padding(.top, Theme.Space.two)
+
+        Button { confirmGenerate = true } label: {
+            HStack { if generating { ProgressView().tint(Theme.accent) }; Text(generating ? "Gerando novo plano…" : "Gerar novo plano com IA") }
+        }
+        .buttonStyle(.fitgenOutline)
+        .disabled(generating)
         .alert("Gerar novo plano?", isPresented: $confirmGenerate) {
             Button("Cancelar", role: .cancel) {}
             Button("Gerar plano") { generate() }
@@ -166,67 +151,34 @@ struct WorkoutsView: View {
         }
     }
 
-    private func moreLabel(_ title: String, _ caption: String, _ symbol: String, _ color: Color, chevron: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol).font(.headline).foregroundStyle(color)
-                .frame(width: 38, height: 38).background(Theme.cardRaised, in: Circle())
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.body.weight(.medium)).foregroundStyle(.primary)
-                Text(caption).font(.caption).foregroundStyle(Theme.secondary)
-            }
-            Spacer()
-            Image(systemName: chevron).font(.footnote.bold()).foregroundStyle(Theme.secondary)
-        }
-        .padding(.vertical, 8)
-        .contentShape(Rectangle())
-    }
-
-    private func moreRow(_ title: String, _ caption: String, _ symbol: String, _ color: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) { moreLabel(title, caption, symbol, color, chevron: "play.fill") }.buttonStyle(.plain)
-    }
-
-    private func moreLink<Destination: View>(_ title: String, _ caption: String, _ symbol: String, _ color: Color,
-                                             @ViewBuilder destination: () -> Destination) -> some View {
-        NavigationLink(destination: destination()) { moreLabel(title, caption, symbol, color, chevron: "chevron.right") }.buttonStyle(.plain)
-    }
-
     @ViewBuilder private func todayCard(_ plan: WorkoutPlan) -> some View {
-        Card(title: "Treino de hoje", highlight: true) {
-            if let day = plan.today {
-                let active = store.activeSession?.workoutDayId == day.id
-                if store.trained(on: .now) && !active {
-                    Label("\(day.title) concluído", systemImage: "checkmark.circle.fill")
-                        .font(.headline).foregroundStyle(Theme.voltText)
-                    pickButton("Escolher outro treino")
-                } else {
-                    // Title gets the full width; the button sits below it.
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(day.title).font(.system(.title2, design: .rounded).bold())
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                        Text("\(day.exercises.count) exercícios · \(day.minutes) min").font(.subheadline).foregroundStyle(Theme.secondary)
-                    }
-                    Button { player = PlayerRoute(planId: plan.id, day: day) } label: {
-                        Label(active ? "Retomar treino" : "Começar treino", systemImage: "play.fill").font(.headline)
-                    }
-                    .buttonStyle(.fitgenPrimary)
-                    .padding(.top, 4)
-                }
-            } else {
-                Label("Dia de descanso", systemImage: "moon.zzz.fill").font(.headline)
-                if let next = plan.next {
-                    Text("Próximo: \(Format.relativeDay(next.date).lowercased()) · \(next.day.title)")
-                        .font(.subheadline).foregroundStyle(Theme.secondary)
-                }
-                pickButton("Treinar mesmo assim")
+        if let day = plan.today {
+            let active = store.activeSession?.workoutDayId == day.id
+            let done = store.trained(on: .now) && !active
+            NavigationLink {
+                DayDetailView(day: day, isToday: true) { player = PlayerRoute(planId: plan.id, day: day) }
+            } label: {
+                CPhotoCard(title: day.title, category: (day.focus ?? "Treino de hoje").capitalized,
+                           caption: day.exercises.prefix(3).map(\.name).joined(separator: ", "),
+                           meta: "\(day.exercises.count) exercícios · \(day.minutes) min",
+                           badge: done ? "Concluído" : active ? "Em andamento" : "Próximo", live: !done,
+                           symbol: day.symbol, cover: day.cover, trailingSymbol: "chevron.right")
             }
+            .buttonStyle(PressScale())
+            if done {
+                Button("Escolher outro treino") { pickerOpen = true }.buttonStyle(.fitgenOutline)
+            } else {
+                Button { player = PlayerRoute(planId: plan.id, day: day) } label: {
+                    Label(active ? "Retomar treino" : "Começar treino", systemImage: "play.fill")
+                }
+                .buttonStyle(.fitgenPrimary)
+            }
+        } else {
+            CPhotoCard(title: "Descanso", category: "Recuperação",
+                       caption: plan.next.map { "Próximo: \(Format.relativeDay($0.date).lowercased()) · \($0.day.title)" } ?? "Aproveite para recuperar.",
+                       meta: Format.dayMonth(.now), badge: "Hoje", live: false, symbol: "moon.zzz", trailingSymbol: nil)
+            Button("Treinar mesmo assim") { pickerOpen = true }.buttonStyle(.fitgenOutline)
         }
-    }
-
-    private func pickButton(_ title: String) -> some View {
-        Button { pickerOpen = true } label: {
-            Text(title).font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 40)
-        }
-        .buttonStyle(.bordered).buttonBorderShape(.capsule)
     }
 
     private func loadRecords() async {
@@ -275,24 +227,29 @@ private struct RecordsCard: View {
     let records: [PersonalRecord]
 
     var body: some View {
-        Card(title: "Recordes recentes") {
+        VStack(alignment: .leading, spacing: Theme.Space.three) {
+            VGroupTitle(title: "Recordes recentes")
             ForEach(records) { record in
                 let thumb = LibraryCache.shared.items?.first { $0.id == record.exerciseLibraryId }?.animationUrl
-                HStack(spacing: 12) {
-                    if thumb != nil {
-                        ExerciseAnimation(url: thumb, size: 44, animating: false)
-                    } else {
-                        Image(systemName: "trophy.fill").foregroundStyle(Theme.voltText)
-                            .frame(width: 44, height: 44).background(Theme.cardRaised, in: RoundedRectangle(cornerRadius: 12))
+                HStack(spacing: Theme.Space.three) {
+                    Group {
+                        if thumb != nil {
+                            ExerciseAnimation(url: thumb, size: 48, animating: false)
+                        } else {
+                            CPhoto(systemImage: "trophy")
+                        }
                     }
+                    .frame(width: 68, height: 48)
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(record.name).font(.body.weight(.medium)).lineLimit(1)
-                        Text(ago(record.achievedAt)).font(.subheadline).foregroundStyle(Theme.secondary)
+                        Text(record.name).font(.oswald(16, .medium, relativeTo: .headline)).foregroundStyle(Theme.ink).lineLimit(1)
+                        Text(ago(record.achievedAt)).font(.inter(11, relativeTo: .caption)).foregroundStyle(Theme.inkMuted)
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("\(Format.decimal(record.weightKg)) kg").font(.metric(17))
-                        Text("+\(Format.decimal(max(0, record.weightKg - record.previousKg))) kg").font(.caption.bold()).foregroundStyle(Theme.voltText)
+                        Text("\(Format.decimal(record.weightKg)) kg").font(.metric(18)).foregroundStyle(Theme.ink)
+                        Text("+\(Format.decimal(max(0, record.weightKg - record.previousKg))) kg")
+                            .font(.inter(11, .semibold, relativeTo: .caption)).foregroundStyle(Theme.accent)
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -316,111 +273,157 @@ private struct DayPickerSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section("Qual treino você quer fazer?") {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Space.three) {
+                    Text("Qual treino você quer fazer?").font(.inter(13)).foregroundStyle(Theme.inkMuted)
+                        .padding(.horizontal, Theme.Space.two)
                     ForEach(plan.sortedDays) { day in
                         Button { onPick(day) } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(day.title).font(.body.weight(.medium)).foregroundStyle(.primary)
-                                    Text("\(Weekday(apiName: day.dayOfWeek)?.long ?? "") · \(day.exercises.count) exercícios · \(day.minutes) min")
-                                        .font(.subheadline).foregroundStyle(Theme.secondary)
+                            CPlanRow(title: day.title,
+                                     subtitle: "\(Weekday(apiName: day.dayOfWeek)?.long ?? "") · \(day.exercises.count) exercícios · \(day.minutes) min",
+                                     chevron: false) { CPhoto(cover: day.cover) }
+                                .overlay(alignment: .trailing) {
+                                    Image(systemName: "play.fill").font(.system(size: 14)).foregroundStyle(Theme.accent)
                                 }
-                                Spacer()
-                                Image(systemName: "play.fill").foregroundStyle(Theme.voltText)
-                            }
+                                .padding(Theme.Space.three)
+                                .background(Theme.surfaceCard, in: RoundedRectangle(cornerRadius: Theme.Radius.group, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.group, style: .continuous).strokeBorder(Theme.borderSubtle))
                         }
+                        .buttonStyle(PressScale())
                     }
                 }
-                .listRowBackground(Theme.card)
+                .padding(Theme.gutter)
             }
-            .scrollContentBackground(.hidden)
             .screen()
-            .navigationTitle("Escolher treino")
+            .navigationTitle("ESCOLHER TREINO")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Fechar") { dismiss() } } }
         }
     }
 }
 
-private struct DayCard: View {
-    let day: WorkoutDay
-    let isToday: Bool
-    let done: Bool
-    let onStart: () -> Void
-
-    var body: some View {
-        NavigationLink {
-            DayDetailView(day: day, onStart: onStart)
-        } label: {
-            HStack(spacing: 14) {
-                ZStack {
-                    Circle().fill(done ? Theme.volt : Theme.cardRaised)
-                    // Today: a volt outline instead of a "HOJE" badge (the card above already says it).
-                    if isToday && !done { Circle().strokeBorder(Theme.voltText, lineWidth: 2) }
-                    if done {
-                        Image(systemName: "checkmark").font(.headline.bold()).foregroundStyle(.black)
-                    } else {
-                        Text(String((Weekday(apiName: day.dayOfWeek)?.long ?? "?").prefix(3))).font(.caption.bold())
-                            .foregroundStyle(isToday ? Theme.voltText : .primary)
-                    }
-                }
-                .frame(width: 46, height: 46)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(day.shortTitle).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
-                    Text("\(day.exercises.count) exercícios · \(day.minutes) min").font(.subheadline).foregroundStyle(Theme.secondary)
-                }
-                Spacer()
-                Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(Theme.secondary)
-            }
-            .padding(14)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 struct DayDetailView: View {
     let day: WorkoutDay
+    var isToday = false
     let onStart: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        List {
-            Section {
-                ForEach(Array(day.exercises.enumerated()), id: \.element.id) { index, exercise in
-                    NavigationLink { PlanExerciseDetail(exercise: exercise) } label: { HStack(spacing: 12) {
-                        ExerciseAnimation(url: exercise.animationUrl, size: 64)
-                            .overlay(alignment: .topLeading) {
-                                Text("\(index + 1)").font(.caption.bold()).foregroundStyle(.black)
-                                    .frame(width: 20, height: 20).background(Theme.volt, in: Circle()).offset(x: -6, y: -6)
+        let sets = day.exercises.reduce(0) { $0 + $1.sets }
+        let groups = Array(NSOrderedSet(array: day.exercises.compactMap(\.muscleGroup).map { $0.lowercased() })) as? [String] ?? []
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                CHero(symbol: day.symbol, cover: day.cover, badge: isToday ? "Treino de hoje" : Weekday(apiName: day.dayOfWeek)?.long, live: isToday)
+                VStack(alignment: .leading, spacing: Theme.Space.four) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(day.title.uppercased()).font(.cScreenTitle).foregroundStyle(Theme.ink)
+                            .lineLimit(2).minimumScaleFactor(0.5)
+                        Text((day.focus ?? Weekday(apiName: day.dayOfWeek)?.long ?? "Treino").capitalized)
+                            .font(.oswald(19, .medium, relativeTo: .title3)).foregroundStyle(Theme.accent)
+                    }
+                    HStack(spacing: Theme.Space.four) {
+                        Label("\(day.minutes) min", systemImage: "clock")
+                        Label("\(day.exercises.count) exercícios", systemImage: "bolt")
+                    }
+                    .font(.inter(12, relativeTo: .caption)).foregroundStyle(Theme.inkBody)
+                    if !groups.isEmpty {
+                        Text("Foco em \(ListFormatter.localizedString(byJoining: groups)). Controle a descida e respeite o descanso entre as séries.")
+                            .font(.inter(13, relativeTo: .body)).foregroundStyle(Theme.inkBody).lineSpacing(4)
+                    }
+                    CMetricRow(items: [
+                        CMetric(value: "\(day.exercises.count)", label: "Exercícios"),
+                        CMetric(value: "\(sets)", label: "Séries"),
+                        CMetric(value: "\(day.minutes)", unit: "min", label: "Duração"),
+                    ])
+                    VGroupTitle(title: "Exercícios").padding(.top, Theme.Space.one)
+                    VStack(spacing: Theme.Space.two) {
+                        ForEach(Array(day.exercises.enumerated()), id: \.element.id) { index, exercise in
+                            NavigationLink { PlanExerciseDetail(exercise: exercise) } label: {
+                                CPlanRow(title: "\(index + 1). \(exercise.name)", subtitle: exercise.line) {
+                                    if exercise.animationUrl != nil {
+                                        ExerciseAnimation(url: exercise.animationUrl, size: 48, animating: false)
+                                            .frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.ink)
+                                    } else {
+                                        CPhoto(systemImage: "dumbbell")
+                                    }
+                                }
                             }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(exercise.name).font(.body.weight(.medium))
-                            Text(exercise.line).font(.subheadline).foregroundStyle(Theme.secondary)
+                            .buttonStyle(.plain)
                         }
-                    } }
-                    .padding(.vertical, 2)
+                    }
                 }
-            } header: {
-                Text("\(day.exercises.count) exercícios · \(day.minutes) min")
+                .padding(.horizontal, Theme.gutter)
+                .padding(.top, -24)
+                .padding(.bottom, 100)
             }
-            .listRowBackground(Theme.card)
         }
-        .scrollContentBackground(.hidden)
+        .ignoresSafeArea(edges: .top)
         .screen()
-        .navigationTitle(day.title)
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .bottom) {
             Button {
                 dismiss()
                 onStart()
             } label: {
-                Label("Começar treino", systemImage: "play.fill")
+                Label("Iniciar treino", systemImage: "play.fill")
             }
             .buttonStyle(.fitgenPrimary)
             .padding(.horizontal, Theme.gutter).padding(.bottom, 8)
+            .background(LinearGradient(colors: [Theme.bg.opacity(0), Theme.bg], startPoint: .top, endPoint: .center))
         }
+    }
+}
+
+extension WorkoutDay {
+    /// Silhouette for the warm photo placeholder, from the day's focus.
+    var symbol: String {
+        let text = "\(focus ?? "") \(name ?? "")".lowercased()
+        if text.contains("cardio") || text.contains("corrida") || text.contains("hiit") { return "figure.run" }
+        if text.contains("perna") || text.contains("glúteo") || text.contains("inferior") { return "figure.strengthtraining.functional" }
+        if text.contains("core") || text.contains("abdom") || text.contains("mobilidade") { return "figure.core.training" }
+        return "figure.strengthtraining.traditional"
+    }
+
+    /// Cover photo for the day: the first muscle named in its name or focus, else in its exercise names,
+    /// else the full-body deadlift.
+    var cover: String {
+        Covers.name(for: "\(name ?? "") \(focus ?? "")", exercises: exercises.map(\.name).joined(separator: " "))
+    }
+}
+
+/// Cover photos (Assets/Covers) picked from a workout's text.
+enum Covers {
+    private static let rules: [(String, [String])] = [
+        ("cardio", ["cardio", "corrida", "hiit", "esteira", "aeróbic", "aerobic", "caminhada", "bike", "ciclismo"]),
+        ("mobilidade", ["mobilidade", "alongamento", "flexibilidade"]),
+        ("core", ["core", "abdom", "abdôm"]),
+        ("pernas", ["perna", "quadríceps", "quadriceps", "inferior", "lower"]),
+        ("gluteos", ["glúteo", "gluteo", "posterior"]),
+        ("peito", ["peito", "peitoral", "chest", "push", "empurrar"]),
+        ("costas", ["costas", "dorsal", "back", "pull", "puxar"]),
+        ("ombros", ["ombro", "deltoide", "shoulder"]),
+        ("bracos", ["braço", "braco", "bíceps", "biceps", "tríceps", "triceps", "arm"]),
+    ]
+
+    /// The first muscle named in `text` wins ("Peito, Tríceps e Core" is chest), then the exercise names,
+    /// then the full-body deadlift.
+    static func name(for text: String, exercises: String = "") -> String {
+        let text = text.lowercased()
+        if text.contains("full") || text.contains("corpo inteiro") { return "cover-fullbody" }
+        return firstMention(in: text) ?? firstMention(in: exercises.lowercased()) ?? "cover-fullbody"
+    }
+
+    private static func firstMention(in text: String) -> String? {
+        var best: (cover: String, at: String.Index)?
+        for (cover, words) in rules {
+            for word in words {
+                guard let range = text.range(of: word) else { continue }
+                if best == nil || range.lowerBound < best!.at { best = (cover, range.lowerBound) }
+            }
+        }
+        return best.map { "cover-\($0.cover)" }
     }
 }
 
@@ -439,51 +442,65 @@ struct HistoryView: View {
     }
 
     var body: some View {
-        List {
-            if (store.history.value ?? []).isEmpty {
-                Text("Nenhum treino registrado ainda.").foregroundStyle(Theme.secondary).listRowBackground(Theme.card)
-            }
-            ForEach(weeks, id: \.start) { week in
-                Section {
-                    ForEach(week.sessions) { session in row(session).listRowBackground(Theme.card) }
-                } header: {
-                    HStack {
-                        Text(weekTitle(week.start))
-                        Spacer()
-                        // Sum of the rounded row values, so the header always matches the rows below it.
-                        let minutes = week.sessions.reduce(0) { $0 + max(1, Int((Double($1.durationSeconds) / 60).rounded())) }
-                        Text("\(week.sessions.count) \(week.sessions.count == 1 ? "treino" : "treinos") · \(minutes) min")
+        let sessions = store.history.value ?? []
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Space.six) {
+                if sessions.isEmpty {
+                    CPanel {
+                        Text("Nenhum treino registrado ainda.").font(.inter(14)).foregroundStyle(Theme.inkMuted)
+                    }
+                } else {
+                    let month = sessions.filter { Calendar.current.isDate($0.date ?? .distantPast, equalTo: .now, toGranularity: .month) }
+                    CMetricRow(items: [
+                        CMetric(value: "\(month.count)", label: "Treinos no mês"),
+                        CMetric(value: "\(month.reduce(0) { $0 + $1.durationSeconds } / 60)", unit: "min", label: "Tempo no mês"),
+                        CMetric(value: "\(sessions.count)", label: "No total"),
+                    ])
+                }
+                ForEach(weeks, id: \.start) { week in
+                    // Sum of the rounded row values, so the header always matches the rows below it.
+                    let minutes = week.sessions.reduce(0) { $0 + max(1, Int((Double($1.durationSeconds) / 60).rounded())) }
+                    VStack(alignment: .leading, spacing: Theme.Space.three) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(weekTitle(week.start)).font(.cSectionTitle).foregroundStyle(Theme.ink)
+                            Spacer()
+                            Text("\(week.sessions.count) \(week.sessions.count == 1 ? "treino" : "treinos") · \(minutes) min")
+                                .font(.inter(12, .medium)).foregroundStyle(Theme.inkMuted)
+                        }
+                        .padding(.horizontal, Theme.Space.two)
+                        VStack(spacing: Theme.Space.two) {
+                            ForEach(week.sessions) { session in row(session) }
+                        }
                     }
                 }
             }
+            .padding(.horizontal, Theme.gutter)
+            .padding(.top, Theme.Space.two)
+            .padding(.bottom, Theme.Space.eight)
         }
-        .scrollContentBackground(.hidden)
         .screen()
-        .navigationTitle("Histórico")
+        .navigationTitle("HISTÓRICO")
+        .navigationBarTitleDisplayMode(.inline)
         .refreshable { await store.loadHistory() }
     }
 
     @ViewBuilder private func row(_ session: SessionSummary) -> some View {
-        let label = HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(session.workoutName).font(.body.weight(.medium))
-                Text(session.date.map { "\(Format.relativeDay($0)) · \(Format.dayMonth($0))" } ?? "")
-                    .font(.subheadline).foregroundStyle(Theme.secondary)
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(Format.minutes(session.durationSeconds)).font(.metric(17)).foregroundStyle(Theme.voltText)
-                if let kcal = session.calories, kcal > 0 {
-                    Text("\(Format.int(kcal)) kcal").font(.caption).foregroundStyle(Theme.calories)
-                }
-            }
-        }
+        let cover = session.outdoorType != nil ? "cover-cardio" : Covers.name(for: session.workoutName)
+        let when = session.date.map { "\(Format.relativeDay($0)) · \(Format.dayMonth($0))" } ?? ""
+        let kcal = session.calories.map { $0 > 0 ? " · \(Format.int($0)) kcal" : "" } ?? ""
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.group, style: .continuous)
+        let label = CPlanRow(title: session.workoutName,
+                             subtitle: "\(when) · \(Format.minutes(session.durationSeconds))\(kcal)",
+                             chevron: session.fromHealth != true) { CPhoto(cover: cover) }
+            .padding(Theme.Space.three)
+            .background(Theme.surfaceCard, in: shape)
+            .overlay(shape.strokeBorder(Theme.borderSubtle))
         if session.fromHealth == true {
             label
         } else if session.outdoorType != nil {
-            NavigationLink { OutdoorDetailView(id: session.id) } label: { label }
+            NavigationLink { OutdoorDetailView(id: session.id) } label: { label }.buttonStyle(.plain)
         } else {
-            NavigationLink { SessionDetailView(sessionId: session.id) } label: { label }
+            NavigationLink { SessionDetailView(sessionId: session.id) } label: { label }.buttonStyle(.plain)
         }
     }
 
@@ -556,7 +573,7 @@ struct SessionDetailView: View {
             }
         }
         .screen()
-        .navigationTitle(detail?.workoutName ?? "Treino")
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
     }
@@ -567,52 +584,54 @@ struct SessionDetailView: View {
     }
 
     private func content(_ d: SessionDetail) -> some View {
-        List {
-            Section {
-                HStack(spacing: 10) {
-                    stat("Tempo", Format.minutes(d.durationSeconds), Theme.voltText)
-                    stat("Séries", "\(d.totalSets)", Theme.water)
-                    stat("Volume", d.totalVolumeKg > 0 ? "\(Format.int(d.totalVolumeKg)) kg" : "—", Theme.streak)
-                }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-            } footer: {
-                if let date = d.startedAt.flatMap(ISODate.parse) {
-                    Text("\(Format.relativeDay(date)) · \(Format.dayMonth(date))\(d.calories.map { $0 > 0 ? " · \(Format.int($0)) kcal" : "" } ?? "")")
-                }
-            }
-            if d.exercises.isEmpty {
-                Section { Text("Nenhuma série registrada neste treino.").foregroundStyle(Theme.secondary) }
-                    .listRowBackground(Theme.card)
-            }
-            ForEach(d.exercises) { exercise in
-                Section(exercise.name) {
-                    ForEach(exercise.sets) { set in
-                        HStack {
-                            Text("Série \(set.setNumber)").foregroundStyle(Theme.secondary)
-                            Spacer()
-                            Text(line(set)).font(.metric(17)).monospacedDigit()
+        let date = d.startedAt.flatMap(ISODate.parse)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                CHero(symbol: "figure.strengthtraining.traditional", cover: Covers.name(for: d.workoutName,
+                      exercises: d.exercises.map(\.name).joined(separator: " ")), badge: "Concluído", live: false, height: 240)
+                VStack(alignment: .leading, spacing: Theme.Space.five) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(d.workoutName.uppercased()).font(.cScreenTitle).foregroundStyle(Theme.ink)
+                            .lineLimit(2).minimumScaleFactor(0.5)
+                        if let date {
+                            Text("\(Format.relativeDay(date)) · \(Format.dayMonth(date))\(d.calories.map { $0 > 0 ? " · \(Format.int($0)) kcal" : "" } ?? "")")
+                                .font(.oswald(17, .medium)).foregroundStyle(Theme.accent)
+                        }
+                    }
+                    CMetricRow(items: [
+                        CMetric(value: Format.minutes(d.durationSeconds), label: "Tempo"),
+                        CMetric(value: "\(d.totalSets)", label: "Séries"),
+                        CMetric(value: d.totalVolumeKg > 0 ? Format.int(d.totalVolumeKg) : "—", unit: d.totalVolumeKg > 0 ? "kg" : nil, label: "Volume"),
+                    ])
+                    if d.exercises.isEmpty {
+                        CPanel { Text("Nenhuma série registrada neste treino.").font(.inter(14)).foregroundStyle(Theme.inkMuted) }
+                    }
+                    ForEach(d.exercises) { exercise in
+                        CPanel {
+                            Text(exercise.name).font(.oswald(17, .semibold)).foregroundStyle(Theme.ink)
+                            ForEach(exercise.sets) { set in
+                                HStack {
+                                    Text("SÉRIE \(set.setNumber)").font(.inter(11, .semibold)).tracking(1.2).foregroundStyle(Theme.inkMuted)
+                                    Spacer()
+                                    Text(line(set)).font(.oswald(17, .medium)).foregroundStyle(Theme.ink).monospacedDigit()
+                                }
+                                .padding(.vertical, 2)
+                            }
                         }
                     }
                 }
-                .listRowBackground(Theme.card)
+                .padding(.horizontal, Theme.gutter)
+                .padding(.top, -24)
+                .padding(.bottom, Theme.Space.eight)
             }
         }
-        .scrollContentBackground(.hidden)
+        .ignoresSafeArea(edges: .top)
+        .toolbarBackground(.hidden, for: .navigationBar)
     }
 
     private func line(_ set: SessionDetail.SetLog) -> String {
         if let kg = set.weightKg, kg > 0 { return "\(Format.decimal(kg)) kg × \(set.reps)" }
         return "\(set.reps) reps"
-    }
-
-    private func stat(_ title: String, _ value: String, _ color: Color) -> some View {
-        VStack(spacing: 4) {
-            Text(title).font(.subheadline).foregroundStyle(Theme.secondary)
-            Text(value).font(.metric(20)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.7)
-        }
-        .frame(maxWidth: .infinity).padding(.vertical, 14)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }
 
@@ -620,9 +639,9 @@ struct ErrorCard: View {
     let message: String
     let retry: () -> Void
     var body: some View {
-        Card {
-            Label(message, systemImage: "wifi.exclamationmark").foregroundStyle(Theme.secondary)
-            Button("Tentar novamente", action: retry).font(.subheadline.weight(.semibold))
+        CPanel {
+            Label(message, systemImage: "wifi.exclamationmark").font(.inter(14)).foregroundStyle(Theme.inkBody)
+            Button("Tentar novamente", action: retry).buttonStyle(.fitgenOutline)
         }
     }
 }

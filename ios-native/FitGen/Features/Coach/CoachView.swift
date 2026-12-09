@@ -30,8 +30,8 @@ struct CoachView: View {
                     LoadingView()
                 } else if let error = model.loadError, model.messages.isEmpty {
                     VStack(spacing: 12) {
-                        Text(error).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
-                        Button("Tentar novamente") { Task { await model.load() } }.tint(Theme.voltText)
+                        Text(error).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.center)
+                        Button("Tentar novamente") { Task { await model.load() } }.tint(Theme.accent)
                     }
                     .padding().frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if model.messages.isEmpty && !model.isSending {
@@ -44,7 +44,7 @@ struct CoachView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !model.premiumRequired { composer }
             }
-            .navigationTitle("Otto")
+            .navigationTitle("OTTO")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -77,20 +77,24 @@ struct CoachView: View {
     private var emptyState: some View {
         ScrollView {
             VStack(spacing: 16) {
-                OttoAvatarView(size: 96).padding(.top, 40)
-                Text(greeting).font(.system(.title2, design: .rounded).weight(.bold)).foregroundStyle(.primary)
+                OttoAvatarView(size: 96)
+                    .overlay(Circle().strokeBorder(Theme.accent, lineWidth: 2).padding(-5))
+                    .padding(.top, 40)
+                CEyebrow(text: "Seu coach com IA")
+                Text(greeting.uppercased()).font(.oswald(28, .bold, relativeTo: .title)).foregroundStyle(Theme.ink)
                     .multilineTextAlignment(.center)
-                Text("Como posso te ajudar hoje?").foregroundStyle(Theme.secondary)
+                Text("Como posso te ajudar hoje?").font(.inter(14)).foregroundStyle(Theme.inkMuted)
                 VStack(spacing: 10) {
                     ForEach(suggestions, id: \.self) { s in
                         Button { Task { await model.send(s) } } label: {
                             HStack {
-                                Text(s).foregroundStyle(.primary).multilineTextAlignment(.leading)
+                                Text(s).font(.inter(14, .medium)).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
                                 Spacer()
-                                Image(systemName: "arrow.up.right").foregroundStyle(Theme.voltText)
+                                Image(systemName: "arrow.up.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accent)
                             }
-                            .padding(.horizontal, 16).padding(.vertical, 14)
-                            .background(Theme.card, in: Capsule())
+                            .padding(.horizontal, 16).frame(minHeight: 52)
+                            .background(Theme.surfaceCard, in: RoundedRectangle(cornerRadius: Theme.Radius.lg, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.lg, style: .continuous).strokeBorder(Theme.borderControl))
                         }
                         .buttonStyle(.plain)
                     }
@@ -116,7 +120,7 @@ struct CoachView: View {
                     ForEach(Array(model.messages.enumerated()), id: \.element.id) { index, message in
                         if index == 0 || !Calendar.current.isDate(message.date, inSameDayAs: model.messages[index - 1].date) {
                             Text(dayLabel(message.date))
-                                .font(.caption.weight(.semibold)).foregroundStyle(Theme.secondary)
+                                .font(.inter(11, .semibold, relativeTo: .caption)).foregroundStyle(Theme.inkMuted)
                                 .padding(.top, 10)
                         }
                         MessageRow(message: message, retry: { Task { await model.retry(message) } }, error: message.failed ? model.lastError : nil)
@@ -157,11 +161,16 @@ struct CoachView: View {
                 .lineLimit(1...5)
                 .focused($focused)
                 .padding(.horizontal, 16).padding(.vertical, 10)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .font(.inter(15))
+                .background(Theme.surfaceCard, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.borderControl))
                 .accessibilityLabel("Mensagem para o Otto")
             Button(action: submit) {
-                Image(systemName: "arrow.up.circle.fill").font(.system(size: 36))
-                    .foregroundStyle(canSend ? Theme.voltText : Theme.cardRaised)
+                Image(systemName: "arrow.up").font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(canSend ? Theme.onAccent : Theme.inkMuted)
+                    .frame(width: 40, height: 40)
+                    .background(canSend ? Theme.accent : Theme.surfaceCard, in: Circle())
+                    .overlay(Circle().strokeBorder(canSend ? .clear : Theme.borderControl))
             }
             .disabled(!canSend)
             .accessibilityLabel("Enviar mensagem")
@@ -194,9 +203,9 @@ private struct MessageRow: View {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Theme.calories)
                     Text(error ?? "Não foi possível enviar.").lineLimit(2)
-                    Button("Tentar de novo", action: retry).fontWeight(.semibold).foregroundStyle(Theme.voltText)
+                    Button("Tentar de novo", action: retry).fontWeight(.semibold).foregroundStyle(Theme.accent)
                 }
-                .font(.caption).foregroundStyle(Theme.secondary)
+                .font(.inter(11, relativeTo: .caption)).foregroundStyle(Theme.inkMuted)
             }
         }
         .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
@@ -205,15 +214,21 @@ private struct MessageRow: View {
     @ViewBuilder private func bubble(_ mine: Bool) -> some View {
         Group {
             if mine {
-                Text(message.text).foregroundStyle(.black)
+                Text(message.text).foregroundStyle(Theme.onAccent)
             } else {
                 MarkdownText(text: message.text)
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(mine ? Theme.volt : Theme.card,
+        .background(mine ? Theme.accent : Theme.surfaceCard,
                     in: UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: mine ? 20 : 6,
                                                bottomTrailingRadius: mine ? 6 : 20, topTrailingRadius: 20, style: .continuous))
+        .overlay {
+            if !mine {
+                UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 6, bottomTrailingRadius: 20,
+                                       topTrailingRadius: 20, style: .continuous).strokeBorder(Theme.borderSubtle)
+            }
+        }
         .contextMenu {
             Button("Copiar", systemImage: "doc.on.doc") { UIPasteboard.general.string = message.text }
         }

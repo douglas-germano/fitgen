@@ -42,12 +42,12 @@ struct OnboardingChatView: View {
             }
         }
         .screen()
-        .navigationTitle("Seu começo no FitGen")
+        .navigationTitle("SEU COMEÇO NO FITGEN")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if ready && !saved && index > 0 {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Voltar") { goBack() }.tint(Theme.voltText)
+                    Button("Voltar") { goBack() }.tint(Theme.accent)
                 }
             }
         }
@@ -61,8 +61,8 @@ struct OnboardingChatView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Vamos montar sua rotina.").font(.title2.weight(.bold)).foregroundStyle(.primary)
-                        Text("Uma pergunta por vez. Você pode revisar tudo antes de salvar.").font(.subheadline).foregroundStyle(Theme.secondary)
+                        Text("VAMOS MONTAR SUA ROTINA.").font(.oswald(30, .bold, relativeTo: .title)).foregroundStyle(Theme.ink)
+                        Text("Uma pergunta por vez. Você pode revisar tudo antes de salvar.").font(.inter(13, relativeTo: .subheadline)).foregroundStyle(Theme.inkMuted)
                     }
                     .padding(.bottom, 6)
 
@@ -94,8 +94,8 @@ struct OnboardingChatView: View {
 
     private var otto: some View {
         Image(systemName: "bolt.fill")
-            .font(.system(size: 14, weight: .bold)).foregroundStyle(.black)
-            .frame(width: 30, height: 30).background(Theme.volt, in: Circle())
+            .font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.onAccent)
+            .frame(width: 30, height: 30).background(Theme.accent, in: Circle())
             .accessibilityHidden(true)
     }
 
@@ -103,11 +103,12 @@ struct OnboardingChatView: View {
         HStack(alignment: .bottom, spacing: 8) {
             otto
             VStack(alignment: .leading, spacing: 6) {
-                Text(text).foregroundStyle(.primary)
-                if let hint { Text(hint).font(.footnote).foregroundStyle(Theme.secondary) }
+                Text(text).foregroundStyle(Theme.ink)
+                if let hint { Text(hint).font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted) }
             }
             .padding(14)
-            .background(Theme.card, in: UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 6, bottomTrailingRadius: 20, topTrailingRadius: 20, style: .continuous))
+            .background(Theme.surfaceCard, in: UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 6, bottomTrailingRadius: 20, topTrailingRadius: 20, style: .continuous))
+            .overlay(UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 6, bottomTrailingRadius: 20, topTrailingRadius: 20, style: .continuous).strokeBorder(Theme.borderSubtle))
             Spacer(minLength: 40)
         }
         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -119,11 +120,11 @@ struct OnboardingChatView: View {
             Button(action: onEdit) {
                 HStack(spacing: 6) {
                     Text(text).multilineTextAlignment(.leading)
-                    Image(systemName: "pencil").font(.caption2)
+                    Image(systemName: "pencil").font(.inter(10, relativeTo: .caption2))
                 }
-                .foregroundStyle(.black)
+                .foregroundStyle(Theme.onAccent)
                 .padding(14)
-                .background(Theme.volt, in: UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 20, bottomTrailingRadius: 6, topTrailingRadius: 20, style: .continuous))
+                .background(Theme.accent, in: UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 20, bottomTrailingRadius: 6, topTrailingRadius: 20, style: .continuous))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Editar resposta: \(text)")
@@ -137,11 +138,12 @@ struct OnboardingChatView: View {
                 let phase = Int(context.date.timeIntervalSinceReferenceDate / 0.3) % 3
                 HStack(spacing: 5) {
                     ForEach(0..<3, id: \.self) { i in
-                        Circle().fill(Theme.secondary).frame(width: 7, height: 7).opacity(i == phase ? 1 : 0.35)
+                        Circle().fill(Theme.inkMuted).frame(width: 7, height: 7).opacity(i == phase ? 1 : 0.35)
                     }
                 }
                 .padding(.horizontal, 18).padding(.vertical, 18)
-                .background(Theme.card, in: UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 6, bottomTrailingRadius: 20, topTrailingRadius: 20, style: .continuous))
+                .background(Theme.surfaceCard, in: UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 6, bottomTrailingRadius: 20, topTrailingRadius: 20, style: .continuous))
+            .overlay(UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 6, bottomTrailingRadius: 20, topTrailingRadius: 20, style: .continuous).strokeBorder(Theme.borderSubtle))
             }
             Spacer()
         }
@@ -153,7 +155,7 @@ struct OnboardingChatView: View {
     @ViewBuilder private var composer: some View {
         if let step, !typing {
             VStack(spacing: 10) {
-                if let error { Text(error).font(.footnote).foregroundStyle(Theme.calories).frame(maxWidth: .infinity, alignment: .leading) }
+                if let error { Text(error).font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.danger).frame(maxWidth: .infinity, alignment: .leading) }
                 switch step.kind {
                 case .single:
                     VStack(spacing: 8) {
@@ -161,15 +163,16 @@ struct OnboardingChatView: View {
                             let selected = currentSingle == option.value
                             Button { accept(.one(option.value)) } label: {
                                 HStack {
-                                    Text(option.label).foregroundStyle(.primary)
+                                    Text(option.label).font(.inter(15, .medium)).foregroundStyle(Theme.ink)
                                     Spacer()
                                     Image(systemName: selected ? "checkmark" : "chevron.right")
-                                        .font(.footnote.weight(.semibold))
-                                        .foregroundStyle(selected ? Theme.voltText : Theme.secondary)
+                                        .font(.inter(12, .semibold, relativeTo: .footnote))
+                                        .foregroundStyle(selected ? Theme.accent : Theme.inkMuted)
                                 }
                                 .padding(.horizontal, 16).padding(.vertical, 13)
-                                .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(selected ? Theme.voltText : .clear, lineWidth: 1.5))
+                                .background(Theme.surfaceCard, in: RoundedRectangle(cornerRadius: Theme.Radius.lg, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.lg, style: .continuous)
+                                    .strokeBorder(selected ? Theme.accent : Theme.borderControl, lineWidth: selected ? 1.5 : 1))
                             }
                             .buttonStyle(.plain)
                         }
@@ -181,13 +184,14 @@ struct OnboardingChatView: View {
                                 let on = selection.contains(option.value)
                                 Button { toggle(option.value) } label: {
                                     HStack(spacing: 6) {
-                                        if on { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
+                                        if on { Image(systemName: "checkmark").font(.inter(11, .bold, relativeTo: .caption)) }
                                         Text(option.label)
                                     }
-                                    .font(.subheadline)
-                                    .foregroundStyle(on ? .black : .primary)
+                                    .font(.inter(13, relativeTo: .subheadline))
+                                    .foregroundStyle(on ? Theme.onAccent : Theme.ink)
                                     .padding(.horizontal, 14).padding(.vertical, 10)
-                                    .background(on ? Theme.volt : Theme.card, in: Capsule())
+                                    .background(on ? Theme.accent : Theme.surfaceCard, in: Capsule())
+                                    .overlay(Capsule().strokeBorder(on ? .clear : Theme.borderControl))
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -205,7 +209,7 @@ struct OnboardingChatView: View {
             .padding(.horizontal, Theme.gutter)
             .padding(.top, 10)
             .padding(.bottom, 8)
-            .background(.bar)
+            .background(Theme.bg)
         }
     }
 
@@ -234,15 +238,16 @@ struct OnboardingChatView: View {
                         if masked != new { text = masked }
                         error = nil
                     }
-                if let unit = step.unit { Text(unit).foregroundStyle(Theme.secondary) }
+                if let unit = step.unit { Text(unit).foregroundStyle(Theme.inkMuted) }
             }
             .padding(.horizontal, 14).padding(.vertical, 12)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.borderSubtle))
 
             Button { accept(.one(text.trimmingCharacters(in: .whitespacesAndNewlines))) } label: {
                 Image(systemName: "arrow.up")
-                    .font(.headline.weight(.bold)).foregroundStyle(.black)
-                    .frame(width: 44, height: 44).background(Theme.volt, in: Circle())
+                    .font(.inter(15, .bold, relativeTo: .headline)).foregroundStyle(Theme.onAccent)
+                    .frame(width: 44, height: 44).background(Theme.accent, in: Circle())
             }
             .accessibilityLabel(reviewTitle)
         }
@@ -276,18 +281,16 @@ struct OnboardingChatView: View {
     private func primaryButton(_ title: String, loading: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
-                if loading { ProgressView().tint(.black) }
-                Text(title).font(.headline)
+                if loading { ProgressView().tint(Theme.onAccent) }
+                Text(title).font(.inter(15, .semibold, relativeTo: .headline))
             }
-            .foregroundStyle(.black).frame(maxWidth: .infinity).padding(.vertical, 15)
-            .background(Theme.volt, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fitgenPrimary)
     }
 
     private func skipButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.subheadline.weight(.medium)).foregroundStyle(Theme.secondary).padding(.vertical, 4)
+            Text(title).font(.inter(13, .medium, relativeTo: .subheadline)).foregroundStyle(Theme.inkMuted).padding(.vertical, 4)
         }
     }
 
@@ -296,8 +299,8 @@ struct OnboardingChatView: View {
     private var reviewView: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Tudo do seu jeito?").font(.title2.weight(.bold)).foregroundStyle(.primary)
-                Text("Confira as respostas. Toque em qualquer uma para ajustar antes de salvar.").font(.subheadline).foregroundStyle(Theme.secondary)
+                Text("TUDO DO SEU JEITO?").font(.oswald(30, .bold, relativeTo: .title)).foregroundStyle(Theme.ink)
+                Text("Confira as respostas. Toque em qualquer uma para ajustar antes de salvar.").font(.inter(13, relativeTo: .subheadline)).foregroundStyle(Theme.inkMuted)
                 ForEach(["Sobre você", "Seu treino", "Sua alimentação"], id: \.self) { section in
                     Card(title: section) {
                         VStack(spacing: 0) {
@@ -305,11 +308,11 @@ struct OnboardingChatView: View {
                             ForEach(items, id: \.element.key) { i, s in
                                 Button { edit(i) } label: {
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text(s.question).font(.caption).foregroundStyle(Theme.secondary)
+                                        Text(s.question).font(.inter(11, relativeTo: .caption)).foregroundStyle(Theme.inkMuted)
                                         HStack {
-                                            Text(OnboardingFlow.display(s, answers[s.key])).foregroundStyle(.primary).multilineTextAlignment(.leading)
+                                            Text(OnboardingFlow.display(s, answers[s.key])).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
                                             Spacer()
-                                            Image(systemName: "pencil").font(.footnote).foregroundStyle(Theme.secondary)
+                                            Image(systemName: "pencil").font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted)
                                         }
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -318,13 +321,13 @@ struct OnboardingChatView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .disabled(saving)
-                                if i != items.last?.offset { Divider().overlay(Theme.separator) }
+                                if i != items.last?.offset { Rectangle().fill(Theme.borderSubtle).frame(height: 1) }
                             }
                         }
                     }
                 }
-                Text("Seus planos atuais só mudam se você gerar novos planos.").font(.footnote).foregroundStyle(Theme.secondary)
-                if let error { Text(error).font(.footnote).foregroundStyle(Theme.calories) }
+                Text("Seus planos atuais só mudam se você gerar novos planos.").font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted)
+                if let error { Text(error).font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.danger) }
                 primaryButton("Salvar e continuar", loading: saving) { Task { await save() } }
                     .disabled(saving)
             }
@@ -335,46 +338,39 @@ struct OnboardingChatView: View {
     private var doneView: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Image(systemName: "checkmark").font(.system(size: 30, weight: .bold)).foregroundStyle(.black)
-                    .frame(width: 72, height: 72).background(Theme.volt, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                Text("Agora o FitGen conhece sua rotina.").font(.system(size: 30, weight: .bold, design: .rounded)).foregroundStyle(.primary)
+                CHero(symbol: "checkmark", cover: "cover-fullbody", badge: "Perfil salvo", live: false, height: 220)
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.group, style: .continuous))
+                Text("AGORA O FITGEN CONHECE SUA ROTINA.").font(.oswald(32, .bold)).foregroundStyle(Theme.ink)
                 Text("Seu perfil, seus objetivos e suas preferências foram salvos. Quer criar o primeiro treino com IA?")
-                    .foregroundStyle(Theme.secondary)
+                    .foregroundStyle(Theme.inkMuted)
                 Card {
                     VStack(alignment: .leading, spacing: 8) {
-                        Label("Perfil e preferências salvos", systemImage: "checkmark.circle.fill").foregroundStyle(.primary)
+                        Label("Perfil e preferências salvos", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.ink)
                         Label(workoutCreated ? "Treino criado" : "Treino ainda não gerado",
                               systemImage: workoutCreated ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(workoutCreated ? .primary : Theme.secondary)
+                            .foregroundStyle(workoutCreated ? Theme.ink : Theme.inkMuted)
                     }
-                    .tint(Theme.voltText)
+                    .tint(Theme.accent)
                 }
                 if premiumNeeded {
                     Card {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("Treino com IA é Premium").font(.headline).foregroundStyle(.primary)
-                            Text("Seu perfil já está salvo. Assine o FitGen Premium para gerar treinos com IA.").font(.subheadline).foregroundStyle(Theme.secondary)
-                            NavigationLink { SubscriptionView() } label: {
-                                Text("Ver o Premium").font(.headline).foregroundStyle(.black)
-                                    .frame(maxWidth: .infinity).padding(.vertical, 14)
-                                    .background(Theme.volt, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            }
+                            Text("Treino com IA é Premium").font(.inter(15, .semibold, relativeTo: .headline)).foregroundStyle(Theme.ink)
+                            Text("Seu perfil já está salvo. Assine o FitGen Premium para gerar treinos com IA.").font(.inter(13, relativeTo: .subheadline)).foregroundStyle(Theme.inkMuted)
+                            NavigationLink { SubscriptionView() } label: { Text("Ver o Premium") }
+                                .buttonStyle(.fitgenPrimary)
                         }
                     }
                 }
-                if let error { Text(error).font(.footnote).foregroundStyle(Theme.calories) }
+                if let error { Text(error).font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.danger) }
                 if !workoutCreated && !premiumNeeded {
                     primaryButton(generating ? "Criando seu treino…" : error != nil ? "Tentar gerar novamente" : "Criar meu treino com IA", loading: generating) { Task { await generate() } }
                         .disabled(generating)
                 }
-                Button { dismiss() } label: {
-                    Text("Concluir").font(.headline).foregroundStyle(.primary)
-                        .frame(maxWidth: .infinity).padding(.vertical, 15)
-                        .background(Theme.cardRaised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                }
-                .buttonStyle(.plain)
+                Button("Concluir") { dismiss() }
+                    .buttonStyle(.fitgenOutline)
                 .disabled(generating)
-                if generating { Text("Isso pode levar um pouco. Mantenha esta tela aberta.").font(.footnote).foregroundStyle(Theme.secondary) }
+                if generating { Text("Isso pode levar um pouco. Mantenha esta tela aberta.").font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted) }
             }
             .padding(Theme.gutter)
         }

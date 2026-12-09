@@ -53,32 +53,32 @@ struct ExerciseFormSheet: View {
                                 TextField("Ex: Supino reto", text: $draft.name).textInputAutocapitalization(.sentences)
                             }
                         } else {
-                            Text(draft.name).font(.cardTitle).foregroundStyle(.primary)
+                            Text(draft.name.uppercased()).font(.oswald(24, .bold)).foregroundStyle(Theme.ink)
                         }
                     }
-                    Card {
+                    Card(title: "Volume") {
                         stepper("Séries", value: $draft.sets, range: 1...50, step: 1, suffix: "")
-                        Divider().overlay(Theme.separator)
+                        Rectangle().fill(Theme.borderSubtle).frame(height: 1)
                         stepper("Descanso", value: $draft.restSeconds, range: 0...3600, step: 15, suffix: " s")
                     }
-                    Card {
+                    Card(title: "Detalhes") {
                         field("Repetições") {
                             TextField("Ex: 12 ou 8-12", text: $draft.reps).autocorrectionDisabled()
                         }
-                        Divider().overlay(Theme.separator)
+                        Rectangle().fill(Theme.borderSubtle).frame(height: 1)
                         field("Observações") {
                             TextField("Opcional", text: $draft.notes, axis: .vertical).lineLimit(1...4)
                         }
                     }
                     if let error {
-                        Text(error).font(.footnote).foregroundStyle(Theme.calories).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(error).font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.calories).frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 .padding(Theme.gutter)
             }
             .scrollDismissesKeyboard(.interactively)
             .screen()
-            .navigationTitle(title)
+            .navigationTitle(title.uppercased())
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
@@ -87,7 +87,7 @@ struct ExerciseFormSheet: View {
                 }
             }
         }
-        .tint(Theme.voltText)
+        .tint(Theme.accent)
         .interactiveDismissDisabled(saving)
     }
 
@@ -112,19 +112,45 @@ struct ExerciseFormSheet: View {
 
     private func field(_ label: String, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.footnote).foregroundStyle(Theme.secondary)
-            content().foregroundStyle(.primary)
+            Text(label).font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted)
+            content().cinematicField()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func stepper(_ label: String, value: Binding<Int>, range: ClosedRange<Int>, step: Int, suffix: String) -> some View {
-        Stepper(value: value, in: range, step: step) {
-            HStack {
-                Text(label).foregroundStyle(.primary)
-                Spacer()
-                Text("\(value.wrappedValue)\(suffix)").font(.metric(20)).foregroundStyle(Theme.voltText)
+        HStack(spacing: Theme.Space.three) {
+            Text(label).font(.inter(15, .medium)).foregroundStyle(Theme.ink)
+            Spacer()
+            roundButton("minus", enabled: value.wrappedValue - step >= range.lowerBound) {
+                value.wrappedValue = max(range.lowerBound, value.wrappedValue - step)
+            }
+            Text("\(value.wrappedValue)\(suffix)").font(.oswald(22, .semibold)).foregroundStyle(Theme.ink)
+                .monospacedDigit().frame(minWidth: 64).contentTransition(.numericText())
+            roundButton("plus", enabled: value.wrappedValue + step <= range.upperBound) {
+                value.wrappedValue = min(range.upperBound, value.wrappedValue + step)
             }
         }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue("\(value.wrappedValue)\(suffix)")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: value.wrappedValue = min(range.upperBound, value.wrappedValue + step)
+            case .decrement: value.wrappedValue = max(range.lowerBound, value.wrappedValue - step)
+            @unknown default: break
+            }
+        }
+    }
+
+    private func roundButton(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 14, weight: .bold))
+                .foregroundStyle(enabled ? Theme.accent : Theme.inkMuted.opacity(0.5))
+                .frame(width: 36, height: 36)
+                .overlay(Circle().strokeBorder(enabled ? Theme.accent : Theme.borderControl))
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
     }
 }

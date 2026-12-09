@@ -43,15 +43,15 @@ struct SubscriptionView: View {
                 } else {
                     paywall
                 }
-                if let notice { Text(notice).font(.footnote).foregroundStyle(Theme.voltText) }
-                if let error { Text(error).font(.footnote).foregroundStyle(Theme.calories) }
+                if let notice { Text(notice).font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.accent) }
+                if let error { Text(error).font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.calories) }
                 if !premium && !loading { finePrint }
             }
             .padding(.horizontal, Theme.gutter)
             .padding(.vertical, 12)
         }
         .screen()
-        .navigationTitle("Assinatura")
+        .navigationTitle("ASSINATURA")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
     }
@@ -59,30 +59,29 @@ struct SubscriptionView: View {
     // MARK: Sections
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Image(systemName: "checkmark.seal.fill")
-                .font(.system(size: 30))
-                .foregroundStyle(.black)
-                .frame(width: 56, height: 56)
-                .background(Theme.voltGradient, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            Text("FitGen Premium").font(.system(size: 32, weight: .bold, design: .rounded)).foregroundStyle(.primary)
-            Text("Registrar treinos, refeições, água e medidas é grátis. O Premium libera toda a inteligência artificial do FitGen.")
-                .font(.subheadline).foregroundStyle(Theme.secondary)
+        VStack(alignment: .leading, spacing: 0) {
+            CHero(symbol: "sparkles", cover: "cover-peito", badge: premium ? "Ativo" : "Premium", live: premium, height: 220)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.group, style: .continuous))
+            VStack(alignment: .leading, spacing: 8) {
+                CEyebrow(text: "Treino · Dieta · IA")
+                Text("FITGEN PREMIUM").font(.cScreenTitle).foregroundStyle(Theme.ink)
+                Text("Registrar treinos, refeições, água e medidas é grátis. O Premium libera toda a inteligência artificial do FitGen.")
+                    .font(.inter(14)).foregroundStyle(Theme.inkBody).lineSpacing(3)
+            }
+            .padding(.top, -30)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(18)
-        .highlightCard()
     }
 
     private var benefitsCard: some View {
-        Card {
+        CPanel {
             VStack(alignment: .leading, spacing: 14) {
                 ForEach(Self.benefits, id: \.text) { benefit in
                     HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: benefit.icon)
-                            .foregroundStyle(Theme.voltText)
+                        Image(systemName: benefit.icon.replacingOccurrences(of: ".fill", with: ""))
+                            .foregroundStyle(Theme.accent)
                             .frame(width: 24)
-                        Text(benefit.text).font(.subheadline).foregroundStyle(.primary)
+                        Text(benefit.text).font(.inter(14)).foregroundStyle(Theme.ink)
                         Spacer(minLength: 0)
                     }
                 }
@@ -91,20 +90,20 @@ struct SubscriptionView: View {
     }
 
     private var currentPlanCard: some View {
-        Card(title: "Seu plano") {
+        CSection(title: "Seu plano") {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text("FitGen Premium").font(.title2.weight(.semibold)).foregroundStyle(.primary)
+                    Text("FitGen Premium").font(.oswald(24, .semibold, relativeTo: .title2)).foregroundStyle(Theme.ink)
                     Spacer()
-                    Text("Ativo").font(.caption.weight(.bold)).foregroundStyle(.black)
+                    Text("Ativo").font(.inter(11, .bold, relativeTo: .caption)).foregroundStyle(Theme.onAccent)
                         .padding(.horizontal, 10).padding(.vertical, 4)
-                        .background(Theme.volt, in: Capsule())
+                        .background(Theme.accent, in: Capsule())
                 }
                 row("Origem", sourceLabel)
                 if let renewal = renewalText { row(renewal.label, renewal.value) }
                 if info?.subscriptionStatus == "past_due" {
                     Text("Pagamento pendente. Atualize a forma de pagamento para manter o acesso.")
-                        .font(.footnote).foregroundStyle(Theme.protein)
+                        .font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.protein)
                 }
                 manageButton
             }
@@ -113,11 +112,11 @@ struct SubscriptionView: View {
 
     private func row(_ label: String, _ value: String) -> some View {
         HStack {
-            Text(label).foregroundStyle(Theme.secondary)
+            Text(label).foregroundStyle(Theme.inkMuted)
             Spacer()
-            Text(value).foregroundStyle(.primary)
+            Text(value).foregroundStyle(Theme.ink)
         }
-        .font(.subheadline)
+        .font(.inter(13, relativeTo: .subheadline))
     }
 
     private var sourceLabel: String {
@@ -140,7 +139,7 @@ struct SubscriptionView: View {
         case "web":
             VStack(alignment: .leading, spacing: 8) {
                 Text("Assinatura feita pelo site. Para cancelar ou trocar a forma de pagamento, use o link “Gerenciar assinatura” do recibo enviado ao seu email.")
-                    .font(.footnote).foregroundStyle(Theme.secondary)
+                    .font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted)
                 secondaryButton("Gerenciar assinatura") { open("https://fitgen.pro/assinar") }
             }
         case "play_store":
@@ -151,12 +150,7 @@ struct SubscriptionView: View {
     }
 
     private func secondaryButton(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(.headline).foregroundStyle(.primary)
-                .frame(maxWidth: .infinity).padding(.vertical, 14)
-                .background(Theme.cardRaised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        }
-        .buttonStyle(.plain)
+        Button(title, action: action).buttonStyle(.fitgenOutline)
     }
 
     private var paywall: some View {
@@ -164,7 +158,7 @@ struct SubscriptionView: View {
             if packages.isEmpty {
                 Card {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Nenhum plano disponível no momento.").foregroundStyle(Theme.secondary)
+                        Text("Nenhum plano disponível no momento.").foregroundStyle(Theme.inkMuted)
                         secondaryButton("Tentar novamente") { Task { await load() } }
                     }
                 }
@@ -172,8 +166,8 @@ struct SubscriptionView: View {
                 ForEach(packages, id: \.identifier) { packageRow($0) }
                 Button { Task { await subscribe() } } label: {
                     HStack {
-                        if busy == .buy || busy == .confirm { ProgressView().tint(.black) }
-                        Text(subscribeTitle).font(.headline)
+                        if busy == .buy || busy == .confirm { ProgressView().tint(Theme.onAccent) }
+                        Text(subscribeTitle).font(.inter(15, .semibold, relativeTo: .headline))
                     }
                 }
                 .buttonStyle(.fitgenPrimary)
@@ -187,30 +181,30 @@ struct SubscriptionView: View {
         return Button { selectedId = pkg.identifier } label: {
             HStack(spacing: 12) {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.title3).foregroundStyle(isSelected ? Theme.voltText : Theme.secondary)
+                    .font(.title3).foregroundStyle(isSelected ? Theme.accent : Theme.inkMuted)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
-                        Text(title(pkg)).font(.headline).foregroundStyle(.primary)
+                        Text(title(pkg).uppercased()).font(.oswald(18, .semibold)).foregroundStyle(Theme.ink)
                         if let days = trialDays(pkg) {
-                            Text("\(days) dias grátis").font(.caption2.weight(.bold)).foregroundStyle(.black)
+                            Text("\(days) dias grátis").font(.inter(10, .bold)).foregroundStyle(Theme.onAccent)
                                 .padding(.horizontal, 8).padding(.vertical, 3)
-                                .background(Theme.volt, in: Capsule())
+                                .background(Theme.accent, in: Capsule())
                         }
                     }
                     if pkg.packageType == .annual, let perMonth = pkg.storeProduct.localizedPricePerMonth {
-                        Text("\(perMonth.replacingOccurrences(of: "\u{00a0}", with: " "))/mês").font(.subheadline).foregroundStyle(Theme.secondary)
+                        Text("\(perMonth.replacingOccurrences(of: "\u{00a0}", with: " "))/mês").font(.inter(13, relativeTo: .subheadline)).foregroundStyle(Theme.inkMuted)
                     }
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(pkg.storeProduct.localizedPriceString).font(.headline).foregroundStyle(.primary)
-                    Text(period(pkg)).font(.caption).foregroundStyle(Theme.secondary)
+                    Text(pkg.storeProduct.localizedPriceString).font(.oswald(20, .semibold)).foregroundStyle(Theme.ink)
+                    Text(period(pkg)).font(.inter(11, relativeTo: .caption)).foregroundStyle(Theme.inkMuted)
                 }
             }
             .padding(16)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                .stroke(isSelected ? Theme.voltText : .clear, lineWidth: 2))
+                .strokeBorder(isSelected ? Theme.accent : Theme.borderControl, lineWidth: isSelected ? 2 : 1))
         }
         .buttonStyle(.plain)
     }
@@ -218,16 +212,16 @@ struct SubscriptionView: View {
     private var finePrint: some View {
         VStack(spacing: 12) {
             Button { Task { await restore() } } label: {
-                Text(busy == .restore ? "Restaurando…" : "Restaurar compras").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.voltText)
+                Text(busy == .restore ? "Restaurando…" : "Restaurar compras").font(.inter(13, .semibold, relativeTo: .subheadline)).foregroundStyle(Theme.accent)
             }
             .disabled(busy != nil)
-            Text(fineText).font(.caption).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
+            Text(fineText).font(.inter(11, relativeTo: .caption)).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.center)
             HStack(spacing: 8) {
                 Link("Política de Privacidade", destination: URL(string: "https://fitgen.pro/privacidade")!)
-                Text("·").foregroundStyle(Theme.secondary)
+                Text("·").foregroundStyle(Theme.inkMuted)
                 Link("Termos de Uso (Apple)", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
             }
-            .font(.caption.weight(.semibold)).tint(Theme.voltText)
+            .font(.inter(11, .semibold, relativeTo: .caption)).tint(Theme.accent)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 4)

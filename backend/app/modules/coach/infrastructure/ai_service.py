@@ -36,6 +36,7 @@ MAX_TOKENS = {
     "moderation": 1000,       # {"allowed": .., "reason": ..} plus thinking
     "group_summary": 1000,
     "transcription": 3000,
+    "nudges": 2000,           # the day's 8 notification texts
 }
 
 

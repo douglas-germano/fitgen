@@ -56,39 +56,52 @@ struct ExerciseDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                ExerciseAnimation(url: exercise.animationUrl, size: nil, animating: true, cornerRadius: Theme.radius)
+            VStack(alignment: .leading, spacing: Theme.Space.six) {
+                ExerciseAnimation(url: exercise.animationUrl, size: nil, animating: true, cornerRadius: Theme.Radius.group)
                     .aspectRatio(1, contentMode: .fit)
                     .frame(maxWidth: .infinity)
+                    .overlay(RoundedRectangle(cornerRadius: Theme.Radius.group, style: .continuous).strokeBorder(Theme.borderSubtle))
                     .accessibilityElement().accessibilityLabel("Demonstração de \(exercise.name)")
 
-                Text(exercise.name).font(.system(.title, design: .rounded).weight(.bold)).foregroundStyle(.primary)
-                chips
-                if let d = exercise.description, !d.isEmpty {
-                    Text(d).font(.body).foregroundStyle(Theme.secondary)
+                VStack(alignment: .leading, spacing: Theme.Space.three) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(exercise.name.uppercased()).font(.oswald(32, .bold, relativeTo: .largeTitle)).foregroundStyle(Theme.ink)
+                            .lineLimit(3).minimumScaleFactor(0.6)
+                        if let muscle = exercise.muscleGroups.first {
+                            Text(ExerciseLabels.muscle(muscle)).font(.oswald(18, .medium)).foregroundStyle(Theme.accent)
+                        }
+                    }
+                    FlowLayout(spacing: 8) {
+                        ForEach(Array(tags.enumerated()), id: \.offset) { index, tag in CTag(text: tag) }
+                    }
+                    if let d = exercise.description, !d.isEmpty {
+                        Text(d).font(.inter(14, relativeTo: .body)).foregroundStyle(Theme.inkBody).lineSpacing(4)
+                    }
                 }
 
                 if !exercise.instructions.isEmpty {
-                    Card(title: "Como fazer") {
-                        VStack(alignment: .leading, spacing: 12) {
+                    CSection(title: "Como fazer") {
+                        VStack(alignment: .leading, spacing: Theme.Space.three) {
                             ForEach(Array(exercise.instructions.enumerated()), id: \.offset) { i, step in
-                                HStack(alignment: .top, spacing: 12) {
-                                    Text("\(i + 1)").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.black)
-                                        .frame(width: 24, height: 24).background(Theme.volt, in: Circle())
-                                    Text(step).foregroundStyle(.primary).frame(maxWidth: .infinity, alignment: .leading)
+                                HStack(alignment: .top, spacing: Theme.Space.three) {
+                                    CStepNumber(number: i + 1)
+                                    Text(step).font(.inter(14)).foregroundStyle(Theme.inkBody)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
                                 }
                             }
                         }
                     }
                 }
-                bullets("Dicas", icon: "lightbulb.fill", color: Theme.weight, items: exercise.tips)
-                bullets("Erros comuns", icon: "exclamationmark.circle.fill", color: Theme.calories, items: exercise.commonMistakes)
+                bullets("Dicas", icon: "lightbulb", items: exercise.tips)
+                bullets("Erros comuns", icon: "exclamationmark.circle", items: exercise.commonMistakes)
                 history
             }
-            .padding(Theme.gutter)
+            .padding(.horizontal, Theme.gutter)
+            .padding(.top, Theme.Space.two)
+            .padding(.bottom, Theme.Space.eight)
         }
         .screen()
-        .navigationTitle("Exercício")
+        .navigationTitle("EXERCÍCIO")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             guard !started else { return }
@@ -97,32 +110,26 @@ struct ExerciseDetailView: View {
         }
     }
 
-    // MARK: Chips
+    // MARK: Tags
 
-    private var chips: some View {
-        FlowChips(items: chipItems)
-    }
-
-    private var chipItems: [(String, Color)] {
-        var out: [(String, Color)] = []
-        for (i, m) in exercise.muscleGroups.enumerated() {
-            out.append((ExerciseLabels.muscle(m), i == 0 ? Theme.voltText : Theme.steps))
-        }
-        for e in exercise.equipmentNeeded { out.append((ExerciseLabels.gear(e), Theme.water)) }
-        out.append((ExerciseLabels.level(exercise.difficultyLevel), Theme.protein))
-        out.append((ExerciseLabels.category(exercise.category), Theme.secondary))
+    /// Secondary muscles, equipment, level and category (the lead muscle is the amber subtitle).
+    private var tags: [String] {
+        var out = exercise.muscleGroups.dropFirst().map(ExerciseLabels.muscle)
+        out += exercise.equipmentNeeded.map(ExerciseLabels.gear)
+        out.append(ExerciseLabels.level(exercise.difficultyLevel))
+        out.append(ExerciseLabels.category(exercise.category))
         return out
     }
 
     @ViewBuilder
-    private func bullets(_ title: String, icon: String, color: Color, items: [String]) -> some View {
+    private func bullets(_ title: String, icon: String, items: [String]) -> some View {
         if !items.isEmpty {
-            Card(title: title) {
-                VStack(alignment: .leading, spacing: 10) {
+            CSection(title: title) {
+                VStack(alignment: .leading, spacing: Theme.Space.three) {
                     ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                        HStack(alignment: .top, spacing: 12) {
-                            Image(systemName: icon).font(.system(size: 14)).foregroundStyle(color).frame(width: 24)
-                            Text(item).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                        HStack(alignment: .top, spacing: Theme.Space.three) {
+                            Image(systemName: icon).font(.system(size: 15)).foregroundStyle(Theme.accent).frame(width: 24)
+                            Text(item).font(.inter(14)).foregroundStyle(Theme.inkBody).frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
                 }
@@ -134,43 +141,41 @@ struct ExerciseDetailView: View {
 
     @ViewBuilder
     private var history: some View {
-        Text("Seu histórico").font(.cardTitle).foregroundStyle(.primary).padding(.top, 8)
-        if premiumRequired {
-            Card {
-                Label("O histórico deste exercício faz parte do FitGen Premium.", systemImage: "lock.fill")
-                    .foregroundStyle(Theme.secondary)
-            }
-        } else {
-            ForEach(sessions) { session in
-                Card(title: session.startedAt.flatMap(ISODate.parse).map(Format.dayMonth) ?? "Treino") {
-                    VStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: Theme.Space.three) {
+            VGroupTitle(title: "Seu histórico")
+            if premiumRequired {
+                CPanel {
+                    Label("O histórico deste exercício faz parte do FitGen Premium.", systemImage: "lock")
+                        .font(.inter(14)).foregroundStyle(Theme.inkBody)
+                }
+            } else {
+                ForEach(sessions) { session in
+                    CPanel {
+                        Text(session.startedAt.flatMap(ISODate.parse).map(Format.dayMonth)?.uppercased() ?? "TREINO")
+                            .font(.oswald(15, .semibold)).foregroundStyle(Theme.accent)
                         ForEach(Array(session.sets.enumerated()), id: \.offset) { _, set in
                             HStack {
-                                Text("Série \(set.setNumber)").foregroundStyle(Theme.secondary)
+                                Text("SÉRIE \(set.setNumber)").font(.inter(11, .semibold)).tracking(1.2).foregroundStyle(Theme.inkMuted)
                                 Spacer()
-                                Text(setText(set)).font(.body.monospacedDigit()).foregroundStyle(.primary)
+                                Text(setText(set)).font(.oswald(16, .medium)).monospacedDigit().foregroundStyle(Theme.ink)
                             }
                         }
                     }
                 }
-            }
-            if sessions.isEmpty && !loadingHistory && historyError == nil {
-                Card {
-                    Text("As séries aparecem aqui depois que você finalizar um treino com este exercício.")
-                        .font(.footnote).foregroundStyle(Theme.secondary)
+                if sessions.isEmpty && !loadingHistory && historyError == nil {
+                    CPanel {
+                        Text("As séries aparecem aqui depois que você finalizar um treino com este exercício.")
+                            .font(.inter(13)).foregroundStyle(Theme.inkMuted)
+                    }
                 }
-            }
-            if let historyError {
-                Text(historyError).font(.footnote).foregroundStyle(Theme.secondary)
-            }
-            if loadingHistory {
-                ProgressView().frame(maxWidth: .infinity)
-            } else if hasMore || historyError != nil {
-                Button { Task { await loadMore() } } label: {
-                    Text(historyError != nil ? "Tentar novamente" : "Ver mais")
-                        .font(.headline).foregroundStyle(.black)
-                        .frame(maxWidth: .infinity).padding(.vertical, 14)
-                        .background(Theme.volt, in: Capsule())
+                if let historyError {
+                    Text(historyError).font(.inter(12)).foregroundStyle(Theme.inkMuted)
+                }
+                if loadingHistory {
+                    ProgressView().frame(maxWidth: .infinity)
+                } else if hasMore || historyError != nil {
+                    Button(historyError != nil ? "Tentar novamente" : "Ver mais") { Task { await loadMore() } }
+                        .buttonStyle(.fitgenOutline)
                 }
             }
         }
@@ -195,21 +200,6 @@ struct ExerciseDetailView: View {
             premiumRequired = true
         } catch {
             historyError = "Não foi possível carregar o histórico."
-        }
-    }
-}
-
-/// Chips that wrap onto several lines.
-private struct FlowChips: View {
-    let items: [(String, Color)]
-
-    var body: some View {
-        FlowLayout(spacing: 8) {
-            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                Text(item.0).font(.footnote.weight(.semibold)).foregroundStyle(item.1)
-                    .padding(.horizontal, 12).padding(.vertical, 6)
-                    .background(item.1.opacity(0.15), in: Capsule())
-            }
         }
     }
 }

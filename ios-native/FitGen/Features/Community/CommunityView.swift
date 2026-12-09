@@ -72,7 +72,7 @@ struct CommunityView: View {
             }
             .environment(\.communityHeader, AnyView(segmentPicker))
             .screen()
-            .navigationTitle("Comunidade")
+            .navigationTitle("COMUNIDADE")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { addMenu }

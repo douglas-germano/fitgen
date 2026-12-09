@@ -18,7 +18,7 @@ struct OutdoorHistoryView: View {
                                            description: Text("Suas corridas, caminhadas e pedais dos últimos 90 dias aparecem aqui."))
                         .padding(.top, 60)
                 } else {
-                    LazyVStack(spacing: 10) {
+                    LazyVStack(spacing: Theme.Space.two) {
                         ForEach(records) { record in
                             NavigationLink { OutdoorDetailView(id: record.id) } label: { row(record) }
                                 .buttonStyle(.plain)
@@ -28,6 +28,7 @@ struct OutdoorHistoryView: View {
                         }
                     }
                     .padding(.horizontal, Theme.gutter)
+                    .padding(.top, Theme.Space.two)
                 }
             } else if let error {
                 ContentUnavailableView {
@@ -40,7 +41,7 @@ struct OutdoorHistoryView: View {
             }
         }
         .screen()
-        .navigationTitle("Ao ar livre")
+        .navigationTitle("AO AR LIVRE")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .refreshable { await load() }
@@ -64,26 +65,35 @@ struct OutdoorHistoryView: View {
 
     private func row(_ r: OutdoorRecord) -> some View {
         let kind = r.kind
-        return Card {
-            HStack(spacing: 14) {
-                Image(systemName: kind.icon)
-                    .font(.system(size: 20, weight: .semibold)).foregroundStyle(.black)
-                    .frame(width: 44, height: 44).background(kind.color, in: Circle())
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(kind.title).font(.headline).foregroundStyle(.primary)
-                    Text(r.date.map { "\(Format.relativeDay($0)), \(Format.dayMonth($0))" } ?? "").font(.footnote).foregroundStyle(Theme.secondary)
-                    if r.distanceMeters < 50 {
-                        Text("Toque e segure para excluir").font(.caption2).foregroundStyle(Theme.secondary)
-                    }
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.group, style: .continuous)
+        return HStack(spacing: Theme.Space.three) {
+            CPhoto(cover: "cover-cardio")
+                .frame(width: 68, height: 68)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous))
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: kind.icon).font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.onAccent)
+                        .frame(width: 22, height: 22).background(Theme.accent, in: Circle()).offset(x: 4, y: 4)
                 }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 3) {
-                    MetricValue(value: r.distanceText, unit: "km", color: kind.color, size: 24)
-                    Text("\(r.durationText) · " + (kind.usesSpeed ? "\(r.speedText) km/h" : "\(r.paceText) /km"))
-                        .font(.footnote).foregroundStyle(Theme.secondary)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(kind.title.uppercased()).font(.oswald(17, .semibold)).foregroundStyle(Theme.ink)
+                Text(r.date.map { "\(Format.relativeDay($0)), \(Format.dayMonth($0))" } ?? "").font(.inter(12)).foregroundStyle(Theme.inkMuted)
+                if r.distanceMeters < 50 {
+                    Text("Toque e segure para excluir").font(.inter(10)).foregroundStyle(Theme.inkMuted)
                 }
             }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text(r.distanceText).font(.oswald(24, .semibold)).foregroundStyle(Theme.ink)
+                    Text("km").font(.oswald(12, .medium)).foregroundStyle(Theme.inkMuted)
+                }
+                Text("\(r.durationText) · " + (kind.usesSpeed ? "\(r.speedText) km/h" : "\(r.paceText) /km"))
+                    .font(.inter(11)).foregroundStyle(Theme.inkMuted)
+            }
         }
+        .padding(Theme.Space.three)
+        .background(Theme.surfaceCard, in: shape)
+        .overlay(shape.strokeBorder(Theme.borderSubtle))
     }
 
     private func load() async {

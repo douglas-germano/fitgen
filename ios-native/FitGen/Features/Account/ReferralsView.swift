@@ -80,7 +80,7 @@ struct ReferralsView: View {
                     if let partner { partnerCard(partner) }
                 } else {
                     Card(title: "Não foi possível carregar o convite") {
-                        Text(error ?? "Tente novamente em instantes.").font(.subheadline).foregroundStyle(Theme.secondary)
+                        Text(error ?? "Tente novamente em instantes.").font(.inter(13, relativeTo: .subheadline)).foregroundStyle(Theme.inkMuted)
                         Button("Tentar novamente") { Task { await load() } }
                             .buttonStyle(.fitgenPrimaryCompact)
                     }
@@ -90,7 +90,7 @@ struct ReferralsView: View {
             .padding(.vertical, 12)
         }
         .screen()
-        .navigationTitle("Indicações")
+        .navigationTitle("INDICAÇÕES")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .refreshable { await load() }
@@ -104,20 +104,20 @@ struct ReferralsView: View {
             VStack(spacing: 14) {
                 HStack(spacing: 12) {
                     Image(systemName: "gift.fill")
-                        .font(.system(size: 22)).foregroundStyle(Theme.voltText)
+                        .font(.system(size: 22)).foregroundStyle(Theme.accent)
                         .frame(width: 52, height: 52)
-                        .background(Theme.cardRaised, in: Circle())
+                        .overlay(Circle().strokeBorder(Theme.borderControl))
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Ganhe 30 dias de Premium")
-                            .font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(.primary)
+                            .font(.oswald(20, .bold, relativeTo: .title3)).foregroundStyle(Theme.ink)
                             .lineLimit(2).minimumScaleFactor(0.8)
                         Text("A cada 3 amigos que assinarem")
-                            .font(.subheadline).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                            .font(.inter(13, relativeTo: .subheadline)).foregroundStyle(Theme.inkMuted).lineLimit(1).minimumScaleFactor(0.8)
                     }
                     Spacer(minLength: 0)
                     ZStack {
-                        Ring(progress: Double(progress) / 3, color: Theme.voltText, lineWidth: 7, gradient: true)
-                        Text("\(progress)/3").font(.metric(15)).foregroundStyle(.primary)
+                        Ring(progress: Double(progress) / 3, color: Theme.accent, lineWidth: 7, gradient: true)
+                        Text("\(progress)/3").font(.metric(15)).foregroundStyle(Theme.ink)
                     }
                     .frame(width: 64, height: 64)
                     .accessibilityElement(children: .ignore)
@@ -126,8 +126,8 @@ struct ReferralsView: View {
 
                 HStack(spacing: 8) {
                     Text(p.code)
-                        .font(.system(.body, design: .monospaced).weight(.semibold))
-                        .foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.6)
+                        .font(.oswald(22, .semibold)).tracking(2)
+                        .foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.6)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityLabel("Seu código: \(p.code)")
@@ -139,7 +139,7 @@ struct ReferralsView: View {
                     } label: {
                         Image(systemName: copied ? "checkmark" : "doc.on.doc")
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(copied ? Theme.voltText : .primary)
+                            .foregroundStyle(copied ? Theme.accent : .primary)
                             .frame(width: 36, height: 36)
                             .contentTransition(.symbolEffect(.replace))
                     }
@@ -147,13 +147,13 @@ struct ReferralsView: View {
                 }
                 .padding(.leading, 18).padding(.trailing, 6)
                 .frame(height: 48)
-                .background(Theme.cardRaised, in: Capsule())
+                .background(Theme.bg, in: Capsule()).overlay(Capsule().strokeBorder(Theme.borderControl))
 
                 ShareLink(item: message(p.code)) {
                     Label("Convidar amigos", systemImage: "square.and.arrow.up")
-                        .font(.body.weight(.semibold)).foregroundStyle(.black)
+                        .font(.inter(15, .semibold, relativeTo: .body)).foregroundStyle(Theme.onAccent)
                         .frame(maxWidth: .infinity).frame(height: 50)
-                        .background(Theme.volt, in: Capsule())
+                        .background(Theme.accent, in: Capsule())
                 }
             }
         }
@@ -173,9 +173,9 @@ struct ReferralsView: View {
 
     private func step(_ n: Int, _ caption: String) -> some View {
         VStack(spacing: 6) {
-            Text("\(n)").font(.system(.footnote, design: .rounded).weight(.bold)).foregroundStyle(.black)
-                .frame(width: 24, height: 24).background(Theme.volt, in: Circle())
-            Text(caption).font(.footnote).foregroundStyle(Theme.secondary)
+            Text("\(n)").font(.oswald(13, .bold)).foregroundStyle(Theme.onAccent)
+                .frame(width: 24, height: 24).background(Theme.accent, in: Circle())
+            Text(caption).font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .top)
@@ -195,7 +195,7 @@ struct ReferralsView: View {
                 }
                 if let end = p.endsAt, let date = ISO8601DateFormatter().date(from: end) ?? Self.naive(end), date > .now {
                     Text("Bônus disponível até \(date.formatted(.dateTime.day().month().year().locale(Locale(identifier: "pt_BR")))).")
-                        .font(.footnote).foregroundStyle(Theme.secondary)
+                        .font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted)
                 }
             }
         }
@@ -212,8 +212,8 @@ struct ReferralsView: View {
 
     private func stat(_ value: String, _ label: String) -> some View {
         VStack(spacing: 2) {
-            Text(value).font(.metric(22)).foregroundStyle(.primary)
-            Text(label).font(.caption).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.7)
+            Text(value).font(.metric(22)).foregroundStyle(Theme.ink)
+            Text(label).font(.inter(11, relativeTo: .caption)).foregroundStyle(Theme.inkMuted).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity)
     }
@@ -229,16 +229,16 @@ struct ReferralsView: View {
                     } label: {
                         HStack(spacing: 12) {
                             Image(systemName: "briefcase.fill")
-                                .font(.system(size: 16)).foregroundStyle(Theme.voltText)
-                                .frame(width: 36, height: 36).background(Theme.cardRaised, in: Circle())
+                                .font(.system(size: 16)).foregroundStyle(Theme.accent)
+                                .frame(width: 36, height: 36).overlay(Circle().strokeBorder(Theme.borderControl))
                             VStack(alignment: .leading, spacing: 1) {
-                                Text("FitGen Parceiros").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                                Text("30% de cada pagamento indicado").font(.caption).foregroundStyle(Theme.secondary)
+                                Text("FitGen Parceiros").font(.inter(13, .semibold, relativeTo: .subheadline)).foregroundStyle(Theme.ink)
+                                Text("30% de cada pagamento indicado").font(.inter(11, relativeTo: .caption)).foregroundStyle(Theme.inkMuted)
                                     .lineLimit(1).minimumScaleFactor(0.8)
                             }
                             Spacer(minLength: 0)
                             Image(systemName: "chevron.right")
-                                .font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.secondary)
+                                .font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.inkMuted)
                                 .rotationEffect(.degrees(partnerOpen ? 90 : 0))
                         }
                         .contentShape(Rectangle())
@@ -247,8 +247,8 @@ struct ReferralsView: View {
                     if p.enabled {
                         ShareLink(item: "Use o código \(p.code) para entrar no FitGen. https://fitgen.pro/assinar?ref=\(p.code)") {
                             Image(systemName: "square.and.arrow.up")
-                                .font(.system(size: 15, weight: .semibold)).foregroundStyle(.primary)
-                                .frame(width: 36, height: 36).background(Theme.cardRaised, in: Circle())
+                                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+                                .frame(width: 36, height: 36).overlay(Circle().strokeBorder(Theme.borderControl))
                         }
                         .accessibilityLabel("Compartilhar convite de parceiro")
                     }
@@ -257,29 +257,29 @@ struct ReferralsView: View {
                 if partnerOpen {
                     VStack(alignment: .leading, spacing: 10) {
                         if p.enabled {
-                            Text(p.code).font(.system(.footnote, design: .monospaced).weight(.semibold))
-                                .foregroundStyle(Theme.voltText).textSelection(.enabled)
+                            Text(p.code).font(.oswald(15, .semibold)).tracking(1.5)
+                                .foregroundStyle(Theme.accent).textSelection(.enabled)
                         } else {
-                            Text("Convite desativado.").font(.footnote).foregroundStyle(Theme.secondary)
+                            Text("Convite desativado.").font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted)
                         }
                         Text("\(p.signups) cadastros · \(p.qualified) assinantes com pagamento")
-                            .font(.footnote).foregroundStyle(.primary)
+                            .font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.ink)
                         ForEach(p.commissions) { row in
                             HStack {
-                                Text(row.formatted).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                                Text(row.formatted).font(.inter(13, .semibold, relativeTo: .subheadline)).foregroundStyle(Theme.ink)
                                 Spacer()
-                                Text(row.statusLabel).font(.caption).foregroundStyle(Theme.secondary).multilineTextAlignment(.trailing)
+                                Text(row.statusLabel).font(.inter(11, relativeTo: .caption)).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.trailing)
                             }
                         }
                         if p.pages > 1 {
                             HStack {
                                 Button("Anterior") { page -= 1; Task { await loadPartner() } }.disabled(page <= 1)
                                 Spacer()
-                                Text("\(page) de \(p.pages)").font(.caption).foregroundStyle(Theme.secondary)
+                                Text("\(page) de \(p.pages)").font(.inter(11, relativeTo: .caption)).foregroundStyle(Theme.inkMuted)
                                 Spacer()
                                 Button("Próxima") { page += 1; Task { await loadPartner() } }.disabled(page >= p.pages)
                             }
-                            .tint(Theme.voltText)
+                            .tint(Theme.accent)
                         }
                     }
                 }

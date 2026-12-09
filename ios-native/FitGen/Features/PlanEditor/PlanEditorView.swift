@@ -45,13 +45,13 @@ struct PlanEditorView: View {
                     dayHeader(day)
                     exerciseList(day)
                 } else {
-                    Card { Text("Este plano ainda não tem treinos.").foregroundStyle(Theme.secondary) }
+                    CPanel { Text("Este plano ainda não tem treinos.").font(.inter(14)).foregroundStyle(Theme.inkMuted) }
                 }
             }
             .padding(Theme.gutter)
         }
         .screen()
-        .navigationTitle("Editar plano")
+        .navigationTitle("EDITAR PLANO")
         .navigationBarTitleDisplayMode(.inline)
         .alert(renaming?.isPlan == true ? "Renomear plano" : "Renomear treino", isPresented: renameBinding) {
             TextField("Nome", text: $renameText)
@@ -89,7 +89,7 @@ struct PlanEditorView: View {
                     }
                 }
             }
-            .tint(Theme.voltText)
+            .tint(Theme.accent)
         }
         .sheet(item: $pickedLibrary) { lib in
             ExerciseFormSheet(title: "Adicionar exercício", initial: ExerciseDraft(name: lib.name, exerciseLibraryId: lib.id), nameEditable: false) { draft in
@@ -108,10 +108,10 @@ struct PlanEditorView: View {
     private var header: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(plan.name).font(.title2.weight(.bold)).foregroundStyle(.primary)
+                Text(plan.name.uppercased()).font(.oswald(30, .bold, relativeTo: .title)).foregroundStyle(Theme.ink)
                 let count = plan.days.count
                 Text(count == 1 ? "1 treino por semana" : "\(count) treinos por semana")
-                    .font(.footnote).foregroundStyle(Theme.secondary)
+                    .font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted)
             }
             Spacer()
             renameButton("Renomear plano") { startRename(RenameTarget(isPlan: true, id: plan.id, name: plan.name)) }
@@ -123,32 +123,31 @@ struct PlanEditorView: View {
             HStack(spacing: 8) {
                 ForEach(plan.sortedDays) { d in
                     let selected = d.id == day?.id
-                    Button { withAnimation(.snappy) { selectedDayId = d.id } } label: {
-                        Text(Weekday(apiName: d.dayOfWeek)?.short ?? d.title)
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 16).padding(.vertical, 9)
-                            .foregroundStyle(selected ? Color.black : .primary)
-                            .background(selected ? Theme.volt : Theme.card, in: Capsule())
+                    CChip(title: Weekday(apiName: d.dayOfWeek)?.short ?? d.title, selected: selected) {
+                        withAnimation(.snappy) { selectedDayId = d.id }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
         }
     }
 
     private func dayHeader(_ day: WorkoutDay) -> some View {
-        Card {
-            HStack(alignment: .top) {
+        ZStack(alignment: .bottomLeading) {
+            CPhoto(cover: day.cover).frame(height: 120)
+                .overlay { LinearGradient(colors: [Theme.bg.opacity(0.9), Theme.bg.opacity(0.15)], startPoint: .leading, endPoint: .trailing) }
+            HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(Weekday(apiName: day.dayOfWeek)?.long ?? "").font(.footnote).foregroundStyle(Theme.secondary)
-                    Text(day.title).font(.cardTitle).foregroundStyle(.primary)
-                    Text("\(day.exercises.count) exercícios · ~\(day.minutes) min").font(.footnote).foregroundStyle(Theme.secondary)
+                    Text((Weekday(apiName: day.dayOfWeek)?.long ?? "").uppercased()).font(.inter(10, .semibold)).tracking(1.5).foregroundStyle(Theme.accent)
+                    Text(day.title.uppercased()).font(.oswald(22, .bold)).foregroundStyle(Theme.ink).lineLimit(2)
+                    Text("\(day.exercises.count) exercícios · ~\(day.minutes) min").font(.inter(12)).foregroundStyle(Theme.inkBody)
                 }
                 Spacer()
                 renameButton("Renomear treino") { startRename(RenameTarget(isPlan: false, id: day.id, name: day.title)) }
             }
+            .padding(Theme.Space.four)
         }
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.group, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.group, style: .continuous).strokeBorder(Theme.borderSubtle))
     }
 
     private func exerciseList(_ day: WorkoutDay) -> some View {
@@ -158,37 +157,39 @@ struct PlanEditorView: View {
                     Button { editing = ex } label: { exerciseRow(ex) }.buttonStyle(.plain)
                 }
                 if index < day.exercises.count - 1 {
-                    Divider().overlay(Theme.separator).padding(.leading, 78)
+                    Rectangle().fill(Theme.borderSubtle).frame(height: 1).padding(.leading, 78)
                 }
             }
             if day.exercises.isEmpty {
-                Text("Nenhum exercício neste dia").foregroundStyle(Theme.secondary).padding(16)
+                Text("Nenhum exercício neste dia").foregroundStyle(Theme.inkMuted).padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Divider().overlay(Theme.separator)
+            Rectangle().fill(Theme.borderSubtle).frame(height: 1)
             Button { picking = true } label: {
-                Label("Adicionar exercício", systemImage: "plus.circle.fill")
-                    .font(.body.weight(.semibold)).foregroundStyle(Theme.voltText)
+                Label("Adicionar exercício", systemImage: "plus.circle")
+                    .font(.inter(15, .semibold, relativeTo: .body)).foregroundStyle(Theme.accent)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(16)
             }
             .buttonStyle(.plain)
         }
         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.borderSubtle))
         .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 
     private func exerciseRow(_ ex: Exercise) -> some View {
         HStack(spacing: 12) {
             ExerciseAnimation(url: ex.animationUrl, size: 52, animating: false)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
-                Text(ex.name).font(.body).foregroundStyle(.primary).lineLimit(2).multilineTextAlignment(.leading)
-                Text(ex.line + (ex.muscleGroup.map { " · \($0)" } ?? "")).font(.footnote).foregroundStyle(Theme.secondary).lineLimit(1)
+                Text(ex.name).font(.oswald(16, .medium)).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.leading)
+                Text(ex.line + (ex.muscleGroup.map { " · \($0)" } ?? "")).font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted).lineLimit(1)
                 if let notes = ex.notes, !notes.isEmpty {
-                    Text(notes).font(.footnote).foregroundStyle(Theme.secondary).lineLimit(1)
+                    Text(notes).font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondary)
+            Image(systemName: "chevron.right").font(.inter(12, .semibold, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
         .contentShape(Rectangle())
@@ -196,8 +197,9 @@ struct PlanEditorView: View {
 
     private func renameButton(_ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: "pencil").font(.system(size: 14, weight: .semibold)).foregroundStyle(.primary)
-                .frame(width: 32, height: 32).background(Theme.cardRaised, in: Circle())
+            Image(systemName: "pencil").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.accent)
+                .frame(width: 34, height: 34).background(Theme.badgeBg, in: Circle())
+                .overlay(Circle().strokeBorder(Theme.borderControl))
         }
         .accessibilityLabel(label)
     }
@@ -242,12 +244,12 @@ private struct SwipeRow<Content: View>: View {
         ZStack(alignment: .trailing) {
             Button(role: .destructive, action: { withAnimation(.snappy) { offset = 0 }; onDelete() }) {
                 Image(systemName: "trash.fill").foregroundStyle(.white).frame(width: width).frame(maxHeight: .infinity)
-                    .background(Theme.calories)
+                    .background(Theme.danger)
             }
             .opacity(offset < 0 ? 1 : 0)
             .accessibilityLabel("Remover exercício")
             content
-                .background(Theme.card)
+                .background(Theme.surfaceCard)
                 .offset(x: offset)
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 20)

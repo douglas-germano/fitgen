@@ -8,7 +8,6 @@ struct ProfileView: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    @AppStorage("appearance") private var appearance = "system"
 
     @State private var editingName = false
     @State private var name = ""
@@ -42,10 +41,9 @@ struct ProfileView: View {
                     ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
                 }
             }
-            .scrollContentBackground(.hidden)
+            .cinematicList()
             .screen()
-            .navigationTitle("Conta")
-            .navigationBarTitleDisplayMode(.inline)
+            .sheetTitle("CONTA")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() }.bold() } }
             .alert("Alterar nome", isPresented: $editingName) {
                 TextField("Nome", text: $name)
@@ -94,11 +92,12 @@ struct ProfileView: View {
 
     // MARK: Sections
 
-    private func header(_ profile: Profile) -> some View {
+    @ViewBuilder private func header(_ profile: Profile) -> some View {
         Section {
-            HStack(spacing: 14) {
+            VStack(spacing: Theme.Space.three) {
                 Button { photoOptions = true } label: {
-                    Avatar(name: profile.name, url: profile.profilePicture, size: 72)
+                    Avatar(name: profile.name, url: profile.profilePicture, size: 92)
+                        .overlay(Circle().strokeBorder(Theme.accent, lineWidth: 2).padding(-4))
                         .overlay {
                             if uploading {
                                 Circle().fill(.black.opacity(0.55))
@@ -106,26 +105,31 @@ struct ProfileView: View {
                             }
                         }
                         .overlay(alignment: .bottomTrailing) {
-                            Image(systemName: "camera.fill").font(.caption2).foregroundStyle(.white)
-                                .padding(6).background(Theme.cardRaised, in: Circle())
-                                .overlay(Circle().stroke(Theme.card, lineWidth: 2))
+                            Image(systemName: "camera.fill").font(.system(size: 11)).foregroundStyle(Theme.onAccent)
+                                .frame(width: 28, height: 28).background(Theme.accent, in: Circle())
+                                .overlay(Circle().stroke(Theme.bg, lineWidth: 3))
                         }
                 }
                 .buttonStyle(.plain)
                 .disabled(uploading)
                 .accessibilityLabel("Alterar foto")
 
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(profile.name).font(.title3.bold())
-                    Text(profile.email).font(.subheadline).foregroundStyle(Theme.secondary)
-                    if let level = profile.level {
-                        Text("Nível \(level)").font(.caption.bold()).foregroundStyle(.black)
-                            .padding(.horizontal, 8).padding(.vertical, 2).background(Theme.volt, in: Capsule())
-                    }
+                VStack(spacing: 4) {
+                    Text(profile.name.uppercased()).font(.oswald(26, .bold, relativeTo: .title)).foregroundStyle(Theme.ink)
+                        .multilineTextAlignment(.center)
+                    Text(profile.email).font(.inter(13)).foregroundStyle(Theme.inkMuted)
+                }
+                HStack(spacing: 8) {
+                    if let level = profile.level { CTag(text: "Nível \(level)", accent: true) }
+                    CTag(text: profile.premium ? "Premium" : "Gratuito")
                 }
             }
-            .padding(.vertical, 6)
-            Button { name = profile.name; editingName = true } label: { rowLabel("Alterar nome", "person.fill") }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, Theme.Space.two)
+            .listRowBackground(Color.clear)
+        }
+        Section {
+            Button { name = profile.name; editingName = true } label: { rowLabel("Alterar nome", "person") }
             NavigationLink { ProfileEditView() } label: { rowLabel("Objetivos e dados físicos", "target") }
         }
         .listRowBackground(Theme.card)
@@ -137,10 +141,10 @@ struct ProfileView: View {
                 Task { await store.health.connect() }
             } label: {
                 HStack {
-                    rowLabel("App Saúde", "heart.fill")
+                    rowLabel("App Saúde", "heart")
                     Spacer()
                     Text(store.health.connected ? "Conectado" : "Conectar")
-                        .foregroundStyle(store.health.connected ? Theme.voltText : Theme.secondary)
+                        .foregroundStyle(store.health.connected ? Theme.accent : Theme.secondary)
                 }
             }
             .disabled(!store.health.available)
@@ -149,26 +153,21 @@ struct ProfileView: View {
     }
 
     private func accountSection(_ profile: Profile) -> some View {
-        Section("Conta e preferências") {
-            LabeledContent { Text(profile.email).foregroundStyle(Theme.secondary).lineLimit(1) } label: { rowLabel("Email", "envelope.fill") }
-            Button { showPassword = true } label: { HStack { rowLabel("Senha", "key.fill"); Spacer(); chevron } }
-            NavigationLink { NotificationsView() } label: { rowLabel("Notificações", "bell.fill") }
+        Section(header: sectionTitle("Conta e preferências")) {
+            LabeledContent { Text(profile.email).foregroundStyle(Theme.inkMuted).lineLimit(1) } label: { rowLabel("Email", "envelope") }
+            Button { showPassword = true } label: { HStack { rowLabel("Senha", "key"); Spacer(); chevron } }
+            NavigationLink { NotificationsView() } label: { rowLabel("Notificações", "bell") }
             NavigationLink { SubscriptionView() } label: {
-                HStack { rowLabel("Assinatura", "checkmark.seal.fill"); Spacer(); Text(profile.premium ? "Premium" : "Gratuito").foregroundStyle(Theme.secondary) }
+                HStack { rowLabel("Assinatura", "checkmark.seal"); Spacer(); Text(profile.premium ? "Premium" : "Gratuito").foregroundStyle(Theme.inkMuted) }
             }
-            NavigationLink { ReferralsView() } label: { rowLabel("Indique e ganhe", "person.2.fill") }
-            Picker(selection: $appearance) {
-                Text("Sistema").tag("system")
-                Text("Claro").tag("light")
-                Text("Escuro").tag("dark")
-            } label: { rowLabel("Aparência", "circle.lefthalf.filled") }
+            NavigationLink { ReferralsView() } label: { rowLabel("Indique e ganhe", "person.2") }
         }
         .listRowBackground(Theme.card)
     }
 
     private var activitySection: some View {
-        Section("Atividades") {
-            NavigationLink { AchievementsView() } label: { rowLabel("Minhas conquistas", "trophy.fill") }
+        Section(header: sectionTitle("Atividades")) {
+            NavigationLink { AchievementsView() } label: { rowLabel("Minhas conquistas", "trophy") }
             NavigationLink { HistoryView() } label: { rowLabel("Minhas atividades", "figure.strengthtraining.traditional") }
             NavigationLink { OutdoorHistoryView() } label: { rowLabel("Atividades ao ar livre", "figure.run") }
         }
@@ -176,13 +175,13 @@ struct ProfileView: View {
     }
 
     private var otherSection: some View {
-        Section("Outros") {
-            NavigationLink { OnboardingChatView() } label: { rowLabel("Configuração inicial", "bubble.left.and.bubble.right.fill") }
+        Section(header: sectionTitle("Outros")) {
+            NavigationLink { OnboardingChatView() } label: { rowLabel("Configuração inicial", "bubble.left.and.bubble.right") }
             Link(destination: URL(string: "https://fitgen.pro/privacidade")!) {
-                HStack { rowLabel("Política de privacidade", "hand.raised.fill"); Spacer(); chevron }
+                HStack { rowLabel("Política de privacidade", "hand.raised"); Spacer(); chevron }
             }
-            Button { contactSupport() } label: { HStack { rowLabel("Ajuda", "questionmark.circle.fill"); Spacer(); chevron } }
-            NavigationLink { DeleteAccountView() } label: { rowLabel("Excluir minha conta", "trash.fill") }
+            Button { contactSupport() } label: { HStack { rowLabel("Ajuda", "questionmark.circle"); Spacer(); chevron } }
+            NavigationLink { DeleteAccountView() } label: { rowLabel("Excluir minha conta", "trash") }
         }
         .listRowBackground(Theme.card)
     }
@@ -190,6 +189,7 @@ struct ProfileView: View {
     private var signOutSection: some View {
         Section {
             Button("Sair da conta", role: .destructive) { confirmSignOut = true }
+                .font(.inter(15, .semibold))
                 .frame(maxWidth: .infinity)
         } footer: {
             let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
@@ -202,12 +202,16 @@ struct ProfileView: View {
 
     // MARK: Helpers
 
+    private func sectionTitle(_ text: String) -> some View {
+        Text(text.uppercased()).font(.inter(11, .semibold)).tracking(1.5).foregroundStyle(Theme.inkMuted)
+    }
+
     private var chevron: some View {
-        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color(.tertiaryLabel))
+        Image(systemName: "chevron.right").font(.inter(12, .semibold, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted)
     }
 
     private func rowLabel(_ title: String, _ icon: String) -> some View {
-        Label { Text(title).foregroundStyle(.primary) } icon: { Image(systemName: icon).foregroundStyle(Theme.voltText) }
+        Label { Text(title).font(.inter(15, .medium)).foregroundStyle(Theme.ink) } icon: { Image(systemName: icon).foregroundStyle(Theme.accent) }
     }
 
     private func contactSupport() {

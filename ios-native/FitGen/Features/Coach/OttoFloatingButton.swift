@@ -17,14 +17,14 @@ private struct OttoFloatingButton: ViewModifier {
                             .resizable().scaledToFill()
                             .frame(width: 56, height: 56)
                             .clipShape(Circle())
-                            .overlay(Circle().strokeBorder(Theme.volt, lineWidth: 3))
+                            .overlay(Circle().strokeBorder(Theme.accent, lineWidth: 3))
                             .overlay(alignment: .topTrailing) {
                                 // Small chat badge so it reads as "talk to Otto", not just a photo.
                                 Image(systemName: "bubble.left.fill")
                                     .font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(.black)
+                                    .foregroundStyle(Theme.onAccent)
                                     .frame(width: 22, height: 22)
-                                    .background(Theme.volt, in: Circle())
+                                    .background(Theme.accent, in: Circle())
                                     .offset(x: 4, y: -4)
                             }
                             .shadow(color: .black.opacity(0.3), radius: 10, y: 4)

@@ -48,55 +48,40 @@ struct OutdoorDetailView: View {
     @ViewBuilder
     private func content(_ r: OutdoorRecord) -> some View {
         let kind = r.kind
-        VStack(spacing: 12) {
+        VStack(spacing: Theme.Space.five) {
             OutdoorRouteMap(segments: r.segments, color: kind.color)
                 .frame(height: 280)
                 .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.borderSubtle))
 
-            Card {
-                VStack(alignment: .leading, spacing: 4) {
-                    Label(kind.title, systemImage: kind.icon).font(.cardTitle).foregroundStyle(kind.color)
-                    Text(r.dateText.capitalized).font(.subheadline).foregroundStyle(Theme.secondary)
-                    MetricValue(value: r.distanceText, unit: "km", color: kind.color, size: 56)
+            VStack(alignment: .leading, spacing: 4) {
+                Label(kind.title.uppercased(), systemImage: kind.icon).font(.oswald(18, .semibold)).foregroundStyle(Theme.accent)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(r.distanceText).font(.oswald(64, .bold)).foregroundStyle(Theme.ink)
+                    Text("KM").font(.oswald(22, .medium)).foregroundStyle(Theme.inkMuted)
                 }
+                Text(r.dateText.capitalized).font(.inter(13)).foregroundStyle(Theme.inkMuted)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                stat("Tempo", r.durationText, nil, Theme.voltText, "timer")
-                if kind.usesSpeed {
-                    stat("Velocidade média", r.speedText, "km/h", Theme.water, "speedometer")
-                } else {
-                    stat("Ritmo médio", r.paceText, "/km", Theme.steps, "speedometer")
-                }
-                if let kcal = r.calories {
-                    stat("Calorias", Format.int(kcal), "kcal", Theme.calories, "flame.fill")
-                }
-                if !kind.usesSpeed {
-                    stat("Velocidade", r.speedText, "km/h", Theme.distance, "gauge.with.dots.needle.50percent")
-                }
-            }
+            CMetricRow(items: [
+                CMetric(value: r.durationText, label: "Tempo"),
+                kind.usesSpeed ? CMetric(value: r.speedText, unit: "km/h", label: "Velocidade média")
+                               : CMetric(value: r.paceText, unit: "/km", label: "Ritmo médio"),
+                r.calories.map { CMetric(value: Format.int($0), unit: "kcal", label: "Calorias") }
+                    ?? CMetric(value: r.speedText, unit: "km/h", label: "Velocidade"),
+            ])
 
             if let shareImage {
                 ShareLink(item: Image(uiImage: shareImage),
                           preview: SharePreview(kind.fullName, image: Image(uiImage: shareImage))) {
                     Label("Compartilhar", systemImage: "square.and.arrow.up")
-                        .font(.headline).foregroundStyle(.black)
-                        .frame(maxWidth: .infinity).padding(.vertical, 16)
-                        .background(Theme.volt, in: Capsule())
                 }
+                .buttonStyle(.fitgenPrimary)
             }
         }
         .padding(.horizontal, Theme.gutter)
         .padding(.bottom, 24)
-    }
-
-    private func stat(_ title: String, _ value: String, _ unit: String?, _ color: Color, _ icon: String) -> some View {
-        Card(height: 96) {
-            VStack(alignment: .leading, spacing: 6) {
-                Label(title, systemImage: icon).font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
-                MetricValue(value: value, unit: unit, color: color, size: 30)
-            }
-        }
     }
 
     private func load() async {

@@ -31,12 +31,12 @@ struct PasswordView: View {
                 .listRowBackground(Theme.card)
 
                 if let error {
-                    Section { Text(error).foregroundStyle(Theme.calories) }.listRowBackground(Theme.card)
+                    Section { Text(error).foregroundStyle(Theme.danger) }.listRowBackground(Theme.card)
                 }
             }
-            .scrollContentBackground(.hidden)
+            .cinematicList()
             .screen()
-            .navigationTitle(hasPassword ? "Alterar senha" : "Criar senha")
+            .navigationTitle(hasPassword ? "ALTERAR SENHA" : "CRIAR SENHA")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }

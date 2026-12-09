@@ -29,8 +29,8 @@ struct ExerciseLibraryView: View {
                 LoadingView()
             } else if let error, items.isEmpty {
                 VStack(spacing: 12) {
-                    Image(systemName: "exclamationmark.triangle").font(.largeTitle).foregroundStyle(Theme.protein)
-                    Text(error).multilineTextAlignment(.center).foregroundStyle(Theme.secondary)
+                    Image(systemName: "exclamationmark.triangle").font(.largeTitle).foregroundStyle(Theme.accent)
+                    Text(error).font(.inter(14)).multilineTextAlignment(.center).foregroundStyle(Theme.inkMuted)
                     Button("Tentar novamente") { Task { await load() } }.buttonStyle(.fitgenPrimaryCompact)
                 }
                 .padding(32).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -39,7 +39,7 @@ struct ExerciseLibraryView: View {
             }
         }
         .screen()
-        .navigationTitle(onSelect == nil ? "Exercícios" : "Selecionar exercício")
+        .navigationTitle(onSelect == nil ? "EXERCÍCIOS" : "ADICIONAR EXERCÍCIO")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar por nome, músculo ou equipamento")
         .autocorrectionDisabled()
@@ -48,44 +48,42 @@ struct ExerciseLibraryView: View {
 
     private var content: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: Theme.Space.three) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(ExerciseRegion.allCases) { r in
-                            Button { region = r } label: {
-                                Text(r.label).font(.subheadline.weight(.semibold))
-                                    .padding(.horizontal, 14).padding(.vertical, 8)
-                                    .foregroundStyle(region == r ? Color.black : Color.primary)
-                                    .background(region == r ? Theme.volt : Theme.card, in: Capsule())
-                            }
-                            .buttonStyle(.plain)
+                            CChip(title: r.label, selected: region == r) { region = r }
                         }
                     }
                     .padding(.horizontal, Theme.gutter)
                 }
-                Text(filtered.count == 1 ? "1 exercício" : "\(filtered.count) exercícios")
-                    .font(.footnote).foregroundStyle(Theme.secondary).padding(.horizontal, Theme.gutter)
+                .sensoryFeedback(.selection, trigger: region)
+                Text((filtered.count == 1 ? "1 exercício" : "\(filtered.count) exercícios").uppercased())
+                    .font(.inter(10, .semibold)).tracking(1.5).foregroundStyle(Theme.inkMuted)
+                    .padding(.horizontal, Theme.gutter + Theme.Space.two)
 
                 if filtered.isEmpty {
-                    Card {
+                    CPanel {
                         VStack(spacing: 6) {
-                            Image(systemName: "magnifyingglass").font(.title2).foregroundStyle(Theme.secondary)
-                            Text(items.isEmpty ? "Biblioteca vazia" : "Nada encontrado").font(.headline)
+                            Image(systemName: "magnifyingglass").font(.title2).foregroundStyle(Theme.accent)
+                            Text(items.isEmpty ? "Biblioteca vazia" : "Nada encontrado").font(.cSectionTitle).foregroundStyle(Theme.ink)
                             Text(items.isEmpty ? "Os exercícios ainda não foram carregados."
                                  : "Tente outra busca ou limpe os filtros.")
-                                .font(.footnote).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
+                                .font(.inter(13)).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.center)
                         }
                         .frame(maxWidth: .infinity)
                     }
                     .padding(.horizontal, Theme.gutter)
                 } else {
+                    let shape = RoundedRectangle(cornerRadius: Theme.Radius.group, style: .continuous)
                     LazyVStack(spacing: 0) {
                         ForEach(Array(filtered.enumerated()), id: \.element.id) { index, ex in
-                            if index > 0 { Divider().overlay(Theme.separator).padding(.leading, 84) }
+                            if index > 0 { Rectangle().fill(Theme.borderSubtle).frame(height: 1).padding(.leading, 84) }
                             row(ex)
                         }
                     }
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                    .background(Theme.surfaceCard, in: shape)
+                    .overlay(shape.strokeBorder(Theme.borderSubtle))
                     .padding(.horizontal, Theme.gutter)
                 }
             }
@@ -102,7 +100,7 @@ struct ExerciseLibraryView: View {
                 Button { onSelect(ex) } label: {
                     HStack(spacing: 12) {
                         label(ex)
-                        Image(systemName: "plus").font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.voltText)
+                        Image(systemName: "plus.circle").font(.system(size: 20)).foregroundStyle(Theme.accent)
                     }
                     .padding(.vertical, 10).padding(.leading, 14).padding(.trailing, 6)
                     .contentShape(Rectangle())
@@ -112,7 +110,7 @@ struct ExerciseLibraryView: View {
                 NavigationLink {
                     ExerciseDetailView(exercise: ex)
                 } label: {
-                    Image(systemName: "info.circle").font(.title3).foregroundStyle(Theme.secondary)
+                    Image(systemName: "info.circle").font(.system(size: 18)).foregroundStyle(Theme.inkMuted)
                         .frame(width: 44, height: 44)
                 }
                 .accessibilityLabel("Detalhes de \(ex.name)")
@@ -123,7 +121,7 @@ struct ExerciseLibraryView: View {
             } label: {
                 HStack(spacing: 12) {
                     label(ex)
-                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.secondary)
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.inkMuted)
                 }
                 .padding(.vertical, 10).padding(.horizontal, 14)
                 .contentShape(Rectangle())
@@ -135,9 +133,10 @@ struct ExerciseLibraryView: View {
     private func label(_ ex: LibraryExercise) -> some View {
         HStack(spacing: 12) {
             ExerciseAnimation(url: ex.animationUrl ?? ex.thumbnailUrl, size: 56, animating: false)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
-                Text(ex.name).font(.body).foregroundStyle(.primary).multilineTextAlignment(.leading).lineLimit(2)
-                Text(ex.caption).font(.footnote).foregroundStyle(Theme.secondary).lineLimit(1)
+                Text(ex.name).font(.inter(15, .medium)).foregroundStyle(Theme.ink).multilineTextAlignment(.leading).lineLimit(2)
+                Text(ex.caption).font(.inter(12)).foregroundStyle(Theme.inkMuted).lineLimit(1)
             }
             Spacer(minLength: 0)
         }

@@ -2,56 +2,146 @@ import Charts
 import PhotosUI
 import SwiftUI
 
-/// Body progress: goal, trend chart with period and smoothing, full records (edit/delete),
-/// progress photos, Health import and training volume/records.
+/// "Progresso" in the Volt Fit layout (the Medidas screen of the Android app): measurement tiles that act as
+/// tabs, the weight goal, the evolution chart, then grouped lists for photos, training, indicators and records.
 struct ProgressTabView: View {
     @Environment(AppStore.self) private var store
     @State private var metric: MetricKind = .weight
     @State private var period: ChartPeriod = .threeMonths
     @State private var sheet: MetricsSheetMode?
     @State private var entries: [MetricEntryRow] = []
+    @State private var showPhotos = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 12) {
+                VStack(spacing: Theme.Space.six) {
+                    WeeklyReport()
+                    MetricTabs(metric: $metric)
                     GoalCard()
-                    Picker("Medida", selection: $metric) {
-                        ForEach(MetricKind.allCases) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
                     ChartCard(metric: metric, period: $period)
-                    ProgressPhotosCard()
-                    TrainingProgressCard()
-                    IndicatorsCard()
-                    RecordsCard(entries: entries, onEdit: { sheet = .edit($0) })
+                    PhotosGroup { showPhotos = true }
+                    TrainingGroup()
+                    IndicatorsGroup()
+                    RecordsGroup(entries: entries, onNew: { sheet = .new }, onEdit: { sheet = .edit($0) })
+                    Button("Registrar medidas") { sheet = .new }.buttonStyle(.fitgenOutline)
                 }
                 .padding(.horizontal, Theme.gutter)
-                .padding(.bottom, 24)
+                .padding(.top, Theme.Space.two)
+                .padding(.bottom, Theme.Space.eight)
             }
+            .scrollsToTop(onSelecting: .progress)
             .task { await reload() }
             .refreshable { await reload() }
             .screen()
-            .ottoButton()
-            .navigationTitle("Progresso")
+            .tabTitle("PROGRESSO")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { sheet = .new } label: { Image(systemName: "plus") }.accessibilityLabel("Registrar medidas")
                 }
             }
+            .navigationDestination(isPresented: $showPhotos) { ProgressPhotosView() }
             .sheet(item: $sheet, onDismiss: { Task { await reload() } }) { mode in MetricsSheet(mode: mode) }
         }
     }
 
     private func reload() async {
+        async let h: Void = store.loadHistory()
         async let a: Void = store.loadMetrics()
         async let b: [MetricEntryRow]? = try? store.metricEntries()
-        _ = await a
+        _ = await (a, h)
         if let rows = await b { entries = rows }
     }
 }
 
-// MARK: - Goal (item 1)
+extension MetricKind {
+    /// Tile glyph and color, the same everywhere the measurement appears.
+    var symbol: String {
+        switch self { case .weight: "scalemass.fill"; case .fat: "drop.halffull"; case .muscle: "dumbbell.fill"; case .waist: "ruler.fill" }
+    }
+    var color: Color {
+        switch self { case .weight: Theme.Tile.orange; case .fat: Theme.Tile.purple; case .muscle: Theme.Tile.blue; case .waist: Theme.Tile.green }
+    }
+}
+
+// MARK: - Weekly report
+
+/// Activity Report: minutes trained this week, change vs last week, Mon–Sun bars and three key numbers.
+private struct WeeklyReport: View {
+    @Environment(AppStore.self) private var store
+
+    var body: some View {
+        let calendar = Calendar.mondayFirst
+        let start = calendar.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
+        let lastStart = calendar.date(byAdding: .day, value: -7, to: start) ?? start
+        let sessions = store.history.value ?? []
+        let minutes: [Double] = (0..<7).map { offset in
+            let day = calendar.date(byAdding: .day, value: offset, to: start)!
+            return Double(sessions.filter { $0.date.map { calendar.isDate($0, inSameDayAs: day) } ?? false }
+                .reduce(0) { $0 + $1.durationSeconds }) / 60
+        }
+        let total = minutes.reduce(0, +)
+        let lastWeek = Double(sessions.filter { ($0.date ?? .distantPast) >= lastStart && ($0.date ?? .distantPast) < start }
+            .reduce(0) { $0 + $1.durationSeconds }) / 60
+        let todayIndex = (calendar.component(.weekday, from: .now) + 5) % 7
+        let progress = store.weekProgress
+        let streak = store.streaks?.workoutStreak ?? 0
+
+        VStack(spacing: Theme.Space.four) {
+            CPanel {
+                HStack(alignment: .top) {
+                    Text("Minutos de treino na semana").font(.inter(12, relativeTo: .caption)).foregroundStyle(Theme.inkMuted)
+                    Spacer()
+                    if lastWeek > 0 {
+                        let change = (total - lastWeek) / lastWeek * 100
+                        CTrendBadge(text: "\(Int(abs(change).rounded()))%", up: change >= 0)
+                    }
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(Format.int(total)).font(.oswald(40, .bold, relativeTo: .largeTitle)).foregroundStyle(Theme.ink)
+                        .contentTransition(.numericText())
+                    Text("min").font(.oswald(15, .medium, relativeTo: .caption)).foregroundStyle(Theme.inkMuted)
+                }
+                CWeekChart(values: minutes, selected: todayIndex)
+                    .padding(.top, Theme.Space.two)
+            }
+            CMetricRow(items: [
+                CMetric(value: "\(progress.done)", unit: progress.planned > 0 ? "de \(progress.planned)" : nil, label: "Treinos"),
+                CMetric(value: "\(streak)", unit: streak == 1 ? "dia" : "dias", label: "Sequência"),
+                CMetric(value: store.latestWeight.map { Format.decimal($0) } ?? "—", unit: "kg", label: "Peso atual"),
+            ])
+        }
+    }
+}
+
+// MARK: - Measurement tabs
+
+private struct MetricTabs: View {
+    @Environment(AppStore.self) private var store
+    @Binding var metric: MetricKind
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Theme.Space.two) {
+            ForEach(MetricKind.allCases) { kind in
+                VTile(systemImage: kind.symbol, color: kind.color, title: kind.title, value: value(kind),
+                      selected: metric == kind) {
+                    withAnimation(.snappy) { metric = kind }
+                }
+                .accessibilityAddTraits(metric == kind ? [.isSelected] : [])
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .sensoryFeedback(.selection, trigger: metric)
+    }
+
+    private func value(_ kind: MetricKind) -> String {
+        let latest = kind == .weight ? store.latestWeight : store.metricHistory[kind]?.last?.value
+        guard let latest else { return "—" }
+        return kind.unit == "%" ? "\(Format.decimal(latest))%" : "\(Format.decimal(latest)) \(kind.unit)"
+    }
+}
+
+// MARK: - Goal
 
 private struct GoalCard: View {
     @Environment(AppStore.self) private var store
@@ -61,40 +151,42 @@ private struct GoalCard: View {
         let target = store.profile.value?.targetWeightKg
         let current = store.latestWeight
         let start = weights.first?.value ?? current
-        Card(title: "Meta de peso") {
-            if let target, let current, let start {
-                let total = abs(start - target)
-                let done = total > 0 ? min(max((start - current) / (start - target), 0), 1) : 1
-                let left = current - target
-                HStack(spacing: 18) {
-                    ZStack {
-                        Ring(progress: done, color: Theme.weight, lineWidth: 12)
-                        VStack(spacing: 0) {
-                            Text("\(Int((done * 100).rounded()))%").font(.metric(22))
-                            Text("da meta").font(.caption2).foregroundStyle(Theme.secondary)
+
+        if let target, let current, let start {
+            let total = abs(start - target)
+            let done = total > 0 ? min(max((start - current) / (start - target), 0), 1) : 1
+            let left = current - target
+            VHeaderCard(title: "Meta de peso", value: "\(Int((done * 100).rounded()))% concluído") {
+                VStack(alignment: .leading, spacing: Theme.Space.three) {
+                    if abs(left) < 0.1 {
+                        Text("Meta alcançada!").font(.vTitleLg).foregroundStyle(Theme.voltInk)
+                    } else {
+                        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.two) {
+                            Text("\(Format.decimal(abs(left))) kg").font(.metric(30)).foregroundStyle(Theme.ink)
+                            Text(left > 0 ? "para perder" : "para ganhar").font(.vBody).foregroundStyle(Theme.inkMuted)
                         }
                     }
-                    .frame(width: 96, height: 96)
-                    VStack(alignment: .leading, spacing: 6) {
-                        if abs(left) < 0.1 {
-                            Text("Meta alcançada!").font(.headline).foregroundStyle(Theme.voltText)
-                        } else {
-                            MetricValue(value: Format.decimal(abs(left)), unit: "kg", color: Theme.weight, size: 26)
-                            Text(left > 0 ? "para perder" : "para ganhar").font(.subheadline).foregroundStyle(Theme.secondary)
-                        }
-                        Text("\(Format.decimal(start)) → \(Format.decimal(target)) kg").font(.caption).foregroundStyle(Theme.secondary)
+                    VProgressBar(progress: done, height: 10)
+                    HStack {
+                        Text("Início \(Format.decimal(start)) kg")
+                        Spacer()
+                        Text("Meta \(Format.decimal(target)) kg")
                     }
-                    Spacer(minLength: 0)
+                    .font(.vLabel).foregroundStyle(Theme.inkMuted)
                 }
-            } else {
-                Text(target == nil ? "Defina um peso meta no seu perfil para acompanhar o progresso." : "Registre seu peso para ver o progresso até a meta.")
-                    .font(.subheadline).foregroundStyle(Theme.secondary)
+                .padding(.horizontal, Theme.Space.four)
+                .padding(.bottom, Theme.Space.four)
+            }
+        } else {
+            VGroup {
+                VGroupRow("target", title: target == nil ? "Defina seu peso meta" : "Registre seu peso",
+                          caption: target == nil ? "No seu perfil, para acompanhar o progresso" : "Para ver quanto falta até a meta")
             }
         }
     }
 }
 
-// MARK: - Chart (items 2, 3, 4)
+// MARK: - Chart
 
 enum ChartPeriod: String, CaseIterable, Identifiable {
     case month = "1M", threeMonths = "3M", sixMonths = "6M", year = "1A", all = "Tudo"
@@ -114,60 +206,79 @@ private struct ChartCard: View {
         let cutoff = period.days.map { Date.now.addingTimeInterval(-Double($0) * 86400) } ?? .distantPast
         let points = all.filter { $0.date >= cutoff }
         let trend = Self.trend(points)
-        let color = Self.color(metric)
+        let color = metric.color
 
-        Card(title: metric.title) {
-            Picker("Período", selection: $period) {
-                ForEach(ChartPeriod.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
+        VHeaderCard(title: "Evolução de \(metric.title.lowercased())", value: deltaText(trend)) {
+            VStack(alignment: .leading, spacing: Theme.Space.four) {
+                VChips(options: ChartPeriod.allCases, selection: $period) { $0.rawValue }
 
-            if let last = points.last {
-                HStack(alignment: .firstTextBaseline) {
-                    MetricValue(value: Format.decimal(last.value), unit: metric.unit, color: color, size: 34)
-                    Spacer()
-                    if points.count > 1, let first = trend.first, let end = trend.last {
-                        let delta = end.value - first.value
-                        Text("\(delta > 0 ? "+" : "")\(Format.decimal(delta)) \(metric.unit) no período")
-                            .font(.subheadline.weight(.medium)).foregroundStyle(Theme.secondary)
+                if let last = points.last {
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.Space.one) {
+                        Text(Format.decimal(last.value)).font(.metric(34)).foregroundStyle(Theme.ink)
+                            .contentTransition(.numericText())
+                        Text(metric.unit).font(.jakarta(17, .semibold)).foregroundStyle(Theme.inkMuted)
+                        Spacer()
+                        Text(last.date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "pt_BR"))))
+                            .font(.vLabel).foregroundStyle(Theme.inkMuted)
                     }
-                }
-                Chart {
-                    ForEach(points, id: \.date) { p in
-                        PointMark(x: .value("Data", p.date), y: .value(metric.title, p.value))
-                            .foregroundStyle(color.opacity(0.45)).symbolSize(26)
+                    Chart {
+                        ForEach(points, id: \.date) { p in
+                            PointMark(x: .value("Data", p.date), y: .value(metric.title, p.value))
+                                .foregroundStyle(color.opacity(0.35)).symbolSize(28)
+                        }
+                        // Smoothed trend: daily noise (water, salt) hides the real direction.
+                        ForEach(trend, id: \.date) { p in
+                            LineMark(x: .value("Data", p.date), y: .value("Tendência", p.value))
+                                .interpolationMethod(.catmullRom).foregroundStyle(color)
+                                .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
+                        }
+                        if let end = trend.last {
+                            PointMark(x: .value("Data", end.date), y: .value("Tendência", end.value))
+                                .foregroundStyle(color).symbolSize(90)
+                        }
                     }
-                    // Smoothed trend: daily noise (water, salt) hides the real direction.
-                    ForEach(trend, id: \.date) { p in
-                        LineMark(x: .value("Data", p.date), y: .value("Tendência", p.value))
-                            .interpolationMethod(.catmullRom).foregroundStyle(color).lineStyle(StrokeStyle(lineWidth: 3))
+                    .chartYScale(domain: .automatic(includesZero: false))
+                    .chartXAxis {
+                        AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+                            AxisValueLabel(format: .dateTime.day().month(.abbreviated)).font(.vCaption).foregroundStyle(Theme.inkMuted)
+                        }
                     }
+                    .chartYAxis {
+                        AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { _ in
+                            AxisGridLine(stroke: StrokeStyle(lineWidth: 1, dash: [3, 4])).foregroundStyle(Theme.line)
+                            AxisValueLabel().font(.vCaption).foregroundStyle(Theme.inkMuted)
+                        }
+                    }
+                    .frame(height: 190)
+                    HStack(spacing: Theme.Space.four) {
+                        legend(color.opacity(0.35), "Registros", dot: true)
+                        legend(color, "Tendência", dot: false)
+                    }
+                } else if !store.metricsLoaded {
+                    ProgressView().frame(maxWidth: .infinity, minHeight: 190)
+                } else {
+                    Text(all.isEmpty ? "Nenhum registro de \(metric.title.lowercased()) ainda. Use o + para registrar." : "Nenhum registro neste período.")
+                        .font(.vBody).foregroundStyle(Theme.inkMuted)
+                        .frame(maxWidth: .infinity, minHeight: 100)
                 }
-                .chartYScale(domain: .automatic(includesZero: false))
-                .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in AxisValueLabel(format: .dateTime.day().month(.abbreviated)) } }
-                .frame(height: 200)
-                HStack(spacing: 14) {
-                    legend(color.opacity(0.45), "Registros", dot: true)
-                    legend(color, "Tendência", dot: false)
-                }
-            } else if !store.metricsLoaded {
-                ProgressView().frame(maxWidth: .infinity, minHeight: 200)
-            } else {
-                Text(all.isEmpty ? "Nenhum registro de \(metric.title.lowercased()) ainda. Toque em + para registrar." : "Nenhum registro neste período.")
-                    .foregroundStyle(Theme.secondary).frame(maxWidth: .infinity, minHeight: 120)
             }
+            .padding(.horizontal, Theme.Space.four)
+            .padding(.bottom, Theme.Space.four)
         }
+    }
+
+    private func deltaText(_ trend: [(date: Date, value: Double)]) -> String? {
+        guard trend.count > 1, let first = trend.first, let end = trend.last else { return nil }
+        let delta = end.value - first.value
+        if abs(delta) < 0.05 { return "Estável" }
+        return "\(delta > 0 ? "+" : "−")\(Format.decimal(abs(delta))) \(metric.unit)"
     }
 
     private func legend(_ color: Color, _ text: String, dot: Bool) -> some View {
         HStack(spacing: 6) {
             if dot { Circle().fill(color).frame(width: 8, height: 8) } else { Capsule().fill(color).frame(width: 16, height: 3) }
-            Text(text).font(.caption).foregroundStyle(Theme.secondary)
+            Text(text).font(.vCaption).foregroundStyle(Theme.inkMuted)
         }
-    }
-
-    static func color(_ metric: MetricKind) -> Color {
-        switch metric { case .weight: Theme.weight; case .fat: Theme.calories; case .muscle: Theme.water; case .waist: Theme.steps }
     }
 
     /// Exponentially weighted moving average (α = 0.25), like trend-weight apps.
@@ -182,37 +293,135 @@ private struct ChartCard: View {
     }
 }
 
+// MARK: - Photos
+
+private struct PhotosGroup: View {
+    @Environment(AppStore.self) private var store
+    var open: () -> Void
+    @State private var photos: [ProgressPhoto] = []
+
+    var body: some View {
+        let latest = Array(photos.sorted { $0.takenAt > $1.takenAt }.prefix(3))
+        VHeaderCard(title: "Fotos de progresso", value: photos.isEmpty ? nil : "\(photos.count) \(photos.count == 1 ? "foto" : "fotos")", action: open) {
+            Group {
+                if latest.isEmpty {
+                    Button(action: open) {
+                        HStack(spacing: Theme.Space.three) {
+                            Image(systemName: "camera").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.voltInk)
+                                .frame(width: 44, height: 44).background(Theme.voltSoft, in: Circle())
+                            Text("Registre sua evolução com fotos privadas")
+                                .font(.vBody).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
+                            Spacer(minLength: 0)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    HStack(spacing: Theme.Space.two) {
+                        ForEach(latest) { PhotoThumb(photo: $0) }
+                        ForEach(0..<(3 - latest.count), id: \.self) { _ in
+                            Color.clear.aspectRatio(3 / 4, contentMode: .fit)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: open)
+                }
+            }
+            .padding(.horizontal, Theme.Space.four)
+            .padding(.bottom, Theme.Space.four)
+        }
+        .task { if let list = try? await store.progressPhotos() { photos = list } }
+    }
+}
+
+// MARK: - Training
+
+private struct TrainingGroup: View {
+    @Environment(AppStore.self) private var store
+    @State private var volume: WeeklyVolume?
+    @State private var records: [RecentRecord] = []
+    @State private var loaded = false
+
+    var body: some View {
+        VGroup(title: "Treino") {
+            if !loaded {
+                VGroupRow("chart.bar", title: "Carregando…")
+            } else {
+                if let volume, volume.volumeKg > 0 {
+                    let pct = volume.changePercentage
+                    VGroupRow("chart.bar", title: "Volume na semana",
+                              caption: "\(pct >= 0 ? "+" : "−")\(Format.int(abs(pct)))% vs. semana anterior",
+                              value: "\(Format.int(volume.volumeKg)) kg")
+                }
+                ForEach(records.prefix(3)) { record in
+                    VGroupRow("trophy", title: record.name,
+                              caption: record.previousKg.flatMap { $0 > 0 ? "Antes \(Format.decimal($0)) kg" : nil } ?? "Novo recorde",
+                              value: "\(Format.decimal(record.weightKg)) kg")
+                }
+                if (volume?.volumeKg ?? 0) <= 0 && records.isEmpty {
+                    VGroupRow("dumbbell", title: "Sem treinos ainda", caption: "Treine para ver seu volume e recordes aqui")
+                }
+            }
+        }
+        .task {
+            async let v = store.fetchWeeklyVolume()
+            async let r = store.fetchRecentRecords()
+            volume = await v
+            records = await r
+            loaded = true
+        }
+    }
+}
+
 // MARK: - Indicators
 
-private struct IndicatorsCard: View {
+private struct IndicatorsGroup: View {
     @Environment(AppStore.self) private var store
 
     var body: some View {
         let profile = store.profile.value
-        let weight = store.latestWeight
+        let health = store.health
         let bmi: Double? = {
-            guard let weight, let h = profile?.heightCm, h > 0 else { return nil }
+            guard let weight = store.latestWeight, let h = profile?.heightCm, h > 0 else { return nil }
             return weight / pow(h / 100, 2)
         }()
-        Card(title: "Indicadores") {
-            HStack(spacing: 12) {
-                indicator("IMC", bmi.map { Format.decimal($0) } ?? "—", Theme.steps)
-                indicator("Basal", profile?.bmr.map { Format.int($0) } ?? "—", Theme.calories, unit: "kcal")
-                indicator("Gasto/dia", profile?.tdee.map { Format.int($0) } ?? "—", Theme.protein, unit: "kcal")
+        VGroup(title: "Indicadores") {
+            VGroupRow("figure", title: "IMC", caption: bmi.map(Self.bmiLabel), value: bmi.map { Format.decimal($0) } ?? "—")
+            VGroupRow("flame", title: "Metabolismo basal", caption: "Energia em repouso", value: profile?.bmr.map { "\(Format.int($0)) kcal" } ?? "—")
+            VGroupRow("bolt", title: "Gasto diário", caption: "Com sua rotina de atividade", value: profile?.tdee.map { "\(Format.int($0)) kcal" } ?? "—")
+            if health.available {
+                if health.connected {
+                    VGroupRow("heart.text.square", title: "App Saúde", caption: syncStatus(health),
+                              value: health.bodySyncRunning ? "Sincronizando…" : nil)
+                } else {
+                    VGroupRow("heart.text.square", title: "Conectar ao app Saúde",
+                              caption: "Traga peso e gordura da sua balança automaticamente") {
+                        Task {
+                            await health.connect()
+                            await health.autoImportBodyMetrics(store: store, force: true)
+                        }
+                    }
+                }
             }
         }
     }
 
-    private func indicator(_ title: String, _ value: String, _ color: Color, unit: String? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.subheadline).foregroundStyle(Theme.secondary)
-            MetricValue(value: value, unit: unit, color: color, size: 22)
+    private func syncStatus(_ health: HealthService) -> String {
+        guard let last = health.lastBodySync else { return "Peso e gordura sincronizam automaticamente" }
+        let time = last.formatted(.relative(presentation: .named).locale(Locale(identifier: "pt_BR")))
+        return "Sincronizado \(time)" + (health.lastBodySyncCount > 0 ? " · \(health.lastBodySyncCount) novo(s)" : "")
+    }
+
+    private static func bmiLabel(_ bmi: Double) -> String {
+        switch bmi {
+        case ..<18.5: "Abaixo do peso"
+        case ..<25: "Peso normal"
+        case ..<30: "Sobrepeso"
+        default: "Obesidade"
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-// MARK: - Records (item 5)
+// MARK: - Records
 
 struct MetricEntryRow: Decodable, Identifiable, Sendable, Hashable {
     let id: String
@@ -255,37 +464,23 @@ extension AppStore {
     }
 }
 
-private struct RecordsCard: View {
+private struct RecordsGroup: View {
     let entries: [MetricEntryRow]
+    let onNew: () -> Void
     let onEdit: (MetricEntryRow) -> Void
     @State private var showAll = false
 
     var body: some View {
-        Card(title: "Registros") {
+        VGroup(title: "Registros", action: entries.count > 5 ? (showAll ? "Ver menos" : "Ver todos") : nil,
+               onAction: { withAnimation { showAll.toggle() } }) {
             if entries.isEmpty {
-                Text("Seus registros aparecem aqui. Toque em + para registrar.").foregroundStyle(Theme.secondary)
-            }
-            ForEach(showAll ? entries : Array(entries.prefix(5))) { entry in
-                Button { onEdit(entry) } label: {
-                    HStack(alignment: .center) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(entry.date.map(Format.dayMonth) ?? "—").font(.body.weight(.medium))
-                            Text(details(entry)).font(.caption).foregroundStyle(Theme.secondary).lineLimit(1)
-                        }
-                        Spacer()
-                        if let w = entry.weightKg {
-                            Text("\(Format.decimal(w)) kg").font(.metric(17)).foregroundStyle(Theme.weight)
-                        }
-                        Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(Theme.secondary)
-                    }
-                    .padding(.vertical, 4)
-                    .contentShape(Rectangle())
+                VGroupRow("scalemass", title: "Nenhum registro ainda", caption: "Registre suas medidas para acompanhar a evolução", action: onNew)
+            } else {
+                ForEach(showAll ? entries : Array(entries.prefix(5))) { entry in
+                    VGroupRow("scalemass", title: entry.date.map(Format.dayMonth) ?? "—",
+                              caption: details(entry).nilIfEmpty,
+                              value: entry.weightKg.map { "\(Format.decimal($0)) kg" }) { onEdit(entry) }
                 }
-                .buttonStyle(.plain)
-            }
-            if entries.count > 5 {
-                Button(showAll ? "Ver menos" : "Ver todos (\(entries.count))") { withAnimation { showAll.toggle() } }
-                    .font(.subheadline.weight(.semibold))
             }
         }
     }
@@ -296,6 +491,10 @@ private struct RecordsCard: View {
          e.waistCm.map { "Cintura \(Format.decimal($0)) cm" },
          e.notes.flatMap { $0.isEmpty ? nil : $0 }].compactMap { $0 }.joined(separator: " · ")
     }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
 }
 
 enum MetricsSheetMode: Identifiable {
@@ -323,21 +522,28 @@ struct MetricsSheet: View {
             Form {
                 Section {
                     field("Peso", "kg", $weight)
-                } footer: { Text("Obrigatório") }
-                Section("Opcional") {
+                } header: {
+                    Text("OBRIGATÓRIO").font(.inter(11, .semibold)).tracking(1.5).foregroundStyle(Theme.inkMuted)
+                }
+                .listRowBackground(Theme.surfaceCard)
+                Section {
                     field("Gordura", "%", $fat)
                     field("Músculo", "kg", $muscle)
                     field("Cintura", "cm", $waist)
-                    TextField("Notas (ex: em jejum)", text: $notes)
+                    TextField("Notas (ex: em jejum)", text: $notes).foregroundStyle(Theme.ink)
+                } header: {
+                    Text("OPCIONAL").font(.inter(11, .semibold)).tracking(1.5).foregroundStyle(Theme.inkMuted)
                 }
-                if let error { Text(error).foregroundStyle(Theme.calories) }
+                .listRowBackground(Theme.surfaceCard)
+                if let error { Text(error).foregroundStyle(Theme.danger).listRowBackground(Theme.surfaceCard) }
                 if editing != nil {
                     Section { Button("Excluir registro", role: .destructive) { confirmDelete = true } }
+                        .listRowBackground(Theme.surfaceCard)
                 }
             }
-            .scrollContentBackground(.hidden)
+            .cinematicList()
             .screen()
-            .navigationTitle(editing == nil ? "Registrar medidas" : "Editar registro")
+            .navigationTitle(editing == nil ? "REGISTRAR MEDIDAS" : "EDITAR REGISTRO")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
@@ -361,12 +567,14 @@ struct MetricsSheet: View {
 
     private func field(_ title: String, _ unit: String, _ value: Binding<Double?>) -> some View {
         HStack {
-            Text(title)
+            Text(title).font(.inter(15, .medium)).foregroundStyle(Theme.ink)
             Spacer()
             TextField("—", value: value, format: .number.precision(.fractionLength(0...1)))
-                .keyboardType(.decimalPad).multilineTextAlignment(.trailing).font(.metric(18)).frame(width: 90)
-            Text(unit).foregroundStyle(Theme.secondary).frame(width: 30, alignment: .leading)
+                .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                .font(.oswald(22, .semibold)).foregroundStyle(Theme.ink).frame(width: 90)
+            Text(unit).font(.oswald(14, .medium)).foregroundStyle(Theme.inkMuted).frame(width: 30, alignment: .leading)
         }
+        .padding(.vertical, 2)
     }
 
     private func save() {

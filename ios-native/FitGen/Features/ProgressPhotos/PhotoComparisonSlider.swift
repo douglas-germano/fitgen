@@ -7,7 +7,7 @@ struct PhotoComparisonSlider: View {
     @State private var split: CGFloat = 0.5
 
     var body: some View {
-        Theme.cardRaised
+        Theme.surfaceCard
             .aspectRatio(3 / 4, contentMode: .fit)
             .overlay {
                 GeometryReader { geo in
@@ -18,12 +18,12 @@ struct PhotoComparisonSlider: View {
                         image(before).frame(width: w, height: geo.size.height)
                             .mask(alignment: .leading) { Rectangle().frame(width: x) }
 
-                        Rectangle().fill(.white).frame(width: 2, height: geo.size.height).offset(x: x - 1)
+                        Rectangle().fill(Theme.accent).frame(width: 2, height: geo.size.height).offset(x: x - 1)
                         Image(systemName: "arrow.left.and.right")
                             .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(.black)
+                            .foregroundStyle(Theme.onAccent)
                             .frame(width: 36, height: 36)
-                            .background(.white, in: Circle())
+                            .background(Theme.accent, in: Circle())
                             .shadow(radius: 4)
                             .offset(x: x - 18)
 
@@ -44,6 +44,7 @@ struct PhotoComparisonSlider: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.borderSubtle))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Comparação antes e agora")
             .accessibilityAdjustableAction { direction in
@@ -59,7 +60,7 @@ struct PhotoComparisonSlider: View {
         AsyncImage(url: photo.imageURL) { phase in
             switch phase {
             case .success(let image): image.resizable().scaledToFill()
-            case .failure: Image(systemName: "photo").foregroundStyle(Theme.secondary)
+            case .failure: Image(systemName: "photo").foregroundStyle(Theme.inkMuted)
             default: ProgressView()
             }
         }
@@ -68,9 +69,10 @@ struct PhotoComparisonSlider: View {
 
     private func label(_ title: String, date: ProgressPhoto) -> some View {
         Text("\(title) · \(date.date.map(Format.dayMonth) ?? "")")
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(.white)
+            .font(.inter(10, .semibold)).textCase(.uppercase).tracking(1.2)
+            .foregroundStyle(Theme.ink)
             .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(.black.opacity(0.55), in: Capsule())
+            .background(Theme.badgeBg, in: RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous).strokeBorder(Theme.accent))
     }
 }

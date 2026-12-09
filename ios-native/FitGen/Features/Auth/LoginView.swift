@@ -15,9 +15,14 @@ struct LoginView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                AuthHeader(icon: "figure.run", title: "Bem-vindo de volta",
-                           subtitle: "Entre para ver seu treino e seu dia.")
-                    .padding(.top, 8)
+                VStack(alignment: .leading, spacing: 6) {
+                    CEyebrow(text: "Bem-vindo de volta")
+                    Text("ENTRAR")
+                        .font(.cScreenTitle).foregroundStyle(Theme.ink)
+                }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.top, 140)
 
                 VStack(spacing: 12) {
                     AuthField(icon: "envelope", placeholder: "E-mail", text: $email, isFocused: focus == .email, hasError: error != nil)
@@ -33,21 +38,18 @@ struct LoginView: View {
                 if let error { AuthErrorLabel(message: error) }
 
                 NavigationLink(value: AuthRoute.forgot) {
-                    Text("Esqueci minha senha").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.voltText)
+                    Text("Esqueci minha senha").font(.inter(13, .semibold, relativeTo: .subheadline)).foregroundStyle(Theme.accent)
                         .frame(maxWidth: .infinity, minHeight: 36, alignment: .trailing)
                 }
 
                 AuthPrimaryButton(title: "Entrar", loading: loading, action: submit)
                     .disabled(!canSubmit)
 
-                OrDivider().padding(.vertical, 4)
-                SocialSignInButtons()
-
                 HStack(spacing: 4) {
-                    Text("Ainda não tem conta?").foregroundStyle(Theme.secondary)
-                    NavigationLink(value: AuthRoute.register) { Text("Criar conta").bold().foregroundStyle(Theme.voltText) }
+                    Text("Ainda não tem conta?").foregroundStyle(Theme.inkMuted)
+                    NavigationLink(value: AuthRoute.register) { Text("Criar conta").bold().foregroundStyle(Theme.accent) }
                 }
-                .font(.subheadline)
+                .font(.inter(13, relativeTo: .subheadline))
                 .frame(minHeight: 44)
             }
             .padding(.horizontal, 24)

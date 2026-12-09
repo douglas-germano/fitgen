@@ -6,7 +6,7 @@ struct OttoAvatarView: View {
         Image("OttoAvatar")
             .resizable().scaledToFill()
             .frame(width: size, height: size)
-            .background(Theme.volt)
+            .background(Theme.accent)
             .clipShape(Circle())
             .accessibilityHidden(true)
     }
@@ -21,10 +21,10 @@ struct MarkdownText: View {
             ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
                 switch block {
                 case .header(let s):
-                    Text(inline(s)).font(.system(.body, design: .rounded).weight(.bold))
+                    Text(inline(s)).font(.oswald(17, .semibold))
                 case .bullet(let marker, let s):
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(marker).foregroundStyle(Theme.voltText)
+                        Text(marker).foregroundStyle(Theme.accent)
                         Text(inline(s))
                     }
                 case .paragraph(let s):
@@ -32,8 +32,8 @@ struct MarkdownText: View {
                 }
             }
         }
-        .font(.body)
-        .foregroundStyle(.primary)
+        .font(.inter(15, relativeTo: .body))
+        .foregroundStyle(Theme.ink)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -70,7 +70,7 @@ struct TypingIndicator: View {
             HStack(spacing: 5) {
                 ForEach(0..<3, id: \.self) { i in
                     let phase = (sin(t * 5 - Double(i) * 0.9) + 1) / 2
-                    Circle().fill(Theme.secondary).frame(width: 8, height: 8)
+                    Circle().fill(Theme.accent).frame(width: 8, height: 8)
                         .opacity(0.35 + 0.65 * phase)
                         .offset(y: -3 * phase)
                 }
@@ -78,27 +78,19 @@ struct TypingIndicator: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 16)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.borderSubtle))
         .accessibilityLabel("Otto está digitando")
     }
 }
 
 struct PremiumCard: View {
     var body: some View {
-        Card(title: nil) {
-            VStack(alignment: .leading, spacing: 12) {
-                Image(systemName: "sparkles").font(.title2).foregroundStyle(Theme.voltText)
-                Text("Conversar com o Otto faz parte do FitGen Premium")
-                    .font(.cardTitle).foregroundStyle(.primary)
-                Text("Tire dúvidas sobre treino e dieta, troque exercícios e ajuste seu plano conversando com o Otto.")
-                    .font(.subheadline).foregroundStyle(Theme.secondary)
-                NavigationLink {
-                    SubscriptionView()
-                } label: {
-                    Text("Conhecer o Premium").font(.headline).foregroundStyle(.black)
-                        .frame(maxWidth: .infinity).padding(.vertical, 14)
-                        .background(Theme.volt, in: Capsule())
-                }
-            }
+        VStack(alignment: .leading, spacing: Theme.Space.four) {
+            CPhotoCard(title: "Converse com o Otto", category: "FitGen Premium",
+                       caption: "Tire dúvidas sobre treino e dieta, troque exercícios e ajuste seu plano conversando com o Otto.",
+                       meta: "Coach com IA", badge: "Premium", live: false, symbol: "sparkles", trailingSymbol: nil)
+            NavigationLink { SubscriptionView() } label: { Text("Conhecer o Premium") }
+                .buttonStyle(.fitgenPrimary)
         }
         .padding(Theme.gutter)
     }

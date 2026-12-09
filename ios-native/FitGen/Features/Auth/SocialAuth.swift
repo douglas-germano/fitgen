@@ -118,13 +118,13 @@ struct SocialSignInButtons: View {
             Button(action: google) {
                 HStack(spacing: 10) {
                     if busy == .google { ProgressView() } else {
-                        Text("G").font(.system(size: 20, weight: .bold, design: .rounded))
+                        Text("G").font(.oswald(20, .bold))
                             .foregroundStyle(LinearGradient(colors: [.blue, .red, .yellow, .green], startPoint: .topLeading, endPoint: .bottomTrailing))
                             .accessibilityHidden(true)
                     }
-                    Text("Continuar com o Google").font(.headline)
+                    Text("Continuar com o Google").font(.inter(15, .semibold, relativeTo: .headline))
                 }
-                .foregroundStyle(.primary)
+                .foregroundStyle(Theme.ink)
                 .frame(maxWidth: .infinity, minHeight: 52)
                 .background(Theme.card, in: Capsule())
                 .overlay(Capsule().strokeBorder(Theme.separator, lineWidth: 1))
@@ -194,7 +194,7 @@ struct OrDivider: View {
     var body: some View {
         HStack(spacing: 12) {
             Rectangle().fill(Theme.separator).frame(height: 1)
-            Text("ou").font(.footnote).foregroundStyle(Theme.secondary)
+            Text("ou").font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted)
             Rectangle().fill(Theme.separator).frame(height: 1)
         }
         .accessibilityHidden(true)

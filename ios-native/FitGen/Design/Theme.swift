@@ -1,53 +1,110 @@
 import SwiftUI
 
-/// Apple Fitness look: black background, dark rounded cards, one bright color per metric,
-/// big rounded numerals.
+/// "Volt Fit" design system, the same tokens as the Android/Expo app (`mobile/src/constants/theme.ts`):
+/// light surfaces, one brand color (volt) used sparingly, Plus Jakarta Sans, flat cards with no shadows.
 enum Theme {
-    /// Adaptive color: `light` in light mode, `dark` in dark mode.
-    private static func adaptive(light: UInt32, dark: UInt32) -> Color {
-        Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
+    // FitGen Cinematic (fitgen-cinematic-design-system.json): near-black screens, one amber accent,
+    // condensed uppercase display type (Oswald) over Inter, warm side-lit photos, no shadows.
+    // Dark only: the app forces the dark color scheme at the root.
+    private static func hex(_ value: UInt32) -> Color { Color(UIColor(hex: value)) }
+
+    // MARK: Cinematic tokens
+
+    static let bg = hex(0x0A0908)
+    static let surfaceCard = hex(0x141210)
+    static let borderSubtle = hex(0x24201C)
+    static let borderControl = hex(0x3A342E)
+    static let borderDay = hex(0x2E2924)
+    static let inkBody = hex(0xD6CEC3)
+    static let accent = hex(0xF2B23A)
+    static let accentHover = hex(0xFFC95E)
+    static let accentDim = hex(0x3A2D1A)
+    static let onAccent = hex(0x1A1208)
+    static let statusLive = hex(0x4ADE80)
+    static let badgeBg = Color(UIColor(hex: 0x0A0908).withAlphaComponent(0.82))
+    static let photoWarmHi = hex(0xB9782A)
+    static let photoWarmMid = hex(0x5A3412)
+    static let photoWarmLow = hex(0x1A0F07)
+
+    /// Warm side-lit placeholder used where there is no real photo yet.
+    static let photoPlaceholder = RadialGradient(
+        stops: [.init(color: photoWarmHi, location: 0), .init(color: photoWarmMid, location: 0.30),
+                .init(color: photoWarmLow, location: 0.62), .init(color: bg, location: 1)],
+        center: UnitPoint(x: 0.78, y: 0.28), startRadius: 0, endRadius: 260)
+
+    // MARK: Kit names (kept so every screen picks up the new look)
+
+    /// The single accent (amber). Fills: chips, selected day, CTA, active tab.
+    static let volt = accent
+    static let voltStrong = hex(0xD99A26)
+    /// Dim amber track / soft highlight.
+    static let voltSoft = accentDim
+    /// Accent as text and small icons.
+    static let voltInk = accent
+    /// Text and icons on top of the accent. Never white on amber.
+    static let onVolt = onAccent
+
+    static let ink = hex(0xF5F0E8)
+    static let inkMuted = hex(0xA8A096)
+    static let danger = hex(0xFF8A6B)
+    static let dangerSoft = hex(0x3A1A12)
+
+    /// Screen background.
+    static let surface = bg
+    /// Cards and grouped lists.
+    static let surfaceSunken = surfaceCard
+    /// Inactive chips, inputs, soft buttons, row press.
+    static let surfaceChip = hex(0x1E1B18)
+    static let surfaceInverse = ink
+    static let onInverse = bg
+
+    static let line = borderSubtle
+    static let lineStrong = borderControl
+
+    /// Glyph colors for tiles and metrics: warm, low-saturation tones around the one accent.
+    enum Tile {
+        static let orange = hex(0xF2B23A)
+        static let purple = hex(0xC9A27A)
+        static let blue = hex(0x9DB0B8)
+        static let green = hex(0xD9C29A)
+        static let red = hex(0xE0794F)
     }
 
-    static let background = adaptive(light: 0xF2F2F7, dark: 0x000000)
-    static let card = adaptive(light: 0xFFFFFF, dark: 0x1C1C1E)
-    static let cardRaised = adaptive(light: 0xE9E9EE, dark: 0x2C2C2E)
-    static let secondary = adaptive(light: 0x6E6E73, dark: 0x999999)
-    static let separator = adaptive(light: 0xD1D1D6, dark: 0x2C2C2E)
-    /// Primary text: black on light, white on dark.
-    static let primaryText = Color.primary
-    static let radius: CGFloat = 22
-    static let gutter: CGFloat = 16
-
-    // One color per metric, used everywhere that metric appears.
-    /// Bright brand volt: use for fills (buttons, badges) with black text on top.
-    static let volt = Color(red: 0.631, green: 0.925, blue: 0.012)      // #A1EC03
-    /// Volt for text, icons and strokes on card/background (darker in light mode for contrast).
-    static let voltText = adaptive(light: 0x5E9C00, dark: 0xA1EC03)
-    static let calories = adaptive(light: 0xE8294F, dark: 0xFF375F)     // calorias
-    static let water = adaptive(light: 0x0A9ED6, dark: 0x34C7FF)        // água
-    static let protein = adaptive(light: 0xE88A00, dark: 0xFF9E0A)      // proteína
-    static let steps = adaptive(light: 0x8E6BE6, dark: 0xB08FFF)        // passos
-    static let distance = adaptive(light: 0x1F7AE0, dark: 0x4099FF)     // distância
-    static let weight = adaptive(light: 0xC99700, dark: 0xFFCC00)       // peso
-    static let streak = adaptive(light: 0xE5600A, dark: 0xFF7319)       // sequência
-
-    // MARK: Volt gradient
-
-    static let voltLime = Color(red: 0.776, green: 1.0, blue: 0.239)    // #C6FF3D
-    static let voltDeep = Color(red: 0.298, green: 0.769, blue: 0.090)  // #4CC417
-    /// Brand gradient for fills (buttons, banners, ring strokes). Same in both modes; text on it is black.
-    static let voltGradient = LinearGradient(
-        colors: [voltLime, volt, voltDeep], startPoint: .topLeading, endPoint: .bottomTrailing)
-    /// Soft adaptive glow for highlight card backgrounds (volt 22% over card in dark, 30% over white in light).
-    static let voltGlow = LinearGradient(
-        colors: [voltGlowStart, card], startPoint: .topLeading, endPoint: .bottomTrailing)
-    private static let voltGlowStart = adaptiveOpacity(light: (0xA1EC03, 0.30), dark: (0xA1EC03, 0.22))
-    private static func adaptiveOpacity(light: (UInt32, CGFloat), dark: (UInt32, CGFloat)) -> Color {
-        Color(UIColor { trait in
-            let v = trait.userInterfaceStyle == .dark ? dark : light
-            return UIColor(hex: v.0).withAlphaComponent(v.1)
-        })
+    enum Space {
+        static let one: CGFloat = 4, two: CGFloat = 8, three: CGFloat = 12, four: CGFloat = 16
+        static let five: CGFloat = 20, six: CGFloat = 28, eight: CGFloat = 32
     }
+
+    enum Radius {
+        static let sm: CGFloat = 8, md: CGFloat = 12, lg: CGFloat = 14
+        /// Cards and panels.
+        static let group: CGFloat = 16
+    }
+
+    // MARK: Legacy names (older screens)
+
+    static let background = surface
+    static let card = surfaceSunken
+    static let cardRaised = surfaceChip
+    static let secondary = inkMuted
+    static let separator = line
+    static let primaryText = ink
+    static let radius: CGFloat = Radius.group
+    static let gutter: CGFloat = Space.five
+
+    static let voltText = voltInk
+    static let calories = Tile.orange
+    static let water = Tile.blue
+    static let protein = Tile.purple
+    static let steps = Tile.green
+    static let distance = Tile.blue
+    static let weight = Tile.purple
+    static let streak = Tile.red
+
+    static let voltLime = volt
+    static let voltDeep = voltStrong
+    static let voltGradient = LinearGradient(colors: [volt, volt], startPoint: .top, endPoint: .bottom)
+    static let voltGlow = LinearGradient(colors: [voltSoft, voltSoft], startPoint: .top, endPoint: .bottom)
 }
 
 extension UIColor {
@@ -58,9 +115,50 @@ extension UIColor {
 }
 
 extension Font {
-    /// Big rounded numerals like Apple Fitness.
-    static func metric(_ size: CGFloat = 34) -> Font { .system(size: size, weight: .semibold, design: .rounded) }
-    static let cardTitle = Font.system(.title3, design: .rounded).weight(.semibold)
+    /// Inter (text family) at a weight. Kept under the old name so every call site switches to Inter.
+    static func jakarta(_ size: CGFloat, _ weight: Font.Weight = .regular, relativeTo style: Font.TextStyle = .body) -> Font {
+        inter(size, weight, relativeTo: style)
+    }
+
+    static func inter(_ size: CGFloat, _ weight: Font.Weight = .regular, relativeTo style: Font.TextStyle = .body) -> Font {
+        let name = switch weight {
+        case .bold, .heavy, .black: "Inter-Bold"
+        case .semibold: "Inter-SemiBold"
+        case .medium: "Inter-Medium"
+        default: "Inter-Regular"
+        }
+        return .custom(name, size: size, relativeTo: style)
+    }
+
+    /// Oswald (display family): titles, workout names, metrics.
+    static func oswald(_ size: CGFloat, _ weight: Font.Weight = .semibold, relativeTo style: Font.TextStyle = .title) -> Font {
+        let name = switch weight {
+        case .bold, .heavy, .black: "Oswald-Bold"
+        case .semibold: "Oswald-SemiBold"
+        default: "Oswald-Medium"
+        }
+        return .custom(name, size: size, relativeTo: style)
+    }
+
+    // Cinematic type scale.
+    static let cWordmark = oswald(44, .bold, relativeTo: .largeTitle)
+    static let cScreenTitle = oswald(42, .bold, relativeTo: .largeTitle)
+    static let cCardTitle = oswald(20, .semibold, relativeTo: .title3)
+    static let cSectionTitle = oswald(18, .semibold, relativeTo: .headline)
+    static let cCategory = oswald(15, .medium, relativeTo: .subheadline)
+    static let cEyebrow = inter(10, relativeTo: .caption2)
+
+    static let vDisplay = oswald(30, .bold, relativeTo: .largeTitle)
+    static let vTitleLg = oswald(22, .semibold, relativeTo: .title3)
+    static let vTitleMd = oswald(18, .semibold, relativeTo: .headline)
+    static let vTitleSm = inter(14, .semibold, relativeTo: .subheadline)
+    static let vBody = inter(13, relativeTo: .body)
+    static let vLabel = inter(13, .medium, relativeTo: .footnote)
+    static let vCaption = inter(11, .medium, relativeTo: .caption)
+
+    /// Big numerals in Oswald.
+    static func metric(_ size: CGFloat = 34) -> Font { oswald(size, size >= 30 ? .bold : .semibold, relativeTo: .title).monospacedDigit() }
+    static let cardTitle = oswald(19, .semibold, relativeTo: .headline)
 }
 
 // MARK: - Card
@@ -79,38 +177,40 @@ struct Card<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) {
             if let title {
                 HStack {
-                    Text(title).font(.cardTitle).foregroundStyle(.primary)
+                    // Cinematic panel label: small uppercase Inter with wide tracking.
+                    Text(title.uppercased()).font(.inter(11, .semibold, relativeTo: .caption)).tracking(1.5)
+                        .foregroundStyle(Theme.inkMuted)
+                        .accessibilityAddTraits(.isHeader)
                     Spacer()
                     if showsChevron {
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(Theme.secondary)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Theme.accent)
                             .frame(width: 28, height: 28)
-                            .background(Theme.cardRaised, in: Circle())
+                            .overlay(Circle().strokeBorder(Theme.borderControl))
                     }
                 }
             }
             content
             if height != nil { Spacer(minLength: 0) }
         }
-        .padding(16)
+        .padding(Theme.Space.four)
         .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
         .background {
             if highlight { HighlightBackground() }
-            else { RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Theme.card) }
+            else {
+                RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Theme.surfaceCard)
+                    .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.borderSubtle))
+            }
         }
     }
 }
 
-/// Card fill with a subtle volt glow (top-leading) and a fading volt stroke.
+/// Highlight card: flat soft-volt fill.
 struct HighlightBackground: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-        shape.fill(Theme.card)
-            .overlay(shape.fill(Theme.voltGlow))
-            .overlay(shape.strokeBorder(
-                LinearGradient(colors: [Theme.volt.opacity(0.6), .clear], startPoint: .topLeading, endPoint: .bottomTrailing),
-                lineWidth: 1))
+        shape.fill(Theme.surfaceCard).overlay(shape.strokeBorder(Theme.accent.opacity(0.55)))
     }
 }
 
@@ -216,25 +316,45 @@ struct ProgressLine: View {
 
 // MARK: - Primary button
 
-/// Capsule CTA filled with the volt gradient, black bold text.
+/// Capsule CTA filled with volt, dark bold text.
 struct PrimaryGradientButtonStyle: ButtonStyle {
     var fullWidth = true
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.headline.bold())
-            .foregroundStyle(.black)
-            .tint(.black)
+            .font(.inter(16, .semibold, relativeTo: .headline))
+            .foregroundStyle(Theme.onVolt)
+            .tint(Theme.onVolt)
             .padding(.horizontal, fullWidth ? 0 : 20)
-            .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: fullWidth ? 50 : 38)
-            .background(Theme.voltGradient, in: Capsule())
-            .brightness(configuration.isPressed ? 0.06 : 0)
+            .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: fullWidth ? 56 : 38)
+            .background(configuration.isPressed ? Theme.accentHover : Theme.accent,
+                        in: RoundedRectangle(cornerRadius: fullWidth ? Theme.Radius.lg : Theme.Radius.md, style: .continuous))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .opacity(isEnabled ? 1 : 0.4)
             .animation(.spring(duration: 0.25), value: configuration.isPressed)
-            .contentShape(Capsule())
+            .contentShape(Rectangle())
     }
+}
+
+/// Outlined amber button (secondary CTA).
+struct OutlineButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.lg, style: .continuous)
+        configuration.label
+            .font(.inter(16, .semibold, relativeTo: .headline))
+            .foregroundStyle(configuration.isPressed ? Theme.accentHover : Theme.accent)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .overlay(shape.strokeBorder(configuration.isPressed ? Theme.accentHover : Theme.accent))
+            .opacity(isEnabled ? 1 : 0.4)
+            .contentShape(shape)
+    }
+}
+
+extension ButtonStyle where Self == OutlineButtonStyle {
+    static var fitgenOutline: OutlineButtonStyle { OutlineButtonStyle() }
 }
 
 extension ButtonStyle where Self == PrimaryGradientButtonStyle {
@@ -265,7 +385,7 @@ struct Avatar: View {
         AsyncImage(url: url.flatMap(URL.init(string:))) { image in
             image.resizable().scaledToFill()
         } placeholder: {
-            Text(initials).font(.system(size: size * 0.4, weight: .semibold, design: .rounded)).foregroundStyle(.black)
+            Text(initials).font(.oswald(size * 0.42, .semibold)).foregroundStyle(Theme.onVolt)
                 .frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.volt)
         }
         .frame(width: size, height: size)
@@ -340,5 +460,27 @@ struct LoadingView: View {
         .onAppear { pulse = true }
         .accessibilityLabel("Carregando")
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+}
+
+extension View {
+    /// Text input chrome: near-black fill, control border, 12 pt radius.
+    func cinematicField() -> some View {
+        self.font(.inter(15))
+            .foregroundStyle(Theme.ink)
+            .padding(12)
+            .background(Theme.bg, in: RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous).strokeBorder(Theme.borderControl))
+    }
+}
+
+extension View {
+    /// Grouped List/Form on the cinematic background: no system fill, hairline separators, amber tint.
+    func cinematicList() -> some View {
+        self.scrollContentBackground(.hidden)
+            .listRowSeparatorTint(Theme.borderSubtle)
+            .listSectionSeparatorTint(Theme.borderSubtle)
+            .tint(Theme.accent)
+            .font(.inter(15))
     }
 }

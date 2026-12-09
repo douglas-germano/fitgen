@@ -29,12 +29,12 @@ private struct AppNotification: Decodable, Identifiable, Sendable {
 
     var icon: (name: String, color: Color) {
         switch type {
-        case "achievement": ("flame.fill", Theme.streak)
-        case "hydration": ("drop.fill", Theme.water)
-        case "workout": ("dumbbell.fill", Theme.voltText)
-        case "nutrition": ("fork.knife", Theme.protein)
-        case "social": ("person.2.fill", Theme.steps)
-        default: ("bell.fill", Theme.calories)
+        case "achievement": ("flame", Theme.accent)
+        case "hydration": ("drop", Theme.accent)
+        case "workout": ("dumbbell", Theme.accent)
+        case "nutrition": ("fork.knife", Theme.accent)
+        case "social": ("person.2", Theme.accent)
+        default: ("bell", Theme.accent)
         }
     }
 }
@@ -136,6 +136,94 @@ private enum ReminderScheduler {
     }
 }
 
+struct OttoPreferences: Codable, Equatable, Sendable {
+    var enabled: Bool
+    var workout: Bool
+    var water: Bool
+    var nutrition: Bool
+    var streak: Bool
+    var quietStart: Int
+    var quietEnd: Int
+    var workoutMinutes: Int?
+
+    func encode(to encoder: Encoder) throws {
+        var fields = encoder.container(keyedBy: CodingKeys.self)
+        try fields.encode(enabled, forKey: .enabled)
+        try fields.encode(workout, forKey: .workout)
+        try fields.encode(water, forKey: .water)
+        try fields.encode(nutrition, forKey: .nutrition)
+        try fields.encode(streak, forKey: .streak)
+        try fields.encode(quietStart, forKey: .quietStart)
+        try fields.encode(quietEnd, forKey: .quietEnd)
+        if let workoutMinutes {
+            try fields.encode(workoutMinutes, forKey: .workoutMinutes)
+        } else {
+            try fields.encodeNil(forKey: .workoutMinutes)
+        }
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case enabled, workout, water, nutrition, streak, quietStart, quietEnd, workoutMinutes
+    }
+}
+
+struct OttoNotificationPlan: Decodable, Sendable {
+    struct Notice: Decodable, Identifiable, Sendable {
+        let key: String
+        let title: String
+        let body: String
+        let reason: String
+        let fireAt: String
+        var id: String { key }
+    }
+
+    let preferences: OttoPreferences
+    let delivery: String
+    let learnedWorkoutMinutes: Int?
+    let nudges: [Notice]
+}
+
+@MainActor
+enum OttoNotificationScheduler {
+    private static var refreshTask: Task<Void, Never>?
+
+    static func refresh() {
+        refreshTask?.cancel()
+        refreshTask = Task {
+            guard let plan: OttoNotificationPlan = try? await APIClient.shared.get("/notifications/agent"),
+                  !Task.isCancelled else { return }
+            let center = ReminderScheduler.center
+            let pending = await center.pendingNotificationRequests()
+            let status = await ReminderScheduler.authorization()
+            guard !Task.isCancelled else { return }
+            let allowed = [.authorized, .provisional, .ephemeral].contains(status)
+            let prefix = ReminderKeys.prefix + "otto."
+            let obsolete = pending.filter {
+                $0.identifier.hasPrefix(plan.preferences.enabled && allowed ? ReminderKeys.prefix : prefix)
+            }
+            center.removePendingNotificationRequests(withIdentifiers: obsolete.map(\.identifier))
+            guard allowed, plan.preferences.enabled, plan.delivery == "local" else { return }
+            for notice in plan.nudges {
+                guard !Task.isCancelled else { return }
+                guard let date = NotificationDates.parse(notice.fireAt), date > .now else { continue }
+                let content = UNMutableNotificationContent()
+                content.title = notice.title
+                content.body = notice.body
+                content.sound = .default
+                let trigger = UNTimeIntervalNotificationTrigger(
+                    timeInterval: max(1, date.timeIntervalSinceNow), repeats: false)
+                try? await center.add(UNNotificationRequest(identifier: prefix + notice.key,
+                                                           content: content, trigger: trigger))
+            }
+        }
+    }
+
+    static func clear() async {
+        refreshTask?.cancel()
+        await ReminderScheduler.clear("")
+    }
+}
+
 // MARK: - View
 
 struct NotificationsView: View {
@@ -153,6 +241,10 @@ struct NotificationsView: View {
     @AppStorage(ReminderKeys.workoutTime) private var workoutMinutes = 18 * 60
     @AppStorage(ReminderKeys.waterOn) private var waterOn = false
     @State private var denied = false
+    @State private var ottoPlan: OttoNotificationPlan?
+    @State private var ottoDraft: OttoPreferences?
+    @State private var ottoError: String?
+    @State private var savingOtto = false
 
     private var planDays: [WorkoutDay] { (store.plan.value ?? nil)?.days ?? [] }
     private var workoutTime: Binding<Date> {
@@ -172,22 +264,23 @@ struct NotificationsView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                remindersCard
+                ottoCard
+                if ottoPlan?.preferences.enabled != true { remindersCard }
                 if loading && items.isEmpty {
                     LoadingView(cards: [72, 72, 72, 72, 72])
                 } else if let loadError, items.isEmpty {
                     Card(title: "Não foi possível carregar") {
-                        Text(loadError).font(.subheadline).foregroundStyle(Theme.secondary)
+                        Text(loadError).font(.inter(13, relativeTo: .subheadline)).foregroundStyle(Theme.inkMuted)
                         Button("Tentar novamente") { Task { await load() } }
                             .buttonStyle(.fitgenPrimaryCompact)
                     }
                 } else if items.isEmpty {
-                    Card {
+                    CPanel {
                         VStack(spacing: 8) {
-                            Image(systemName: "bell").font(.largeTitle).foregroundStyle(Theme.secondary)
-                            Text("Nenhuma notificação por enquanto").font(.headline).foregroundStyle(.primary)
+                            Image(systemName: "bell").font(.largeTitle).foregroundStyle(Theme.accent)
+                            Text("Nenhuma notificação por enquanto").font(.inter(15, .semibold, relativeTo: .headline)).foregroundStyle(Theme.ink)
                             Text("Avisos sobre metas, conquistas e a comunidade aparecem aqui.")
-                                .font(.subheadline).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
+                                .font(.inter(13, relativeTo: .subheadline)).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.center)
                         }
                         .frame(maxWidth: .infinity).padding(.vertical, 12)
                     }
@@ -197,10 +290,11 @@ struct NotificationsView: View {
                 }
             }
             .padding(.horizontal, Theme.gutter)
-            .padding(.vertical, 12)
+            .padding(.top, Theme.Space.two)
+            .padding(.bottom, Theme.Space.eight)
         }
         .screen()
-        .navigationTitle("Notificações")
+        .navigationTitle("NOTIFICAÇÕES")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if unreadCount > 0 {
@@ -214,7 +308,8 @@ struct NotificationsView: View {
             }
         }
         .task { await load() }
-        .refreshable { await load() }
+        .refreshable { await load(); await loadOtto() }
+        .task { await loadOtto() }
         .task { await refreshPermission() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await refreshPermission() } } }
         .onChange(of: workoutMinutes) { _, _ in if workoutOn { Task { await ReminderScheduler.scheduleWorkout(days: planDays, minutes: workoutMinutes) } } }
@@ -223,36 +318,144 @@ struct NotificationsView: View {
 
     // MARK: Reminders UI
 
+    private var ottoCard: some View {
+        Card(title: "Lembretes do Otto") {
+            if let draft = Binding($ottoDraft) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Toggle("Lembretes inteligentes", isOn: draft.enabled)
+                    if draft.wrappedValue.enabled {
+                        Toggle("Treino", isOn: draft.workout)
+                        if draft.wrappedValue.workout {
+                            let learned = ottoPlan?.learnedWorkoutMinutes ?? 18 * 60
+                            Toggle("Usar meu horário habitual", isOn: Binding {
+                                draft.wrappedValue.workoutMinutes == nil
+                            } set: { adaptive in
+                                draft.wrappedValue.workoutMinutes = adaptive ? nil : learned
+                            })
+                            if draft.wrappedValue.workoutMinutes != nil {
+                                DatePicker("Horário de treino", selection: clock(Binding {
+                                    draft.wrappedValue.workoutMinutes ?? learned
+                                } set: { minutes in
+                                    draft.wrappedValue.workoutMinutes = minutes
+                                }), displayedComponents: .hourAndMinute)
+                            }
+                        }
+                        Toggle("Água", isOn: draft.water)
+                        Toggle("Refeições", isOn: draft.nutrition)
+                        Toggle("Sequência e resumo semanal", isOn: draft.streak)
+                        DatePicker("Silenciar a partir de", selection: clock(draft.quietStart), displayedComponents: .hourAndMinute)
+                        DatePicker("Voltar a avisar às", selection: clock(draft.quietEnd), displayedComponents: .hourAndMinute)
+                        Text("Horários de Brasília. No iPhone, o plano de hoje é atualizado ao abrir o app e ao registrar atividades.")
+                            .font(.footnote).foregroundStyle(Theme.inkMuted)
+                    }
+                    Button("Salvar preferências") { Task { await saveOtto(draft.wrappedValue) } }
+                        .buttonStyle(.fitgenPrimaryCompact)
+                        .disabled(savingOtto || draft.wrappedValue == ottoPlan?.preferences)
+                    if ottoPlan?.preferences.enabled == true {
+                        Text("Próximos avisos de hoje").font(.headline)
+                        if ottoPlan?.nudges.isEmpty == true {
+                            Text("Nenhum aviso previsto para hoje.").foregroundStyle(Theme.inkMuted)
+                        }
+                        ForEach(ottoPlan?.nudges ?? []) { notice in
+                            VStack(alignment: .leading, spacing: 4) {
+                                if let date = NotificationDates.parse(notice.fireAt) {
+                                    Text(date.formatted(date: .omitted, time: .shortened))
+                                        .foregroundStyle(Theme.accent)
+                                }
+                                Text(notice.title).font(.subheadline.weight(.semibold))
+                                Text(notice.reason).font(.footnote).foregroundStyle(Theme.inkMuted)
+                            }
+                        }
+                    }
+                }
+                .tint(Theme.accent)
+            }
+            if let ottoError {
+                Text(ottoError).font(.footnote).foregroundStyle(Theme.inkMuted)
+                if ottoDraft == nil {
+                    Button("Tentar novamente") { Task { await loadOtto() } }
+                        .buttonStyle(.fitgenOutline)
+                }
+            }
+        }
+    }
+
+    private func clock(_ minutes: Binding<Int>) -> Binding<Date> {
+        Binding {
+            Calendar.current.startOfDay(for: .now).addingTimeInterval(Double(minutes.wrappedValue * 60))
+        } set: { date in
+            let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+            minutes.wrappedValue = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+        }
+    }
+
+    private func loadOtto() async {
+        do {
+            let plan: OttoNotificationPlan = try await APIClient.shared.get("/notifications/agent")
+            ottoPlan = plan
+            ottoDraft = plan.preferences
+            ottoError = nil
+        } catch {
+            if !Task.isCancelled { ottoError = "Não foi possível carregar os lembretes do Otto." }
+        }
+    }
+
+    private func saveOtto(_ draft: OttoPreferences) async {
+        guard !savingOtto else { return }
+        savingOtto = true
+        defer { savingOtto = false }
+        if draft.enabled {
+            guard await ReminderScheduler.requestIfNeeded() else {
+                ottoError = "Autorize as notificações do FitGen nos Ajustes do iPhone."
+                return
+            }
+        }
+        do {
+            let saved: OttoPreferences = try await APIClient.shared.send(
+                "/notifications/agent/preferences", method: "PUT", json: draft)
+            if saved.enabled {
+                workoutOn = false
+                waterOn = false
+                await ReminderScheduler.clear("")
+            }
+            ottoDraft = saved
+            OttoNotificationScheduler.refresh()
+            await loadOtto()
+        } catch {
+            ottoError = "Não foi possível salvar suas preferências."
+        }
+    }
+
     private var remindersCard: some View {
         Card(title: "Lembretes") {
             VStack(alignment: .leading, spacing: 12) {
                 Toggle(isOn: Binding(get: { workoutOn }, set: { setWorkout($0) })) {
-                    Label { Text("Lembrete de treino").foregroundStyle(.primary) } icon: { Image(systemName: "dumbbell.fill").foregroundStyle(Theme.voltText) }
+                    Label { Text("Lembrete de treino").foregroundStyle(Theme.ink) } icon: { Image(systemName: "dumbbell").foregroundStyle(Theme.accent) }
                 }
-                .tint(Theme.voltText)
+                .tint(Theme.accent)
                 if workoutOn {
                     DatePicker("Horário", selection: workoutTime, displayedComponents: .hourAndMinute)
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(Theme.ink)
                     Text(planDays.isEmpty ? "Você ainda não tem um plano ativo. Os lembretes começam quando ele existir."
                          : "Nos dias do seu plano, com a voz do Otto.")
-                        .font(.footnote).foregroundStyle(Theme.secondary)
+                        .font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted)
                 }
-                Divider().overlay(Theme.separator)
+                Rectangle().fill(Theme.borderSubtle).frame(height: 1)
                 Toggle(isOn: Binding(get: { waterOn }, set: { setWater($0) })) {
-                    Label { Text("Lembrete de água").foregroundStyle(.primary) } icon: { Image(systemName: "drop.fill").foregroundStyle(Theme.water) }
+                    Label { Text("Lembrete de água").foregroundStyle(Theme.ink) } icon: { Image(systemName: "drop").foregroundStyle(Theme.accent) }
                 }
-                .tint(Theme.water)
+                .tint(Theme.accent)
                 if waterOn {
-                    Text("A cada 2 horas, das 9h às 21h.").font(.footnote).foregroundStyle(Theme.secondary)
+                    Text("A cada 2 horas, das 9h às 21h.").font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted)
                 }
                 if denied {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("As notificações estão desativadas para o FitGen. Ative nos Ajustes do iPhone para receber os lembretes do Otto.")
-                            .font(.footnote).foregroundStyle(Theme.calories)
+                            .font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.danger)
                         Button("Abrir Ajustes") {
                             if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                         }
-                        .buttonStyle(.bordered).tint(Theme.voltText)
+                        .buttonStyle(.fitgenOutline)
                     }
                 }
             }
@@ -300,14 +503,15 @@ struct NotificationsView: View {
     @ViewBuilder private func section(_ title: String, _ list: [AppNotification]) -> some View {
         if !list.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                Text(title).font(.cardTitle).foregroundStyle(.primary).padding(.leading, 4)
+                VGroupTitle(title: title)
                 VStack(spacing: 0) {
                     ForEach(Array(list.enumerated()), id: \.element.id) { index, item in
                         row(item)
-                        if index < list.count - 1 { Divider().overlay(Theme.separator).padding(.leading, 62) }
+                        if index < list.count - 1 { Rectangle().fill(Theme.borderSubtle).frame(height: 1).padding(.leading, 64) }
                     }
                 }
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.borderSubtle))
             }
         }
     }
@@ -316,20 +520,20 @@ struct NotificationsView: View {
         let icon = item.icon
         return Button { Task { await markRead(item) } } label: {
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: icon.name).font(.system(size: 16, weight: .semibold)).foregroundStyle(icon.color)
-                    .frame(width: 36, height: 36).background(icon.color.opacity(0.18), in: Circle())
+                Image(systemName: icon.name).font(.system(size: 16)).foregroundStyle(icon.color)
+                    .frame(width: 38, height: 38).overlay(Circle().strokeBorder(Theme.borderControl))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(item.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).multilineTextAlignment(.leading)
+                    Text(item.title).font(.inter(13, .semibold, relativeTo: .subheadline)).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
                     if !item.message.isEmpty {
-                        Text(item.message).font(.footnote).foregroundStyle(Theme.secondary).multilineTextAlignment(.leading)
+                        Text(item.message).font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
                     }
                     if let date = item.date {
                         Text(date.formatted(.relative(presentation: .named, unitsStyle: .abbreviated).locale(Locale(identifier: "pt_BR"))))
-                            .font(.caption).foregroundStyle(Theme.secondary)
+                            .font(.inter(11, relativeTo: .caption)).foregroundStyle(Theme.inkMuted)
                     }
                 }
                 Spacer(minLength: 8)
-                if !item.isRead { Circle().fill(Theme.volt).frame(width: 9, height: 9).padding(.top, 6) }
+                if !item.isRead { Circle().fill(Theme.accent).frame(width: 9, height: 9).padding(.top, 6) }
             }
             .padding(14)
             .contentShape(Rectangle())
