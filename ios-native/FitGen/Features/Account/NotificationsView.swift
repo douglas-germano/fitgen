@@ -262,6 +262,7 @@ struct NotificationsView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
+                CScreenHeader(title: "Notificações")
                 if loading && items.isEmpty {
                     LoadingView(cards: [72, 72, 72, 72, 72])
                 } else if let loadError, items.isEmpty {
@@ -290,8 +291,7 @@ struct NotificationsView: View {
             .padding(.bottom, Theme.Space.eight)
         }
         .screen()
-        .navigationTitle("NOTIFICAÇÕES")
-        .navigationBarTitleDisplayMode(.inline)
+        .tabTitle("NOTIFICAÇÕES")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink { NotificationSettingsView() } label: { Image(systemName: "gearshape") }
@@ -417,6 +417,7 @@ struct NotificationSettingsView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
+                CScreenHeader(title: "Configurações")
                 if ottoDraft == nil && ottoError == nil {
                     LoadingView(cards: [220])
                 } else {
@@ -429,8 +430,7 @@ struct NotificationSettingsView: View {
             .padding(.bottom, Theme.Space.eight)
         }
         .screen()
-        .navigationTitle("CONFIGURAÇÕES")
-        .navigationBarTitleDisplayMode(.inline)
+        .tabTitle("CONFIGURAÇÕES")
         .refreshable { await loadOtto() }
         .task { await loadOtto() }
         .task { await refreshPermission() }
