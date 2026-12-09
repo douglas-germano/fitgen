@@ -34,13 +34,13 @@ export default function OttoNotificationsScreen() {
     onError: e => AppAlert.alert('Não foi possível enviar', errorMessage(e)),
   });
 
-  if (plan.isLoading) return <PageSkeleton title="Lembretes do Otto" back />;
-  if (plan.error || !plan.data) return <QueryError title="Lembretes do Otto" back error={plan.error} onRetry={plan.refetch} />;
+  if (plan.isLoading) return <PageSkeleton title="Configurações de notificações" back />;
+  if (plan.error || !plan.data) return <QueryError title="Configurações de notificações" back error={plan.error} onRetry={plan.refetch} />;
   const { preferences: prefs, nudges, delivery } = plan.data;
   const busy = save.isPending;
 
   return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={plan.isRefetching} onRefresh={() => void plan.refetch()}>
-    <Text accessibilityRole="header" style={{ fontSize: 24, lineHeight: 30, fontWeight: '700', paddingHorizontal: Spacing.two }}>Lembretes do Otto</Text>
+    <Text accessibilityRole="header" style={{ fontSize: 24, lineHeight: 30, fontWeight: '700', paddingHorizontal: Spacing.two }}>Configurações de notificações</Text>
     <Text muted style={{ fontSize: 14, lineHeight: 20, paddingHorizontal: Spacing.two }}>
       O Otto olha o seu dia (plano, treinos, água, refeições) e só avisa quando faz diferença. Registrou? O lembrete some.
     </Text>

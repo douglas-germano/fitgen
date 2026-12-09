@@ -248,32 +248,11 @@ enum OttoNotificationScheduler {
 struct NotificationsView: View {
     init() {}
 
-    @Environment(AppStore.self) private var store
-    @Environment(\.scenePhase) private var scenePhase
-
     @State private var items: [AppNotification] = []
     @State private var loading = true
     @State private var loadError: String?
     @State private var markingAll = false
 
-    @AppStorage(ReminderKeys.workoutOn) private var workoutOn = false
-    @AppStorage(ReminderKeys.workoutTime) private var workoutMinutes = 18 * 60
-    @AppStorage(ReminderKeys.waterOn) private var waterOn = false
-    @State private var denied = false
-    @State private var ottoPlan: OttoNotificationPlan?
-    @State private var ottoDraft: OttoPreferences?
-    @State private var ottoError: String?
-    @State private var savingOtto = false
-
-    private var planDays: [WorkoutDay] { (store.plan.value ?? nil)?.days ?? [] }
-    private var workoutTime: Binding<Date> {
-        Binding {
-            Calendar.current.date(bySettingHour: workoutMinutes / 60, minute: workoutMinutes % 60, second: 0, of: .now) ?? .now
-        } set: { date in
-            let c = Calendar.current.dateComponents([.hour, .minute], from: date)
-            workoutMinutes = (c.hour ?? 18) * 60 + (c.minute ?? 0)
-        }
-    }
 
     private var unreadCount: Int { items.filter { !$0.isRead }.count }
     private var sorted: [AppNotification] { items.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) } }
@@ -283,8 +262,6 @@ struct NotificationsView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                ottoCard
-                if ottoPlan?.preferences.enabled != true { remindersCard }
                 if loading && items.isEmpty {
                     LoadingView(cards: [72, 72, 72, 72, 72])
                 } else if let loadError, items.isEmpty {
@@ -316,6 +293,10 @@ struct NotificationsView: View {
         .navigationTitle("NOTIFICAÇÕES")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink { NotificationSettingsView() } label: { Image(systemName: "gearshape") }
+                    .accessibilityLabel("Configurações de notificações")
+            }
             if unreadCount > 0 {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { Task { await markAll() } } label: {
@@ -327,7 +308,130 @@ struct NotificationsView: View {
             }
         }
         .task { await load() }
-        .refreshable { await load(); await loadOtto() }
+        .refreshable { await load() }
+    }
+
+    // MARK: List
+
+    @ViewBuilder private func section(_ title: String, _ list: [AppNotification]) -> some View {
+        if !list.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                VGroupTitle(title: title)
+                VStack(spacing: 0) {
+                    ForEach(Array(list.enumerated()), id: \.element.id) { index, item in
+                        row(item)
+                        if index < list.count - 1 { Rectangle().fill(Theme.borderSubtle).frame(height: 1).padding(.leading, 64) }
+                    }
+                }
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.borderSubtle))
+            }
+        }
+    }
+
+    private func row(_ item: AppNotification) -> some View {
+        let icon = item.icon
+        return Button { Task { await markRead(item) } } label: {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: icon.name).font(.system(size: 16)).foregroundStyle(icon.color)
+                    .frame(width: 38, height: 38).overlay(Circle().strokeBorder(Theme.borderControl))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(item.title).font(.inter(13, .semibold, relativeTo: .subheadline)).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
+                    if !item.message.isEmpty {
+                        Text(item.message).font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
+                    }
+                    if let date = item.date {
+                        Text(date.formatted(.relative(presentation: .named, unitsStyle: .abbreviated).locale(Locale(identifier: "pt_BR"))))
+                            .font(.inter(11, relativeTo: .caption)).foregroundStyle(Theme.inkMuted)
+                    }
+                }
+                Spacer(minLength: 8)
+                if !item.isRead { Circle().fill(Theme.accent).frame(width: 9, height: 9).padding(.top, 6) }
+            }
+            .padding(14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(item.isRead ? "" : "Não lida. ")\(item.title). \(item.message)")
+    }
+
+    // MARK: Network
+
+    private func load() async {
+        do {
+            items = try await APIClient.shared.get("/notifications/")
+            loadError = nil
+        } catch {
+            if !Task.isCancelled { loadError = error.localizedDescription }
+        }
+        loading = false
+    }
+
+    private func markRead(_ item: AppNotification) async {
+        guard !item.isRead, let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        items[index].isRead = true
+        do { try await APIClient.shared.sendNoContent("/notifications/\(item.id)/read", method: "POST") }
+        catch { if let i = items.firstIndex(where: { $0.id == item.id }) { items[i].isRead = false } }
+    }
+
+    /// The API has no bulk endpoint (the Expo app also marks one by one).
+    private func markAll() async {
+        markingAll = true
+        let ids = items.filter { !$0.isRead }.map(\.id)
+        await withTaskGroup(of: Void.self) { group in
+            for id in ids {
+                group.addTask { try? await APIClient.shared.sendNoContent("/notifications/\(id)/read", method: "POST") }
+            }
+        }
+        await load()
+        markingAll = false
+    }
+}
+
+// MARK: - Settings
+
+/// What Otto (and the fixed reminders) may notify about. Opened from the gear on the notifications list.
+struct NotificationSettingsView: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.scenePhase) private var scenePhase
+
+    @AppStorage(ReminderKeys.workoutOn) private var workoutOn = false
+    @AppStorage(ReminderKeys.workoutTime) private var workoutMinutes = 18 * 60
+    @AppStorage(ReminderKeys.waterOn) private var waterOn = false
+    @State private var denied = false
+    @State private var ottoPlan: OttoNotificationPlan?
+    @State private var ottoDraft: OttoPreferences?
+    @State private var ottoError: String?
+    @State private var savingOtto = false
+
+    private var planDays: [WorkoutDay] { (store.plan.value ?? nil)?.days ?? [] }
+    private var workoutTime: Binding<Date> {
+        Binding {
+            Calendar.current.date(bySettingHour: workoutMinutes / 60, minute: workoutMinutes % 60, second: 0, of: .now) ?? .now
+        } set: { date in
+            let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+            workoutMinutes = (c.hour ?? 18) * 60 + (c.minute ?? 0)
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                if ottoDraft == nil && ottoError == nil {
+                    LoadingView(cards: [220])
+                } else {
+                    ottoCard
+                    if ottoPlan?.preferences.enabled != true { remindersCard }
+                }
+            }
+            .padding(.horizontal, Theme.gutter)
+            .padding(.top, Theme.Space.two)
+            .padding(.bottom, Theme.Space.eight)
+        }
+        .screen()
+        .navigationTitle("CONFIGURAÇÕES")
+        .navigationBarTitleDisplayMode(.inline)
+        .refreshable { await loadOtto() }
         .task { await loadOtto() }
         .task { await refreshPermission() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await refreshPermission() } } }
@@ -515,81 +619,5 @@ struct NotificationsView: View {
             if workoutOn { workoutOn = false; await ReminderScheduler.clear("workout") }
             if waterOn { waterOn = false; await ReminderScheduler.clear("water") }
         }
-    }
-
-    // MARK: List
-
-    @ViewBuilder private func section(_ title: String, _ list: [AppNotification]) -> some View {
-        if !list.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                VGroupTitle(title: title)
-                VStack(spacing: 0) {
-                    ForEach(Array(list.enumerated()), id: \.element.id) { index, item in
-                        row(item)
-                        if index < list.count - 1 { Rectangle().fill(Theme.borderSubtle).frame(height: 1).padding(.leading, 64) }
-                    }
-                }
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.borderSubtle))
-            }
-        }
-    }
-
-    private func row(_ item: AppNotification) -> some View {
-        let icon = item.icon
-        return Button { Task { await markRead(item) } } label: {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: icon.name).font(.system(size: 16)).foregroundStyle(icon.color)
-                    .frame(width: 38, height: 38).overlay(Circle().strokeBorder(Theme.borderControl))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(item.title).font(.inter(13, .semibold, relativeTo: .subheadline)).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
-                    if !item.message.isEmpty {
-                        Text(item.message).font(.inter(12, relativeTo: .footnote)).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
-                    }
-                    if let date = item.date {
-                        Text(date.formatted(.relative(presentation: .named, unitsStyle: .abbreviated).locale(Locale(identifier: "pt_BR"))))
-                            .font(.inter(11, relativeTo: .caption)).foregroundStyle(Theme.inkMuted)
-                    }
-                }
-                Spacer(minLength: 8)
-                if !item.isRead { Circle().fill(Theme.accent).frame(width: 9, height: 9).padding(.top, 6) }
-            }
-            .padding(14)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(item.isRead ? "" : "Não lida. ")\(item.title). \(item.message)")
-    }
-
-    // MARK: Network
-
-    private func load() async {
-        do {
-            items = try await APIClient.shared.get("/notifications/")
-            loadError = nil
-        } catch {
-            if !Task.isCancelled { loadError = error.localizedDescription }
-        }
-        loading = false
-    }
-
-    private func markRead(_ item: AppNotification) async {
-        guard !item.isRead, let index = items.firstIndex(where: { $0.id == item.id }) else { return }
-        items[index].isRead = true
-        do { try await APIClient.shared.sendNoContent("/notifications/\(item.id)/read", method: "POST") }
-        catch { if let i = items.firstIndex(where: { $0.id == item.id }) { items[i].isRead = false } }
-    }
-
-    /// The API has no bulk endpoint (the Expo app also marks one by one).
-    private func markAll() async {
-        markingAll = true
-        let ids = items.filter { !$0.isRead }.map(\.id)
-        await withTaskGroup(of: Void.self) { group in
-            for id in ids {
-                group.addTask { try? await APIClient.shared.sendNoContent("/notifications/\(id)/read", method: "POST") }
-            }
-        }
-        await load()
-        markingAll = false
     }
 }

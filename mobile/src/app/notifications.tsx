@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Bell, BellRing, CheckCheck, ChevronLeft, Flame, Heart, LayoutGrid, Users, Utensils, type LucideIcon } from 'lucide-react-native';
+import { Bell, CheckCheck, ChevronLeft, Flame, Heart, LayoutGrid, Settings, Users, Utensils, type LucideIcon } from 'lucide-react-native';
 import { Group, GroupRow } from '@/components/grouped';
 import { Button, Chips, IconButton, Page, PageSkeleton, QueryError, Row, Text } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -54,13 +54,13 @@ export default function NotificationsScreen() {
   return <Page topBar={
     <Row style={{ width: '100%', maxWidth: 480, alignSelf: 'center', justifyContent: 'space-between' }}>
       <IconButton icon={ChevronLeft} label="Voltar" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
-      {unread.length > 0 && <IconButton icon={CheckCheck} label="Marcar todas como lidas" onPress={markingAll ? undefined : markAll} />}
+      <Row style={{ gap: Spacing.two }}>
+        {unread.length > 0 && <IconButton icon={CheckCheck} label="Marcar todas como lidas" onPress={markingAll ? undefined : markAll} />}
+        <IconButton icon={Settings} label="Configurações de notificações" onPress={() => router.push('/otto-notifications')} />
+      </Row>
     </Row>
   } refreshing={query.isRefetching} onRefresh={refresh}
     contentStyle={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: Spacing.four }}>
-    <Group>
-      <GroupRow icon={BellRing} title="Lembretes do Otto" caption="Treino, água e refeições no momento certo" onPress={() => router.push('/otto-notifications')} />
-    </Group>
     <Chips options={FILTERS} value={filter} onChange={setFilter} />
     {requests.error && <Group>
       <GroupRow icon={Users} title="Não foi possível carregar as solicitações" caption="Toque para tentar novamente" onPress={() => requests.refetch()} />
