@@ -137,6 +137,7 @@ class AgentAPITests(unittest.TestCase):
         from alembic.operations import Operations
         from alembic.runtime.migration import MigrationContext
 
+        import sqlalchemy as sa
         from flask import Flask
         from flask_jwt_extended import JWTManager, create_access_token
 
@@ -159,9 +160,18 @@ class AgentAPITests(unittest.TestCase):
                       "workout_sessions", "outdoor_sessions", "hydration_goals", "hydration_logs",
                       "meals", "diet_plans", "user_streaks", "subscriptions"]
             db.metadata.create_all(db.engine, tables=[db.metadata.tables[name] for name in tables])
-            migration = import_module("migrations.versions.0006_notification_agent")
             with db.engine.begin() as connection, Operations.context(MigrationContext.configure(connection)):
-                migration.upgrade()
+                import_module("migrations.versions.0006_notification_agent").upgrade()
+            # A user who had the old default (off) is switched on by 0007.
+            old = User(name="Antigo", email="old@test.invalid")
+            db.session.add(old)
+            db.session.commit()
+            with db.engine.begin() as connection:
+                connection.execute(sa.text("INSERT INTO notification_preferences (user_id) VALUES (:u)"), {"u": old.id.hex})
+            with db.engine.begin() as connection, Operations.context(MigrationContext.configure(connection)):
+                import_module("migrations.versions.0007_otto_reminders_default_on").upgrade()
+            with db.engine.connect() as connection:
+                self.assertEqual(connection.execute(sa.text("SELECT enabled FROM notification_preferences")).scalar(), 1)
             user = User(name="Teste", email="nudge@test.invalid")
             db.session.add(user)
             db.session.commit()
@@ -172,8 +182,13 @@ class AgentAPITests(unittest.TestCase):
             self.assertEqual(client.get(path).status_code, 401)
             default = client.get(path, headers=headers)
             self.assertEqual(default.status_code, 200)
-            self.assertFalse(default.json["preferences"]["enabled"])
-            self.assertEqual(default.json["nudges"], [])
+            # On by default, before the user ever opens the settings.
+            self.assertTrue(default.json["preferences"]["enabled"])
+            self.assertTrue(default.json["nudges"])
+
+            off = client.put(path + "/preferences", headers=headers, json={"enabled": False})
+            self.assertFalse(off.json["enabled"])
+            self.assertEqual(client.get(path, headers=headers).json["nudges"], [])
 
             saved = client.put(path + "/preferences", headers=headers,
                                json={"enabled": True, "workout_minutes": None})

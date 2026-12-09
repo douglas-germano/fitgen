@@ -205,7 +205,12 @@ enum OttoNotificationScheduler {
                   !Task.isCancelled else { return }
             let center = ReminderScheduler.center
             let pending = await center.pendingNotificationRequests()
-            let status = await ReminderScheduler.authorization()
+            var status = await ReminderScheduler.authorization()
+            // Otto is on by default: ask once, the first time there is a plan to deliver.
+            if status == .notDetermined, plan.preferences.enabled {
+                _ = await ReminderScheduler.requestIfNeeded()
+                status = await ReminderScheduler.authorization()
+            }
             guard !Task.isCancelled else { return }
             let allowed = [.authorized, .provisional, .ephemeral].contains(status)
             let prefix = ReminderKeys.prefix + "otto."

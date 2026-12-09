@@ -10,7 +10,7 @@ class NotificationPreference(db.Model):
     __tablename__ = 'notification_preferences'
 
     user_id = db.Column(UUID(as_uuid=True), db.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
-    enabled = db.Column(db.Boolean, nullable=False, default=False)
+    enabled = db.Column(db.Boolean, nullable=False, default=True)  # on by default
     workout = db.Column(db.Boolean, nullable=False, default=True)
     water = db.Column(db.Boolean, nullable=False, default=True)
     nutrition = db.Column(db.Boolean, nullable=False, default=True)
@@ -42,6 +42,6 @@ class NotificationPreference(db.Model):
         """The stored row, or an unsaved one with the defaults."""
         pref = db.session.get(NotificationPreference, user_id)
         if pref is None:
-            pref = NotificationPreference(user_id=user_id, enabled=False, workout=True, water=True, nutrition=True,
+            pref = NotificationPreference(user_id=user_id, enabled=True, workout=True, water=True, nutrition=True,
                                           streak=True, quiet_start=22 * 60, quiet_end=7 * 60)
         return pref

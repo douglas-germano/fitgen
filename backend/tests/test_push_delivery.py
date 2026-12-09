@@ -89,9 +89,9 @@ class PushFlow(unittest.TestCase):
                       "hydration_goals", "hydration_logs", "meals", "diet_plans", "user_streaks", "subscriptions",
                       "device_tokens", "notifications"]
             db.metadata.create_all(db.engine, tables=[db.metadata.tables[name] for name in tables])
-            migration = import_module("migrations.versions.0006_notification_agent")
             with db.engine.begin() as connection, Operations.context(MigrationContext.configure(connection)):
-                migration.upgrade()
+                import_module("migrations.versions.0006_notification_agent").upgrade()
+                import_module("migrations.versions.0007_otto_reminders_default_on").upgrade()
             user = User(name="Ana Teste", email="push@test.invalid")
             db.session.add(user)
             db.session.commit()
