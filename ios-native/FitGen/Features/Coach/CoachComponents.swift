@@ -83,15 +83,71 @@ struct TypingIndicator: View {
     }
 }
 
+/// Otto paywall: who Otto is, a sample of the conversation, what he does, and one CTA.
 struct PremiumCard: View {
+    private let benefits: [(String, String, String)] = [
+        ("bubble.left.and.text.bubble.right", "Tira dúvidas na hora", "Treino, dieta, suplementos, dor, descanso."),
+        ("arrow.triangle.2.circlepath", "Ajusta seu plano", "Troca exercícios e refeições conversando."),
+        ("chart.line.uptrend.xyaxis", "Lê seus dados", "Usa seus treinos, refeições e medidas nas respostas."),
+        ("bell.badge", "Avisa na hora certa", "Lembretes que mudam conforme o seu dia."),
+    ]
+
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.four) {
-            CPhotoCard(title: "Converse com o Otto", category: "FitGen Premium",
-                       caption: "Tire dúvidas sobre treino e dieta, troque exercícios e ajuste seu plano conversando com o Otto.",
-                       meta: "Coach com IA", badge: "Premium", live: false, symbol: "sparkles", trailingSymbol: nil)
-            NavigationLink { SubscriptionView() } label: { Text("Conhecer o Premium") }
-                .buttonStyle(.fitgenPrimary)
+        VStack(alignment: .leading, spacing: Theme.Space.six) {
+            VStack(spacing: Theme.Space.three) {
+                OttoAvatarView(size: 96)
+                    .overlay(Circle().strokeBorder(Theme.accent, lineWidth: 2).padding(-5))
+                CEyebrow(text: "FitGen Premium")
+                Text("SEU COACH COM IA,\n24 HORAS POR DIA").font(.oswald(30, .bold)).foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, Theme.Space.four)
+
+            VStack(alignment: .leading, spacing: 8) {
+                bubble("Posso trocar o agachamento? Meu joelho incomodou.", mine: true)
+                bubble("Pode! Hoje faça leg press com amplitude menor e cadeira extensora leve. Já atualizei seu treino de pernas.", mine: false)
+            }
+
+            VStack(alignment: .leading, spacing: Theme.Space.four) {
+                ForEach(benefits, id: \.1) { icon, title, caption in
+                    HStack(alignment: .top, spacing: Theme.Space.three) {
+                        Image(systemName: icon).font(.system(size: 17)).foregroundStyle(Theme.accent)
+                            .frame(width: 40, height: 40).overlay(Circle().strokeBorder(Theme.borderControl))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(title).font(.oswald(17, .semibold)).foregroundStyle(Theme.ink)
+                            Text(caption).font(.inter(13)).foregroundStyle(Theme.inkMuted)
+                        }
+                    }
+                }
+            }
+
+            VStack(spacing: 8) {
+                NavigationLink { SubscriptionView() } label: { Text("Conhecer o Premium") }
+                    .buttonStyle(.fitgenPrimary)
+                Text("Registrar treinos, refeições e água continua grátis.")
+                    .font(.inter(12)).foregroundStyle(Theme.inkMuted).frame(maxWidth: .infinity)
+            }
         }
         .padding(Theme.gutter)
+    }
+
+    private func bubble(_ text: String, mine: Bool) -> some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            if mine { Spacer(minLength: 48) } else { OttoAvatarView(size: 26) }
+            Text(text).font(.inter(14)).foregroundStyle(mine ? Theme.onAccent : Theme.ink)
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .background(mine ? Theme.accent : Theme.surfaceCard,
+                            in: UnevenRoundedRectangle(topLeadingRadius: 18, bottomLeadingRadius: mine ? 18 : 6,
+                                                       bottomTrailingRadius: mine ? 6 : 18, topTrailingRadius: 18))
+                .overlay {
+                    if !mine {
+                        UnevenRoundedRectangle(topLeadingRadius: 18, bottomLeadingRadius: 6, bottomTrailingRadius: 18,
+                                               topTrailingRadius: 18).strokeBorder(Theme.borderSubtle)
+                    }
+                }
+            if !mine { Spacer(minLength: 24) }
+        }
+        .accessibilityHidden(true)
     }
 }
