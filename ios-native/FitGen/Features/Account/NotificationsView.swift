@@ -174,6 +174,7 @@ struct OttoNotificationPlan: Decodable, Sendable {
         let body: String
         let reason: String
         let fireAt: String
+        let category: String?
         var id: String { key }
     }
 
@@ -189,7 +190,17 @@ enum OttoNotificationScheduler {
 
     static func refresh() {
         refreshTask?.cancel()
-        refreshTask = Task {
+        refreshTask = Task { await run() }
+    }
+
+    /// Fetches Otto's plan and reschedules (also run by the background refresh task).
+    static func refreshNow() async {
+        refreshTask?.cancel()
+        await run()
+    }
+
+    private static func run() async {
+        do {
             guard let plan: OttoNotificationPlan = try? await APIClient.shared.get("/notifications/agent"),
                   !Task.isCancelled else { return }
             let center = ReminderScheduler.center
@@ -210,6 +221,8 @@ enum OttoNotificationScheduler {
                 content.title = notice.title
                 content.body = notice.body
                 content.sound = .default
+                content.categoryIdentifier = notice.category ?? "GENERIC"
+                content.userInfo = ["otto_key": notice.key]
                 let trigger = UNTimeIntervalNotificationTrigger(
                     timeInterval: max(1, date.timeIntervalSinceNow), repeats: false)
                 try? await center.add(UNNotificationRequest(identifier: prefix + notice.key,

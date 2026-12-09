@@ -65,6 +65,11 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
+		<string>fetch</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.douglas.fitgen.otto.refresh</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict>

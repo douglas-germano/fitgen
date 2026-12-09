@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct FitGenApp: App {
+    @UIApplicationDelegateAdaptor(OttoAppDelegate.self) private var appDelegate
     @State private var session = Session()
     @State private var store = AppStore()
     @State private var community = CommunityStore()
@@ -112,10 +113,19 @@ struct MainTabView: View {
             await store.loadToday()
             await store.health.autoImportBodyMetrics(store: store)
         }
+        .onChange(of: OttoActions.shared.pending) { _, destination in
+            switch destination {
+            case .workout: tab = .workout
+            case .diet: tab = .diet
+            case nil: return
+            }
+            OttoActions.shared.pending = nil
+        }
         .onChange(of: links.pending, initial: true) { _, route in
             if route != nil, AppTab.communityEnabled { tab = .community }
         }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .background { OttoAppDelegate.scheduleBackgroundRefresh() }
             if phase == .active {
                 OttoNotificationScheduler.refresh()
                 Task { await store.health.autoImportBodyMetrics(store: store) }

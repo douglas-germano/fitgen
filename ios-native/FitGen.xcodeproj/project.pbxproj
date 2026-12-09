@@ -49,6 +49,7 @@
 		626805D585674310C4DF1AE7 /* Inter-600.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B80C351A918FD051D03D677D /* Inter-600.ttf */; };
 		6329C4FF93ADE0324DE41086 /* CoachComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03E4F341A488BB8168E5970D /* CoachComponents.swift */; };
 		65A1054CE42A8F953737F560 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 833AF68610A30F255EF4E7E3 /* ProfileView.swift */; };
+		66286370FB7B306A42E46BE7 /* OttoNotificationActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 698D97BDD09E94025DA74E22 /* OttoNotificationActions.swift */; };
 		6831FDE9DE119F259F97CA0D /* OutdoorTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3877DDE440618A4EBCDDFDB /* OutdoorTracker.swift */; };
 		68DAA60B9DDBF3C6DD44BA84 /* FitGenApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53EDECE85C835C2E588138C5 /* FitGenApp.swift */; };
 		6C16EF7E064A303E4A051582 /* Volt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C4911F2FDCCCD7186846641 /* Volt.swift */; };
@@ -150,6 +151,7 @@
 		63A876386C79A457F5CB450D /* NotificationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationsView.swift; sourceTree = "<group>"; };
 		63EDE49A1F1134E7AD5D98A9 /* HealthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthService.swift; sourceTree = "<group>"; };
 		6476EB2EB43243022E6D96D4 /* CinematicCharts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CinematicCharts.swift; sourceTree = "<group>"; };
+		698D97BDD09E94025DA74E22 /* OttoNotificationActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OttoNotificationActions.swift; sourceTree = "<group>"; };
 		69D1C98420899EBBC9503ED1 /* DietView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DietView.swift; sourceTree = "<group>"; };
 		6DBF71C032CF73080BD28FB1 /* ExerciseLabels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseLabels.swift; sourceTree = "<group>"; };
 		6EE82088EF59D6BFC0CCAA53 /* Inter-500.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Inter-500.ttf"; sourceTree = "<group>"; };
@@ -251,6 +253,7 @@
 			isa = PBXGroup;
 			children = (
 				53EDECE85C835C2E588138C5 /* FitGenApp.swift */,
+				698D97BDD09E94025DA74E22 /* OttoNotificationActions.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -691,6 +694,7 @@
 				5F3CD0D246F668D357E7AED5 /* OnboardingChatView.swift in Sources */,
 				750FA27206CFC43A8D23BA47 /* OnboardingSteps.swift in Sources */,
 				922A6176D26E1EECE58BF553 /* OttoFloatingButton.swift in Sources */,
+				66286370FB7B306A42E46BE7 /* OttoNotificationActions.swift in Sources */,
 				EAAC6864F4517EDEF351CCBF /* OutdoorDetailView.swift in Sources */,
 				2918300959A8D16F3C6D9D67 /* OutdoorHistoryView.swift in Sources */,
 				6F9F5F91EA1203CFB13F791E /* OutdoorModels.swift in Sources */,
