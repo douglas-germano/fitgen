@@ -139,6 +139,7 @@ function RootNavigator() {
           <Stack.Screen name="workout/[id]/play/[dayId]" options={{ gestureEnabled: false }} />
           <Stack.Screen name="diet-plan" />
           <Stack.Screen name="notifications" />
+          <Stack.Screen name="otto-notifications" />
           <Stack.Screen name="achievements" />
           <Stack.Screen name="profile" />
           <Stack.Screen name="referrals" />

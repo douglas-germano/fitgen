@@ -101,8 +101,8 @@ def register_device_token():
     device_name = data.get('device_name')
     subscription = data.get('subscription')  # NEW: for web push
     
-    if not platform:
-        return jsonify({"msg": "platform is required"}), 400
+    if platform not in ('ios_apns', 'android', 'ios', 'web'):
+        return jsonify({"msg": "platform must be ios_apns, android, ios or web"}), 400
     
     if platform == 'web':
         # Web Push: requires subscription object
@@ -160,6 +160,59 @@ def register_device_token():
     db.session.commit()
     
     return jsonify({"msg": "Device registered successfully"}), 200
+
+@notifications_bp.route('/unregister-device', methods=['POST'])
+@jwt_required()
+def unregister_device_token():
+    """
+    Stop pushing to this device (call on sign-out)
+    ---
+    tags:
+      - Notifications
+    parameters:
+      - in: body
+        name: body
+        schema:
+          type: object
+          required: [token]
+          properties:
+            token: {type: string}
+    responses:
+      200:
+        description: Device removed (or it was not registered)
+    """
+    data = request.get_json(silent=True) or {}
+    token_str = data.get('token')
+    if not token_str:
+        return jsonify({"msg": "token is required"}), 400
+    device = DeviceToken.query.filter_by(token=token_str, user_id=get_jwt_identity()).first()
+    if device:
+        device.is_active = False
+        db.session.commit()
+    return jsonify({"msg": "Device unregistered"}), 200
+
+
+@notifications_bp.route('/test-push', methods=['POST'])
+@jwt_required()
+def send_test_push():
+    """
+    Send a test push to all of the current user's devices
+    ---
+    tags:
+      - Notifications
+    responses:
+      200:
+        description: Result per device
+    """
+    from app.modules.communication.application import push_service
+    results = push_service.send_to_user(
+        get_jwt_identity(), "Teste do Otto", "Se você está vendo isto, as notificações push estão funcionando. 💪",
+        {"type": "test", "otto_key": "test"}, category="GENERIC", channel="otto", collapse_id="otto.test")
+    return jsonify({
+        "ready_platforms": sorted(push_service.ready_platforms()),
+        "devices": [{k: r.get(k) for k in ("platform", "success", "error")} for r in results],
+    })
+
 
 @notifications_bp.route('/<uuid:notification_id>/read', methods=['POST'])
 @jwt_required()
@@ -228,6 +281,11 @@ def get_agent_plan():
       What Otto would still send today and why, recomputed from the user's data on every call (log water and
       the water reminders that are no longer true disappear). `delivery` is "push" when the server will push
       them; otherwise the phone schedules them as local notifications.
+    parameters:
+      - in: query
+        name: platform
+        type: string
+        description: The asking device (ios_apns, android); delivery is decided for that device.
     responses:
       200:
         description: Preferences, learned workout time and planned notifications
@@ -236,11 +294,12 @@ def get_agent_plan():
     user = _agent_user()
     if not user or not user.is_active:
         return jsonify({"msg": "User not found"}), 404
+    platform = request.args.get("platform") or None
     row, state, nudges = nudge_agent.agent_plan(user)
     return jsonify({
         "preferences": row.to_dict(),
         "learned_workout_minutes": state.learned_workout_minutes,
-        "delivery": "push" if nudge_agent.push_ready(user.id) else "local",
+        "delivery": "push" if nudge_agent.push_ready(user.id, platform) else "local",
         "nudges": [n.to_dict() for n in nudges],
     })
 

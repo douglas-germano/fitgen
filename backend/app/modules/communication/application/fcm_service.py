@@ -1,171 +1,103 @@
-import firebase_admin
-from firebase_admin import credentials, messaging
+"""Firebase Cloud Messaging (FCM) for the Android app (Expo, expo-notifications).
+
+Inert until configured. Credentials, first match wins:
+    FIREBASE_CREDENTIALS_JSON   the service-account JSON itself (raw, or base64 of it) — easiest on Railway
+    FIREBASE_CREDENTIALS_PATH   path to the service-account file (default /app/firebase-credentials.json)
+
+Messages go out data-only. expo-notifications then builds the notification itself from the data keys
+(`title`, `message`, `channelId`, `categoryId`, `body` = JSON payload for the app), which is what lets
+Android show the same action buttons as the iPhone ("+250 ml", "Adiar 1h"). A message with a
+`notification` block would be drawn by the system tray and lose the buttons.
+"""
+from __future__ import annotations
+
+import base64
+import json
+import logging
 import os
 
+log = logging.getLogger(__name__)
+
+_state: dict = {"ready": None}
+
+
+def _credentials_info() -> dict | str | None:
+    raw = (os.environ.get("FIREBASE_CREDENTIALS_JSON") or "").strip()
+    if raw:
+        if not raw.startswith("{"):
+            try:
+                raw = base64.b64decode(raw).decode()
+            except Exception:  # noqa: BLE001
+                log.warning("FIREBASE_CREDENTIALS_JSON is neither JSON nor base64 JSON")
+                return None
+        try:
+            return json.loads(raw)
+        except ValueError:
+            log.warning("FIREBASE_CREDENTIALS_JSON is not valid JSON")
+            return None
+    path = os.environ.get("FIREBASE_CREDENTIALS_PATH", "/app/firebase-credentials.json")
+    return path if os.path.exists(path) else None
+
+
 class FCMService:
-    _initialized = False
-    
     @staticmethod
-    def initialize():
-        """Initialize Firebase Admin SDK"""
-        if not FCMService._initialized:
-            cred_path = os.getenv('FIREBASE_CREDENTIALS_PATH', '/app/firebase-credentials.json')
-            if os.path.exists(cred_path):
-                try:
-                    cred = credentials.Certificate(cred_path)
-                    firebase_admin.initialize_app(cred)
-                    FCMService._initialized = True
-                    print(f"✅ Firebase initialized with credentials from {cred_path}")
-                except Exception as e:
-                    print(f"❌ Firebase initialization failed: {e}")
-            else:
-                print(f"⚠️ Firebase credentials not found at {cred_path}")
-    
+    def configured() -> bool:
+        return FCMService._init()
+
+    @staticmethod
+    def _init() -> bool:
+        if _state["ready"] is not None:
+            return _state["ready"]
+        info = _credentials_info()
+        if info is None:
+            _state["ready"] = False
+            return False
+        try:
+            import firebase_admin
+            from firebase_admin import credentials
+            if not firebase_admin._apps:
+                firebase_admin.initialize_app(credentials.Certificate(info))
+            _state["ready"] = True
+        except Exception as e:  # noqa: BLE001
+            log.warning("Firebase initialization failed: %s", e)
+            _state["ready"] = False
+        return _state["ready"]
+
+    @staticmethod
+    def send(token: str, title: str, body: str, data: dict | None = None, category: str | None = None,
+             channel: str = "default", collapse_key: str | None = None) -> dict:
+        """Sends one notification. Returns {"success": bool, "should_delete": bool, ...}."""
+        if not FCMService._init():
+            return {"success": False, "error": "fcm_not_configured"}
+        from firebase_admin import messaging
+
+        payload = {k: v for k, v in (data or {}).items() if v not in (None, "")}
+        fields = {
+            "title": title,
+            "message": body,
+            "channelId": channel,
+            "body": json.dumps(payload, default=str),
+        }
+        if category:
+            fields["categoryId"] = category
+        message = messaging.Message(
+            data=fields,
+            token=token,
+            android=messaging.AndroidConfig(priority="high", ttl=6 * 3600, collapse_key=collapse_key),
+        )
+        try:
+            message_id = messaging.send(message)
+            return {"success": True, "message_id": message_id}
+        except (messaging.UnregisteredError, messaging.SenderIdMismatchError):
+            return {"success": False, "error": "unregistered", "should_delete": True}
+        except Exception as e:  # noqa: BLE001
+            # INVALID_ARGUMENT on a malformed/old token also means the token is useless.
+            text = str(e)
+            dead = "registration-token-not-registered" in text or "not a valid FCM registration token" in text
+            log.warning("FCM send failed: %s", text)
+            return {"success": False, "error": text, "should_delete": dead}
+
+    # Kept for older callers.
     @staticmethod
     def send_notification(token, title, body, data=None):
-        """
-        Send push notification to a specific device token
-        
-        Args:
-            token: FCM device token
-            title: Notification title
-            body: Notification body/message
-            data: Optional dict with custom data
-            
-        Returns:
-            dict with success status and message_id or error
-        """
-        try:
-            FCMService.initialize()
-            
-            if not FCMService._initialized:
-                return {"success": False, "error": "Firebase not initialized"}
-            
-            message = messaging.Message(
-                notification=messaging.Notification(
-                    title=title,
-                    body=body
-                ),
-                data=data or {},
-                token=token,
-                # Android specific config
-                android=messaging.AndroidConfig(
-                    priority='high',
-                    notification=messaging.AndroidNotification(
-                        sound='default',
-                        channel_id='default'
-                    )
-                ),
-                # iOS specific config
-                apns=messaging.APNSConfig(
-                    payload=messaging.APNSPayload(
-                        aps=messaging.Aps(
-                            sound='default',
-                            badge=1
-                        )
-                    )
-                )
-            )
-            
-            response = messaging.send(message)
-            print(f"✅ Push notification sent: {response}")
-            return {"success": True, "message_id": response}
-            
-        except messaging.UnregisteredError:
-            print(f"❌ Token unregistered: {token}")
-            return {"success": False, "error": "unregistered", "should_delete": True}
-        except Exception as e:
-            print(f"❌ FCM Error: {e}")
-            return {"success": False, "error": str(e)}
-    
-    @staticmethod
-    def send_to_user(user_id, title, body, data=None):
-        """
-        Send push notification to all user's devices
-        
-        Args:
-            user_id: User UUID
-            title: Notification title
-            body: Notification body
-            data: Optional dict with custom data
-            
-        Returns:
-            List of results for each device
-        """
-        from app.modules.communication.domain.device_token import DeviceToken
-        from app.shared.extensions import db
-        
-        tokens = DeviceToken.query.filter_by(
-            user_id=user_id,
-            is_active=True
-        ).all()
-        
-        if not tokens:
-            print(f"⚠️ No active device tokens for user {user_id}")
-            return []
-        
-        results = []
-        for device in tokens:
-            result = FCMService.send_notification(
-                device.token,
-                title,
-                body,
-                data
-            )
-            
-            # Deactivate unregistered tokens
-            if result.get("should_delete"):
-                device.is_active = False
-                db.session.commit()
-                print(f"🗑️ Deactivated invalid token for device {device.id}")
-            
-            results.append({
-                "device_id": device.id,
-                "platform": device.platform,
-                **result
-            })
-        
-        return results
-    
-    @staticmethod
-    def send_multicast(tokens, title, body, data=None):
-        """
-        Send to multiple tokens at once (more efficient)
-        
-        Args:
-            tokens: List of FCM tokens
-            title: Notification title
-            body: Notification body
-            data: Optional dict with custom data
-            
-        Returns:
-            MulticastMessage response
-        """
-        try:
-            FCMService.initialize()
-            
-            if not FCMService._initialized:
-                return {"success": False, "error": "Firebase not initialized"}
-            
-            message = messaging.MulticastMessage(
-                notification=messaging.Notification(
-                    title=title,
-                    body=body
-                ),
-                data=data or {},
-                tokens=tokens
-            )
-            
-            response = messaging.send_multicast(message)
-            print(f"✅ Multicast sent: {response.success_count}/{len(tokens)} successful")
-            
-            return {
-                "success": True,
-                "success_count": response.success_count,
-                "failure_count": response.failure_count,
-                "responses": response.responses
-            }
-            
-        except Exception as e:
-            print(f"❌ Multicast Error: {e}")
-            return {"success": False, "error": str(e)}
+        return FCMService.send(token, title, body, data)

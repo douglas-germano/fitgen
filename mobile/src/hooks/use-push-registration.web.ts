@@ -2,3 +2,5 @@
 export function usePushRegistration(_enabled: boolean) {
   void _enabled;
 }
+
+export async function unregisterPushDevice() {}

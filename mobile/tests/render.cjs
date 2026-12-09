@@ -39,7 +39,7 @@ const query = (data) => ({ data: mode === 'empty' ? (Array.isArray(data) ? [] : 
 const mutation = () => ({ isPending: false, mutate() {}, mutateAsync: async () => ({}) });
 const hooks = new Proxy({}, { get: (_, key) => {
   if (key === '__esModule') return false;
-  if (/^use(Log|Set|Generate|Delete|Update|Mark|Estimate)/.test(key)) return mutation;
+  if (/^use(Log|Set|Generate|Delete|Update|Mark|Estimate|Send)/.test(key)) return mutation;
   return (id, enabled) => {
     if (key === 'useActiveWorkoutPlan') return { ...query(plan), plan: mode === 'content' ? plan : undefined };
     if (key === 'useExerciseLibrary') return query([libraryExercise]);
@@ -53,7 +53,7 @@ const hooks = new Proxy({}, { get: (_, key) => {
       historyEnabled = enabled;
       return query({ pages: [{ sessions: [{ id: 'session', started_at: now, sets: [{ id: 'set', set_number: 1, weight_kg: 15, reps: 12 }] }] }] });
     }
-    return query(({ useProfile: profile, useDashboard: {}, useDietPlan: diet, useWorkoutPlan: plan, useDailyNutrition: {totals:{calories:300}, meals:[{id:'meal', name:'Ovos', meal_type:'breakfast',calories:300, protein:20,carbs:10,fats:20}]}, useMetricHistory:[{date: now,value:80}], useHydration:{total_intake_ml:500,daily_goal_ml:2500,percentage:20},useHydrationHistory:[{date: now,value:500}],useNotifications:[{id:'n',title:'Lembrete',message:'Beba água',type:'hydration',created_at:now,is_read:false},{id:'follow-notification',title:'Pessoa teste quer seguir você',message:'Aceite ou recuse a solicitação.',type:'social',created_at:now,is_read:false,link_type:'community_follow_request',link_id:'follow-request'}],useUnreadNotifications:[],useAchievements:[{id:'a',name:'Primeiro treino',description:'Treine uma vez',category:'workout',unlocked:true,unlocked_at:now}],useGamificationProgress:{level:1,xp:10,next_level_xp:100,progress_percent:10},useStreaks:{workout_streak:1},useRecentRecords:[{ exercise_library_id: libraryExercise.id, name: 'Supino', weight_kg: 32, previous_kg: 30, achieved_at: now }]}[key]));
+    return query(({ useProfile: profile, useDashboard: {}, useDietPlan: diet, useWorkoutPlan: plan, useDailyNutrition: {totals:{calories:300}, meals:[{id:'meal', name:'Ovos', meal_type:'breakfast',calories:300, protein:20,carbs:10,fats:20}]}, useMetricHistory:[{date: now,value:80}], useHydration:{total_intake_ml:500,daily_goal_ml:2500,percentage:20},useHydrationHistory:[{date: now,value:500}],useNotifications:[{id:'n',title:'Lembrete',message:'Beba água',type:'hydration',created_at:now,is_read:false},{id:'follow-notification',title:'Pessoa teste quer seguir você',message:'Aceite ou recuse a solicitação.',type:'social',created_at:now,is_read:false,link_type:'community_follow_request',link_id:'follow-request'}],useUnreadNotifications:[],useAchievements:[{id:'a',name:'Primeiro treino',description:'Treine uma vez',category:'workout',unlocked:true,unlocked_at:now}],useGamificationProgress:{level:1,xp:10,next_level_xp:100,progress_percent:10},useStreaks:{workout_streak:1},useOttoPlan:{preferences:{enabled:true,workout:true,water:true,nutrition:true,streak:true,quiet_start:1320,quiet_end:420,workout_minutes:null},learned_workout_minutes:1050,delivery:'local',nudges:[{key:'water-14',kind:'water',category:'WATER',fire_at:now,title:'Um copo agora?',body:'Faltam 1,5 L',reason:'Abaixo do ritmo.'}]},useRecentRecords:[{ exercise_library_id: libraryExercise.id, name: 'Supino', weight_kg: 32, previous_kg: 30, achieved_at: now }]}[key]));
   };
 } });
 const chain = new Proxy({}, { get: () => () => chain });
@@ -96,6 +96,7 @@ const stubs = {
   'expo-crypto': {},
   'expo-location': { Accuracy: { High: 4 } },
   'expo-task-manager': { defineTask() {} },
+  'expo-notifications': { AndroidImportance: { DEFAULT: 3, HIGH: 4 }, SchedulableTriggerInputTypes: { DATE: 'date', TIME_INTERVAL: 'timeInterval' } },
   'expo-maps': { AppleMaps: { View: () => null, MapColorScheme: { LIGHT: 'LIGHT', DARK: 'DARK' } } },
   'expo-sqlite/kv-store': { SQLiteStorage: class {
     items = new Map();

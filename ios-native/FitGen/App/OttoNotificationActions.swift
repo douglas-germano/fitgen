@@ -55,6 +55,22 @@ final class OttoAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         ], intentIdentifiers: []),
     ]
 
+    // MARK: Remote push (APNs)
+
+    /// iOS hands over the APNs token; the server pushes Otto's reminders to it once APNs is configured there.
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        let token = deviceToken.map { String(format: "%02x", $0) }.joined()
+        Task { await PushRegistration.register(token: token) }
+    }
+
+    /// Fails on builds without the Push Notifications capability (free Apple ID signing). Otto then keeps
+    /// scheduling its reminders as local notifications, so nothing else changes.
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        #if DEBUG
+        print("APNs registration failed:", error.localizedDescription)
+        #endif
+    }
+
     // Show Otto's notifications even with the app open.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification)
         async -> UNNotificationPresentationOptions { [.banner, .sound, .list] }
@@ -91,5 +107,45 @@ final class OttoAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         default:
             break
         }
+    }
+}
+
+/// This iPhone's APNs token on the backend (device_tokens, platform "ios_apns").
+@MainActor
+enum PushRegistration {
+    static let platform = "ios_apns"
+    private static let tokenKey = "push.apns.token"
+    private static var registeredThisLaunch: String?
+
+    /// Asks iOS for the APNs token (idempotent). Call once notifications are allowed and the user is signed in.
+    static func requestToken() {
+        UIApplication.shared.registerForRemoteNotifications()
+    }
+
+    static func register(token: String) async {
+        guard registeredThisLaunch != token else { return }
+        struct Body: Encodable { let token: String; let platform: String; let deviceName: String }
+        do {
+            let _: Empty = try await APIClient.shared.send("/notifications/register-device", method: "POST",
+                json: Body(token: token, platform: platform, deviceName: UIDevice.current.model))
+            registeredThisLaunch = token
+            UserDefaults.standard.set(token, forKey: tokenKey)
+            // Delivery may have switched to push: drop the local copies.
+            OttoNotificationScheduler.refresh()
+        } catch {
+            #if DEBUG
+            print("Push token registration failed:", error.localizedDescription)
+            #endif
+        }
+    }
+
+    /// Stops pushes to this iPhone for the account signing out. Call while the session is still valid.
+    static func unregister() async {
+        guard let token = UserDefaults.standard.string(forKey: tokenKey) else { return }
+        struct Body: Encodable { let token: String }
+        let _: Empty? = try? await APIClient.shared.send("/notifications/unregister-device", method: "POST",
+                                                          json: Body(token: token))
+        UserDefaults.standard.removeObject(forKey: tokenKey)
+        registeredThisLaunch = nil
     }
 }

@@ -1,5 +1,19 @@
 // Extends app.json. Everything else stays in app.json.
+const fs = require('fs');
+const path = require('path');
 const { withEntitlementsPlist } = require('expo/config-plugins');
+
+/**
+ * Android push (FCM) needs the Firebase app config. Download google-services.json from the Firebase console
+ * (Android app com.douglas.fitgen) into mobile/, or point GOOGLE_SERVICES_JSON at it (an EAS file secret).
+ * Without it the app still builds; Otto's reminders then arrive as local notifications.
+ */
+const googleServicesFile = process.env.GOOGLE_SERVICES_JSON
+  || (fs.existsSync(path.join(__dirname, 'google-services.json')) ? './google-services.json' : undefined);
+
+const withFirebase = (config) => googleServicesFile
+  ? { ...config, android: { ...config.android, googleServicesFile } }
+  : config;
 
 /**
  * Free Apple ID ("Personal Team") signing can't provision Push Notifications or Sign in with Apple, and Xcode
@@ -14,7 +28,8 @@ const withoutPaidEntitlements = (config) =>
     return mod;
   });
 
-module.exports = ({ config }) => {
+module.exports = ({ config: base }) => {
+  const config = withFirebase(base);
   if (process.env.FITGEN_FREE_SIGNING !== '1') return config;
   return {
     ...config,

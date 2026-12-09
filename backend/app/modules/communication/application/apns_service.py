@@ -36,7 +36,8 @@ class ApnsService:
         return token
 
     @staticmethod
-    def send(device_token: str, title: str, body: str, data: dict | None = None, category: str | None = None) -> dict:
+    def send(device_token: str, title: str, body: str, data: dict | None = None, category: str | None = None,
+             collapse_id: str | None = None) -> dict:
         """Sends one alert. Returns {"success": bool, "should_delete": bool, ...}."""
         if not ApnsService.configured():
             return {"success": False, "error": "apns_not_configured"}
@@ -53,6 +54,9 @@ class ApnsService:
             "apns-push-type": "alert",
             "apns-priority": "10",
         }
+        if collapse_id:
+            # A newer notification with the same id replaces the old one on the lock screen.
+            headers["apns-collapse-id"] = collapse_id[:64]
         try:
             with httpx.Client(http2=True, timeout=10) as client:
                 r = client.post(f"{host}/3/device/{device_token}", json=payload, headers=headers)

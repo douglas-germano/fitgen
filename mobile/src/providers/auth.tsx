@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createContext, use, useEffect, useState, type PropsWithChildren } from 'react';
 
 import { openPremiumSheet } from '@/lib/premium-sheet';
+import { unregisterPushDevice } from '@/hooks/use-push-registration';
 import { api, clearTokens, loadTokens, saveTokens, setPremiumRequiredHandler, setSubscriptionRequiredHandler, setUnauthorizedHandler } from '@/lib/api';
 import type { SocialCredential } from '@/lib/social-auth';
 import type { LoginResponse } from '@/types/api';
@@ -69,6 +70,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   };
 
   const signOut = async () => {
+    await unregisterPushDevice();
     await clearTokens();
     queryClient.clear();
     setStatus('signedOut');

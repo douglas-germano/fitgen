@@ -4,10 +4,11 @@ from datetime import datetime
 
 class NotificationService:
     @staticmethod
-    def trigger_notification(user_id, type, title, message, link_type=None, link_id=None, category=None, dedupe=True):
+    def trigger_notification(user_id, type, title, message, link_type=None, link_id=None, category=None, dedupe=True,
+                             channel='default', collapse_id=None, extra_data=None):
         """
         Creates a new notification if a similar one hasn't been sent recently (today).
-        Also sends push notification via FCM (mobile) and Web Push (web/PWA).
+        Also pushes it to the user's devices (APNs, FCM, Web Push).
         """
         from app.shared.utils.timezone import now_cuiaba, get_today_cuiaba
         
@@ -41,72 +42,22 @@ class NotificationService:
         db.session.add(notification)
         db.session.commit()
         
-        # Send push notification via FCM (mobile) AND Web Push (web/PWA)
+        # Push to every device: APNs (iPhone), FCM (Android), Web Push (browser).
         try:
-            from app.modules.communication.application.fcm_service import FCMService
-            from app.modules.communication.application.web_push_service import WebPushService
-            from app.modules.communication.domain.device_token import DeviceToken
-            
+            from app.modules.communication.application import push_service
             data = {
                 "notification_id": str(notification.id),
                 "type": type,
                 "link_type": link_type or "",
-                "link_id": str(link_id) if link_id else ""
+                "link_id": str(link_id) if link_id else "",
+                **(extra_data or {}),
             }
-            
-            # Get all active devices for this user
-            devices = DeviceToken.query.filter_by(
-                user_id=user_id,
-                is_active=True
-            ).all()
-            
-            results = []
-            for device in devices:
-                if device.platform == 'ios_apns' and device.token:
-                    # Native iOS app: straight to APNs (inert until APNS_* is configured)
-                    from app.modules.communication.application.apns_service import ApnsService
-                    result = ApnsService.send(device.token, title, message, data, category=category)
-                    results.append({"platform": "ios_apns", **result})
-                    if result.get("should_delete"):
-                        device.is_active = False
-                elif device.platform in ['ios', 'android'] and device.token:
-                    # Mobile: FCM Push
-                    result = FCMService.send_notification(
-                        device.token,
-                        title,
-                        message,
-                        data
-                    )
-                    results.append({"platform": device.platform, **result})
-                    
-                elif device.platform == 'web' and device.subscription_endpoint:
-                    # Web/PWA: Web Push
-                    subscription = {
-                        "endpoint": device.subscription_endpoint,
-                        "keys": {
-                            "p256dh": device.subscription_p256dh,
-                            "auth": device.subscription_auth
-                        }
-                    }
-                    result = WebPushService.send_notification(
-                        subscription,
-                        title,
-                        message,
-                        data
-                    )
-                    results.append({"platform": "web", **result})
-                    
-                    # Deactivate invalid subscriptions
-                    if result.get("should_delete"):
-                        device.is_active = False
-            
-            if devices:
-                db.session.commit()
-                print(f"📱 Push sent to {len(devices)} devices: {len(results)} successful")
-            
-        except Exception as e:
-            print(f"❌ Push notification error (notification still saved): {e}")
-        
+            push_service.send_to_user(user_id, title, message, data, category=category, channel=channel,
+                                      collapse_id=collapse_id)
+        except Exception as e:  # noqa: BLE001 - the in-app notification is already saved
+            import logging
+            logging.getLogger(__name__).warning("push failed (notification still saved): %s", e)
+
         return notification
 
     @staticmethod

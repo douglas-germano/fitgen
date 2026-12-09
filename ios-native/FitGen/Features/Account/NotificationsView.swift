@@ -201,7 +201,7 @@ enum OttoNotificationScheduler {
 
     private static func run() async {
         do {
-            guard let plan: OttoNotificationPlan = try? await APIClient.shared.get("/notifications/agent"),
+            guard let plan: OttoNotificationPlan = try? await APIClient.shared.get("/notifications/agent?platform=\(PushRegistration.platform)"),
                   !Task.isCancelled else { return }
             let center = ReminderScheduler.center
             let pending = await center.pendingNotificationRequests()
@@ -213,6 +213,7 @@ enum OttoNotificationScheduler {
                 $0.identifier.hasPrefix(plan.preferences.enabled && allowed ? ReminderKeys.prefix : prefix)
             }
             center.removePendingNotificationRequests(withIdentifiers: obsolete.map(\.identifier))
+            if allowed { PushRegistration.requestToken() }
             guard allowed, plan.preferences.enabled, plan.delivery == "local" else { return }
             for notice in plan.nudges {
                 guard !Task.isCancelled else { return }
@@ -404,7 +405,7 @@ struct NotificationsView: View {
 
     private func loadOtto() async {
         do {
-            let plan: OttoNotificationPlan = try await APIClient.shared.get("/notifications/agent")
+            let plan: OttoNotificationPlan = try await APIClient.shared.get("/notifications/agent?platform=\(PushRegistration.platform)")
             ottoPlan = plan
             ottoDraft = plan.preferences
             ottoError = nil

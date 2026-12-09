@@ -414,18 +414,31 @@ def agent_plan(user, now: datetime | None = None):
     return row, state, [render(n, state, voice) for n in nudges]
 
 
-def push_ready(user_id) -> bool:
-    """True when the server can push to one of the user's devices, so the phone stops scheduling locally."""
-    from app.modules.communication.application.apns_service import ApnsService
+def push_ready(user_id, platform: str | None = None) -> bool:
+    """True when the server pushes Otto's nudges to this user's device, so the phone stops scheduling locally.
+
+    `platform` is the asking device (ios_apns, android); without it, any of the user's devices counts.
+    """
+    from app.modules.communication.application import push_service
     from app.modules.communication.domain.device_token import DeviceToken
-    if os.environ.get("NUDGE_PUSH_ENABLED") != "1" or not ApnsService.configured():
+    if os.environ.get("NUDGE_PUSH_ENABLED") != "1":
         return False
-    return DeviceToken.query.filter_by(user_id=str(user_id), platform="ios_apns", is_active=True).first() is not None
+    ready = push_service.ready_platforms()
+    if platform is not None:
+        ready = ready & {platform}
+    if not ready:
+        return False
+    return DeviceToken.query.filter(DeviceToken.user_id == str(user_id), DeviceToken.is_active.is_(True),
+                                    DeviceToken.platform.in_(ready)).first() is not None
 
 
 def tick(now: datetime | None = None, window_minutes: int = 35) -> int:
-    """Send, as push, the nudges that came due in the last window. Returns how many were sent."""
+    """Send, as push, the nudges that came due in the last window. Returns how many were sent.
+
+    Safe to run often (and from several processes one after the other): a nudge already saved today is skipped.
+    """
     from app.shared.utils.timezone import now_cuiaba
+    from app.modules.communication.application import push_service
     from app.modules.communication.application.notification_service import NotificationService
     from app.modules.communication.domain.device_token import DeviceToken
     from app.modules.communication.domain.notification import Notification
@@ -435,24 +448,73 @@ def tick(now: datetime | None = None, window_minutes: int = 35) -> int:
 
     if os.environ.get("NUDGE_PUSH_ENABLED") != "1":
         return 0
+    ready = push_service.ready_platforms()
+    if not ready:
+        return 0
     now = now or now_cuiaba()
     since = now - timedelta(minutes=window_minutes)
-    user_ids = {d.user_id for d in DeviceToken.query.filter_by(platform="ios_apns", is_active=True).all()}
+    day_start = datetime.combine(now.date(), time.min)
+    user_ids = {d.user_id for d in DeviceToken.query.filter(DeviceToken.is_active.is_(True),
+                                                             DeviceToken.platform.in_(ready)).all()}
     sent = 0
     for uid in user_ids:
-        user = db.session.get(User, UUID(uid))
-        if not user or not user.is_active or not push_ready(uid):
-            continue
-        _, _, nudges = agent_plan(user, since)
-        for n in nudges:
-            if not (since < n.fire_at <= now):
+        try:
+            user = db.session.get(User, UUID(str(uid)))
+            if not user or not user.is_active:
                 continue
-            link = f"nudge:{n.key}"[:50]
-            day_start = datetime.combine(now.date(), time.min)
-            if Notification.query.filter(Notification.user_id == user.id, Notification.link_type == link,
-                                         Notification.created_at >= day_start).first():
-                continue
-            if NotificationService.trigger_notification(user.id, "reminder", n.title, n.body, link_type=link,
-                                                        category=n.category, dedupe=False):
-                sent += 1
+            _, _, nudges = agent_plan(user, since)
+            for n in nudges:
+                if not (since < n.fire_at <= now):
+                    continue
+                link = f"nudge:{n.key}"[:50]
+                if Notification.query.filter(Notification.user_id == user.id, Notification.link_type == link,
+                                             Notification.created_at >= day_start).first():
+                    continue
+                if NotificationService.trigger_notification(
+                        user.id, "reminder", n.title, n.body, link_type=link, category=n.category, dedupe=False,
+                        channel="otto", collapse_id=f"otto.{n.key}", extra_data={"otto_key": n.key, "kind": n.kind}):
+                    sent += 1
+        except Exception as e:  # noqa: BLE001 - one user's bad data must not stop everyone else's reminders
+            db.session.rollback()
+            log.warning("nudge tick failed for %s: %s", uid, e)
     return sent
+
+
+# --------------------------------------------------------------------------- in-process scheduler
+
+TICK_LOCK = 2026120901
+
+
+def run_scheduled_tick(app) -> int | None:
+    """One tick under a Postgres advisory lock, so only one worker/replica sends at a time. None = skipped."""
+    from sqlalchemy import text
+    from app.shared.extensions import db
+    with app.app_context():
+        with db.engine.connect() as conn:
+            with conn.begin():
+                if not conn.execute(text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": TICK_LOCK}).scalar():
+                    return None
+                try:
+                    return tick()
+                finally:
+                    db.session.remove()
+
+
+def start_scheduler(app, every_seconds: int | None = None):
+    """Runs the tick every few minutes inside the web worker (NUDGE_SCHEDULER=1). No external cron needed."""
+    import threading
+    import time as _time
+    every = every_seconds or int(os.environ.get("NUDGE_SCHEDULER_SECONDS", "300"))
+
+    def loop():
+        _time.sleep(30)  # let the worker finish booting
+        while True:
+            try:
+                sent = run_scheduled_tick(app)
+                if sent:
+                    log.info("Otto tick: %s notificações enviadas", sent)
+            except Exception as e:  # noqa: BLE001
+                log.warning("Otto tick failed: %s", e)
+            _time.sleep(every)
+
+    threading.Thread(target=loop, name="otto-nudge-scheduler", daemon=True).start()

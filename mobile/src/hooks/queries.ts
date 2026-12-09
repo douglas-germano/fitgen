@@ -15,6 +15,7 @@ import {
   saveWaterToHealth,
 } from '@/lib/health';
 import { outdoorHistory } from '@/lib/outdoor-api';
+import { fetchOttoPlan, refreshOttoSchedule, saveOttoPreferences, type OttoPreferences } from '@/lib/otto-notifications';
 import { normalizeNutrition, normalizeSessions, normalizeWorkout } from '@/lib/normalize';
 import type {
   Achievement,
@@ -377,4 +378,29 @@ export function useUpdateMeal() {
       qc.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
+}
+
+// Otto's reminders ---------------------------------------------------------------------------------
+
+export function useOttoPlan() {
+  return useQuery({ queryKey: ['otto-plan'], queryFn: fetchOttoPlan });
+}
+
+export function useUpdateOttoPreferences() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (changes: Partial<OttoPreferences>) => saveOttoPreferences(changes),
+    onSuccess: async () => {
+      // Rescheduling fetches the new plan anyway; show that one.
+      const next = await refreshOttoSchedule();
+      if (next) qc.setQueryData(['otto-plan'], next);
+      else void qc.invalidateQueries({ queryKey: ['otto-plan'] });
+    },
+  });
+}
+
+export type TestPushResult = { ready_platforms: string[]; devices: { platform: string; success: boolean; error?: string }[] };
+
+export function useSendTestPush() {
+  return useMutation({ mutationFn: () => api<TestPushResult>('/notifications/test-push', { method: 'POST' }) });
 }

@@ -17,3 +17,11 @@ def post_fork(server, worker):
     if worker_class == "gevent":
         from psycogreen.gevent import patch_psycopg
         patch_psycopg()
+
+
+def post_worker_init(worker):
+    # Otto's notification agent: each worker runs the tick loop; a Postgres advisory lock lets only one
+    # send at a time (across workers and replicas), and sent nudges are never repeated.
+    if os.environ.get("NUDGE_SCHEDULER") == "1":
+        from app.modules.communication.application.nudge_agent import start_scheduler
+        start_scheduler(worker.wsgi)
