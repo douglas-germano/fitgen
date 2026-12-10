@@ -1,12 +1,14 @@
 import { AppAlert } from '@/lib/feedback';
-import { QueryError, Button, Dialog, Input, Page, PageSkeleton, ProgressBar, Row, Text } from '@/components/ui';
+import { QueryError, Button, Dialog, Input, Page, PageSkeleton, ProgressBar, Row, Text, TopBar } from '@/components/ui';
+import { Eyebrow, Panel, QuickCard, Ring, Section, TrendBadge } from '@/components/cinematic';
+import { useColors } from '@/providers/theme';
 import * as Haptics from 'expo-haptics';
-import { CupSoda, Droplets, GlassWater, Plus, Target } from 'lucide-react-native';
+import { CupSoda, Droplet, Droplets, GlassWater, Plus, Target } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { WeekChart } from '@/components/charts';
-import { BackBar, Group, GroupRow, HeaderCard, SCREEN_COLUMN, Tile, TileColors, TileRow } from '@/components/grouped';
+import { Group, GroupRow, SCREEN_COLUMN } from '@/components/grouped';
 import { Spacing } from '@/constants/theme';
 import { useHydration, useHydrationHistory, useLogWater, useSetWaterGoal } from '@/hooks/queries';
 import { errorMessage } from '@/lib/api';
@@ -14,6 +16,7 @@ import { decimal } from '@/lib/forms';
 import { formatLiters, WEEKDAY_SHORT } from '@/lib/workout';
 
 export default function HydrationScreen() {
+  const Colors = useColors();
   const daily = useHydration();
   const history = useHydrationHistory();
   const logWater = useLogWater();
@@ -53,32 +56,40 @@ export default function HydrationScreen() {
   return (
     <Page
       tab={false}
-      topBar={<BackBar />}
+      topBar={<TopBar title="Hidratação" back />}
       contentStyle={SCREEN_COLUMN}
       refreshing={daily.isRefetching}
       onRefresh={() => {
         daily.refetch();
         history.refetch();
       }}>
-      <HeaderCard title="Hidratação de hoje" value={`${percentage}%`}>
-        <View style={{ paddingHorizontal: Spacing.four, paddingBottom: Spacing.four, gap: Spacing.three }}>
-          <Row style={{ alignItems: 'baseline', gap: Spacing.one }}>
-            <Text style={{ fontSize: 34, lineHeight: 40, fontWeight: '700', letterSpacing: -0.7, fontVariant: ['tabular-nums'] }}>{formatLiters(total, false)}</Text>
-            <Text muted>de {formatLiters(goal)}</Text>
-          </Row>
-          <ProgressBar value={percentage} />
-          <Text muted style={{ fontSize: 13 }}>{total < goal ? `Faltam ${formatLiters(goal - total)} para a meta` : 'Meta de hoje batida!'}</Text>
-        </View>
-      </HeaderCard>
+      <Panel>
+        <Row style={{ gap: Spacing.five }}>
+          <View style={{ flex: 1, gap: 6 }}>
+            <Eyebrow text="Hoje" />
+            <Row style={{ alignItems: 'baseline', gap: 4 }}>
+              <Text font="display" style={{ fontSize: 44, lineHeight: 52, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{formatLiters(total, false)}</Text>
+              <Text font="display" muted style={{ fontSize: 20, fontWeight: '500' }}>L</Text>
+            </Row>
+            <Row style={{ gap: Spacing.two, flexWrap: 'wrap' }}>
+              <TrendBadge text={`${percentage}% da meta`} />
+              <Text muted style={{ fontSize: 12 }}>de {formatLiters(goal)}</Text>
+            </Row>
+          </View>
+          <Ring progress={total / goal}><Droplet size={26} color={Colors.volt} /></Ring>
+        </Row>
+        <ProgressBar value={percentage} />
+        <Text muted style={{ fontSize: 12 }}>{total < goal ? `Faltam ${formatLiters(goal - total)} para a meta` : 'Meta de hoje batida!'}</Text>
+      </Panel>
 
-      <TileRow>
-        <Tile icon={GlassWater} color={TileColors.blue} title="Copo" value="200 ml" onPress={logWater.isPending ? undefined : () => { void add(200); }} />
-        <Tile icon={CupSoda} color={TileColors.blue} title="Garrafa" value="500 ml" onPress={logWater.isPending ? undefined : () => { void add(500); }} />
-        <Tile icon={Plus} color={TileColors.green} title="quantidade" value="Outra" onPress={() => setCustomOpen(true)} />
-      </TileRow>
+      <Row style={{ gap: 10, alignItems: 'stretch' }}>
+        <QuickCard icon={GlassWater} title="Copo" caption="200 ml" onPress={logWater.isPending ? undefined : () => { void add(200); }} />
+        <QuickCard icon={CupSoda} title="Garrafa" caption="500 ml" onPress={logWater.isPending ? undefined : () => { void add(500); }} />
+        <QuickCard icon={Plus} title="Outra" caption="quantidade" onPress={() => setCustomOpen(true)} />
+      </Row>
 
-      <HeaderCard title="Últimos 7 dias" value="em litros">
-        <View style={{ paddingHorizontal: Spacing.four, paddingBottom: Spacing.four }}>
+      <Section title="Últimos 7 dias">
+        <View>
           {chart.length ? (
             <WeekChart
               data={chart}
@@ -87,12 +98,12 @@ export default function HydrationScreen() {
               accessibilityLabel="Consumo de água nos últimos 7 dias"
             />
           ) : (
-            <Text muted>Sem dados de histórico ainda.</Text>
+            <Text muted>Sem registros ainda.</Text>
           )}
         </View>
-      </HeaderCard>
+      </Section>
 
-      <Group title="Configurações">
+      <Group>
         <GroupRow icon={Target} title="Meta diária" value={formatLiters(goal)} onPress={() => setGoalOpen(true)} />
       </Group>
 

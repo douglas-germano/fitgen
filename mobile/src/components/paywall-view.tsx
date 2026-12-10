@@ -5,7 +5,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, View } from 'react-native';
 import type { CustomerInfo, PurchasesPackage } from 'react-native-purchases';
 
-import { Badge, BadgeIcon, Button, Card, LinkText, Page, Row, Text, TopBar } from '@/components/ui';
+import { Badge, Button, LinkText, Page, Row, Text } from '@/components/ui';
+import { Eyebrow, Hero, Panel, Section } from '@/components/cinematic';
+import { BackBar } from '@/components/grouped';
 import { Radius, Spacing } from '@/constants/theme';
 import { captureError, track } from '@/lib/analytics';
 import { api, WEB_URL } from '@/lib/api';
@@ -173,9 +175,9 @@ export function PlanOptions({ flow }: { flow: PurchaseFlow }) {
             style={{
               borderRadius: Radius.md,
               borderCurve: 'continuous',
-              borderWidth: 2,
-              borderColor: isSelected ? Colors.ink : Colors.line,
-              backgroundColor: isSelected ? Colors.voltSoft : Colors.surfaceSunken,
+              borderWidth: isSelected ? 1.5 : 1,
+              borderColor: isSelected ? Colors.volt : Colors.line,
+              backgroundColor: Colors.surfaceSunken,
               padding: Spacing.four,
               gap: Spacing.one,
             }}>
@@ -183,8 +185,8 @@ export function PlanOptions({ flow }: { flow: PurchaseFlow }) {
               <Text variant="titleMd">{pkg.product.title.replace(/\s*\(.*\)$/, '') || 'FitGen Premium'}</Text>
               {trial ? <Badge label={`${trial} dias grátis`} /> : null}
             </Row>
-            <Text variant="titleLg">
-              {pkg.product.priceString} <Text muted>{PERIOD_LABEL[pkg.packageType] ?? ''}</Text>
+            <Text variant="titleLg" style={{ fontSize: 26, lineHeight: 32 }} color={isSelected ? Colors.volt : Colors.ink}>
+              {pkg.product.priceString} <Text font="display" muted style={{ fontSize: 15 }}>{PERIOD_LABEL[pkg.packageType] ?? ''}</Text>
             </Text>
           </Pressable>
         );
@@ -247,31 +249,31 @@ export function PaywallView({ gate = false }: { gate?: boolean }) {
   const source = profile.data?.subscription_source;
 
   return (
-    <Page topBar={<TopBar title={gate ? 'FitGen' : 'Assinatura'} back={!gate} />}>
-      <View style={{ gap: Spacing.three }}>
-        <BadgeIcon icon={gate ? Lock : BadgeCheck} size={48} />
-        <Text variant="display">{gate ? 'Assine para continuar' : 'FitGen Premium'}</Text>
-        <Text muted>
+    <Page topBar={gate ? undefined : <BackBar />}
+      hero={<Hero cover="peito" icon={gate ? Lock : BadgeCheck} badge={plan.premium && !gate ? 'Ativo' : 'Premium'} live={plan.premium && !gate} height={300} />}>
+      <View style={{ gap: Spacing.two }}>
+        <Eyebrow text="Treino · Dieta · IA" />
+        <Text variant="display" accessibilityRole="header" style={{ fontSize: 42, lineHeight: 46 }}>{gate ? 'Assine para continuar' : 'FitGen Premium'}</Text>
+        <Text style={{ fontSize: 14, lineHeight: 21 }} color={Colors.inkBody}>
           {gate
             ? 'Seu acesso ao FitGen precisa de uma assinatura ativa. Comece com 7 dias grátis e cancele quando quiser.'
             : 'Registrar treinos, refeições, água e medidas é grátis. O Premium libera toda a inteligência artificial do FitGen.'}
         </Text>
       </View>
 
-      <Card>
+      <Panel>
         {BENEFITS.map((benefit) => (
-          <Row key={benefit} style={{ alignItems: 'flex-start' }}>
-            <CheckCircle2 size={20} color={Colors.voltInk} />
+          <Row key={benefit} style={{ alignItems: 'flex-start', gap: Spacing.three }}>
+            <CheckCircle2 size={20} color={Colors.volt} />
             <Text style={{ flex: 1 }}>{benefit}</Text>
           </Row>
         ))}
-      </Card>
+      </Panel>
 
       {!gate && (
-        <Card>
-          <Text variant="label">Seu plano</Text>
+        <Section title="Seu plano">
           <Row style={{ justifyContent: 'space-between' }}>
-            <Text variant="titleLg">{plan.title}</Text>
+            <Text variant="titleLg" style={{ fontSize: 24, lineHeight: 30 }}>{plan.title}</Text>
             <Badge label={plan.premium ? 'Ativo' : 'Grátis'} tone={plan.premium ? 'volt' : 'soft'} />
           </Row>
           <Text muted>{plan.premium ? plan.caption : plan.detail}</Text>
@@ -279,22 +281,22 @@ export function PaywallView({ gate = false }: { gate?: boolean }) {
             <Text muted>Assinatura feita pelo site fitgen.pro. Para cancelar ou trocar a forma de pagamento, use o link “Gerenciar assinatura” do recibo enviado para o seu email.</Text>
           ) : null}
           {serverPremium && (source === 'app_store' || source === 'play_store') ? (
-            <Button variant="soft" title="Gerenciar assinatura" onPress={() => Linking.openURL(MANAGE_URL)} />
+            <Button variant="outline" title="Gerenciar assinatura" onPress={() => Linking.openURL(MANAGE_URL)} />
           ) : null}
-        </Card>
+        </Section>
       )}
 
       {serverPremium ? null : !purchasesEnabled ? (
-        <Card>
+        <Panel>
           <Text muted>
             {gate
               ? 'Sua conta ainda não tem uma assinatura ativa. Se você já assinou, entre com a mesma conta; em caso de dúvida, fale com o suporte.'
               : 'As assinaturas ainda não estão disponíveis neste aplicativo.'}
           </Text>
           {gate && <Button variant="soft" title="Falar com o suporte" onPress={() => Linking.openURL(SUPPORT_MAIL)} />}
-        </Card>
+        </Panel>
       ) : flow.active && !gate ? (
-        <Card>
+        <Panel>
           <Badge label="Assinatura ativa" tone="soft" />
           {flow.entitlement?.expirationDate ? (
             <Text muted>
@@ -303,7 +305,7 @@ export function PaywallView({ gate = false }: { gate?: boolean }) {
             </Text>
           ) : null}
           <Button variant="soft" title="Gerenciar assinatura" onPress={() => Linking.openURL(MANAGE_URL)} />
-        </Card>
+        </Panel>
       ) : (
         <View style={{ gap: Spacing.three }}>
           <PlanOptions flow={flow} />
@@ -323,7 +325,7 @@ export function PaywallView({ gate = false }: { gate?: boolean }) {
 
       {gate && (
         <View style={{ gap: Spacing.three, alignItems: 'center' }}>
-          <Button variant="inverse" title="Sair da conta" onPress={() => void signOut()} style={{ alignSelf: 'stretch' }} />
+          <Button variant="outline" title="Sair da conta" onPress={() => void signOut()} style={{ alignSelf: 'stretch' }} />
           <LinkText title="Excluir minha conta" onPress={() => Linking.openURL(`${SUPPORT_MAIL}?subject=${encodeURIComponent('Exclusão de Conta')}`)} />
         </View>
       )}

@@ -21,7 +21,7 @@ export default function CommunitySettingsScreen() {
   if (query.isLoading) return <PageSkeleton title="Privacidade" back />;
   if (query.error || !query.data) return <QueryError title="Privacidade" back error={query.error} onRetry={query.refetch} />;
   return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN}>
-    <Text accessibilityRole="header" style={{ fontSize: 24, lineHeight: 30, fontWeight: '700', paddingHorizontal: Spacing.two }}>Privacidade da comunidade</Text>
+    <Text accessibilityRole="header" font="display" style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', textTransform: 'uppercase', paddingHorizontal: Spacing.two }}>Privacidade da comunidade</Text>
     <Group title="O que compartilhar">
       {fields.map(f => <SwitchRow key={f.key} title={f.title} caption={f.caption} value={query.data![f.key]} disabled={save.isPending} onChange={v => save.mutate({ [f.key]: v }, { onError: error })} />)}
     </Group>

@@ -1,11 +1,4 @@
-import {
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-  PlusJakartaSans_800ExtraBold,
-  useFonts,
-} from '@expo-google-fonts/plus-jakarta-sans';
+import { useFonts } from 'expo-font';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -13,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 
 import { AppThemeProvider, useAppTheme } from '@/providers/theme';
+import { FontAssets } from '@/constants/theme';
 import { PageSkeleton, QueryError } from '@/components/ui';
 import { useProfile } from '@/hooks/queries';
 import { FeedbackRoot } from '@/components/feedback';
@@ -91,13 +85,7 @@ function RootNavigator() {
   const needsOnboarding = signedIn && profile.data?.onboarding_completed === false;
   // The server says the trial/subscription is over (or never started): nothing else is reachable.
   const locked = signedIn && profile.data?.has_access === false;
-  const [fontsLoaded, fontError] = useFonts({
-    PlusJakartaSans_400Regular,
-    PlusJakartaSans_500Medium,
-    PlusJakartaSans_600SemiBold,
-    PlusJakartaSans_700Bold,
-    PlusJakartaSans_800ExtraBold,
-  });
+  const [fontsLoaded, fontError] = useFonts(FontAssets);
   const ready = themeReady && status !== 'loading' && (fontsLoaded || !!fontError);
 
   usePushRegistration(signedIn);
@@ -122,7 +110,7 @@ function RootNavigator() {
   return (
     <ThemeProvider value={navTheme}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      {/* Every screen draws its own Volt Fit TopBar. */}
+      {/* Every screen draws its own Cinematic TopBar. */}
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Colors.surface } }}>
         <Stack.Protected guard={signedIn}>
           <Stack.Protected guard={!needsOnboarding}>

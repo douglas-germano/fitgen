@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { CalendarDays, Flame, Utensils } from 'lucide-react-native';
+import { CalendarDays, Utensils } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { WeekChart } from '@/components/charts';
-import { BackBar, Group, GroupRow, HeaderCard, SCREEN_COLUMN, Tile, TileColors, TileRow } from '@/components/grouped';
-import { Chips, Page, PageSkeleton, QueryError } from '@/components/ui';
+import { MetricRow, Section } from '@/components/cinematic';
+import { Group, GroupRow, SCREEN_COLUMN } from '@/components/grouped';
+import { Chips, Page, PageSkeleton, QueryError, TopBar } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { formatDayMonth, formatInt } from '@/lib/workout';
@@ -23,19 +24,19 @@ export default function NutritionHistoryScreen() {
   if (query.error) return <QueryError title="Histórico alimentar" back error={query.error} onRetry={query.refetch} />;
   const records = query.data?.data ?? [];
   return (
-    <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={query.isRefetching} onRefresh={query.refetch}>
+    <Page topBar={<TopBar title="Histórico alimentar" back />} contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.five }} refreshing={query.isRefetching} onRefresh={query.refetch}>
       <Chips value={range} onChange={setRange} options={['7', '30', '90'].map((value) => ({ value, label: `${value} dias` }))} />
-      <TileRow>
-        <Tile icon={Flame} color={TileColors.orange} title="kcal por dia" value={formatInt(query.data?.summary?.avg_calories ?? 0)} />
-        <Tile icon={Utensils} color={TileColors.green} title="Refeições" value={String(records.reduce((s, r) => s + r.meals_count, 0))} />
-        <Tile icon={CalendarDays} color={TileColors.blue} title="Dias com registro" value={String(records.length)} />
-      </TileRow>
+      <MetricRow items={[
+        { value: formatInt(query.data?.summary?.avg_calories ?? 0), unit: 'kcal', label: 'Média por dia' },
+        { value: String(records.reduce((s, r) => s + r.meals_count, 0)), label: 'Refeições' },
+        { value: String(records.length), label: 'Dias com registro' },
+      ]} />
       {records.length ? <>
-        <HeaderCard title="Calorias por dia" value="últimos 7 registros">
-          <View style={{ paddingHorizontal: Spacing.four, paddingBottom: Spacing.four }}>
+        <Section title="Calorias por dia">
+          <View>
             <WeekChart data={records.slice(-7).map((r) => ({ label: formatDayMonth(r.date + 'T12:00:00', false), value: r.calories }))} accessibilityLabel="Calorias consumidas por dia" />
           </View>
-        </HeaderCard>
+        </Section>
         <Group title="Dias">
           {[...records].reverse().map((r) => (
             <GroupRow key={r.date} icon={CalendarDays} title={formatDayMonth(r.date + 'T12:00:00', false)}

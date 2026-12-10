@@ -20,7 +20,7 @@ export default function GroupMembersScreen() {
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.two }}>
       <GroupAvatar group={g} size={52} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Text accessibilityRole="header" style={{ fontSize: 22, lineHeight: 28, fontWeight: '700' }} numberOfLines={2}>{g.name}</Text>
+        <Text accessibilityRole="header" font="display" style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', textTransform: 'uppercase' }} numberOfLines={2}>{g.name}</Text>
         <Text muted style={{ fontSize: 13 }}>{g.is_public ? 'Público' : 'Privado'} · {g.member_count} {g.member_count === 1 ? 'pessoa' : 'pessoas'}</Text>
       </View>
     </View>

@@ -2,6 +2,7 @@ import { AppleMaps } from 'expo-maps';
 import { useEffect, useMemo, useRef } from 'react';
 import { Platform, View } from 'react-native';
 
+import { LiveMap } from '@/components/live-map';
 import { OutdoorTrace } from '@/components/outdoor-summary';
 import { GROUP_RADIUS, GroupTitle } from '@/components/grouped';
 import { Spacing } from '@/constants/theme';
@@ -9,7 +10,7 @@ import type { OutdoorRoute } from '@/lib/outdoor';
 import { useAppTheme } from '@/providers/theme';
 
 // Apple Maps through expo-maps renders only on iOS 17+. Android (Google Maps needs an API key)
-// and older iPhones keep the drawn trace.
+// and older iPhones use the free MapLibre map (`LiveMap`).
 const mapsAvailable = Platform.OS === 'ios' && parseInt(String(Platform.Version), 10) >= 17;
 
 const LIVE_ZOOM = 16.5;
@@ -21,7 +22,16 @@ export function OutdoorMap({ route, emptyMessage, live = false }: {
   live?: boolean;
 }) {
   const points = route.flat();
-  if (!mapsAvailable || !points.length) return <OutdoorTrace route={route} emptyMessage={emptyMessage} />;
+  if (!points.length) return <OutdoorTrace route={route} emptyMessage={emptyMessage} />;
+  if (!mapsAvailable) {
+    // Android: free MapLibre + OpenFreeMap (OpenStreetMap, dark) map instead of Google Maps, which needs a key.
+    return (
+      <View style={{ gap: Spacing.three }}>
+        <GroupTitle title="Trajeto GPS" />
+        <LiveMap route={route} follow={live} style={{ height: live ? 240 : 280, borderRadius: GROUP_RADIUS, borderCurve: 'continuous' }} />
+      </View>
+    );
+  }
   return <RouteMap route={route} live={live} />;
 }
 

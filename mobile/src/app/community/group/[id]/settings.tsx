@@ -28,7 +28,7 @@ export default function GroupSettingsScreen() {
     <Group><GroupRow icon={ShieldCheck} title="Somente administradores podem gerenciar este clube" /></Group>
   </Page>;
   return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={refreshing} onRefresh={refresh}>
-    <Text accessibilityRole="header" style={{ fontSize: 24, lineHeight: 30, fontWeight: '700', paddingHorizontal: Spacing.two }}>Opções do clube</Text>
+    <Text accessibilityRole="header" font="display" style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', textTransform: 'uppercase', paddingHorizontal: Spacing.two }}>Opções do clube</Text>
     <GroupPhotoPicker group={g} name={g.name} busy={image.isPending}
       onPick={uri => image.mutate(uri, { onError: error })}
       onRemove={() => confirm('Remover a foto do clube?', () => image.mutate(null, { onError: error }))} />

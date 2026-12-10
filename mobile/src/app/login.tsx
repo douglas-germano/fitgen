@@ -5,7 +5,7 @@ import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { track } from '@/lib/analytics';
-import { BrandLockup } from '@/components/brand';
+import { AuthBackground, AuthTitle } from '@/components/cinematic';
 import { SocialSignIn } from '@/components/social-sign-in';
 import { Button, Input, LinkText, Text } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -42,27 +42,18 @@ export default function LoginScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: Colors.surface }}>
+      <AuthBackground />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             flexGrow: 1,
             paddingHorizontal: Spacing.five,
-            paddingTop: insets.top + 56,
+            paddingTop: insets.top + 140,
             paddingBottom: insets.bottom + Spacing.six,
           }}>
           <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(Motion.message)} style={{ gap: Spacing.six }}>
-            <View style={{ alignSelf: 'center' }}>
-              <BrandLockup size={52} />
-            </View>
-            <View style={{ gap: Spacing.three }}>
-              <Text variant="display" accessibilityRole="header" style={{ textAlign: 'center' }}>
-                Sua evolução começa aqui.
-              </Text>
-              <Text muted style={{ fontSize: 15, lineHeight: 22, textAlign: 'center' }}>
-                Entre na sua conta para continuar.
-              </Text>
-            </View>
+            <AuthTitle eyebrow="Bem-vindo de volta" title="Entrar" />
 
             <View style={{ gap: Spacing.four }}>
               <Input
@@ -82,7 +73,7 @@ export default function LoginScreen() {
                 labelRight={
                   <Link href="/forgot-password" asChild>
                     <Pressable hitSlop={8} accessibilityRole="link">
-                      <Text variant="label" color={Colors.voltInk} style={{ textDecorationLine: 'underline' }}>
+                      <Text variant="label" color={Colors.voltInk} style={{ fontWeight: '600' }}>
                         Esqueceu a senha?
                       </Text>
                     </Pressable>

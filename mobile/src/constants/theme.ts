@@ -1,97 +1,120 @@
 import { Platform } from 'react-native';
 
 /**
- * FitGen design tokens — "Volt Fit" design system.
- * Source: the FitGen — Volt Fit design canvas (tokens.json).
+ * FitGen design tokens — "FitGen Cinematic", the same system as the native iPhone app
+ * (`ios-native/FitGen/Design/Theme.swift`): near-black screens, one amber accent, condensed
+ * uppercase display type (Oswald) over Inter, warm side-lit photos, hairline borders, no shadows.
+ * Dark only: both schemes resolve to the same palette. Legacy names (volt, surfaceSunken…) are kept
+ * so every screen picks up the new look.
  */
-export const LightColors = {
-  /** Brand green. Fills (chips, active items, progress, round action buttons). Never as text on white. */
-  volt: '#a1ec03',
-  /** Pressed state of any `volt` surface. */
-  voltStrong: '#8fd400',
-  /** Progress track and soft highlight behind volt content. */
-  voltSoft: '#eefbcf',
-  /** Green as text / small icons on light surfaces (links, "Feita", "Desbloqueada"). */
-  voltInk: '#4a6b00',
-  /** Text and icons on top of `volt`. */
-  onVolt: '#111214',
+const Cinematic = {
+  /** The single accent (amber). Fills: chips, selected day, CTA, active tab. */
+  volt: '#f2b23a',
+  /** Pressed state of an accent surface. */
+  voltStrong: '#ffc95e',
+  /** Dim amber track / soft highlight. */
+  voltSoft: '#3a2d1a',
+  /** Accent as text and small icons. */
+  voltInk: '#f2b23a',
+  /** Text and icons on top of the accent. Never white on amber. */
+  onVolt: '#1a1208',
 
-  ink: '#111214',
-  inkMuted: '#62666d',
-  danger: '#b42318',
-  dangerSoft: '#fef3f2',
+  ink: '#f5f0e8',
+  /** Body copy on cards (warmer, a little dimmer than ink). */
+  inkBody: '#d6cec3',
+  inkMuted: '#a8a096',
+  danger: '#ff8a6b',
+  dangerSoft: '#3a1a12',
+  /** Live / in-progress dot. */
+  live: '#4ade80',
 
-  ground: '#eaeaea',
-  /** Screen background, sheets, white round buttons. */
-  surface: '#ffffff',
-  /** Cards inside a screen. */
-  surfaceSunken: '#f6f7f9',
-  /** Inactive chips, unselected days, inputs, soft buttons. */
-  surfaceChip: '#eff1f3',
-  /** Active tab pill, user chat bubble, inverse buttons. */
-  surfaceInverse: '#111214',
-  inversePressed: '#2a2c30',
-  onInverse: '#ffffff',
+  ground: '#050504',
+  /** Screen background, sheets. */
+  surface: '#0a0908',
+  /** Cards and grouped lists. */
+  surfaceSunken: '#141210',
+  /** Inactive chips, inputs, soft buttons, row press. */
+  surfaceChip: '#1e1b18',
+  /** "Inverse" surfaces (user chat bubble, inverse buttons) use the accent, like the iPhone. */
+  surfaceInverse: '#f2b23a',
+  inversePressed: '#ffc95e',
+  onInverse: '#1a1208',
 
-  line: '#e3e6ea',
-  lineStrong: '#8a8f97',
-  focus: '#111214',
-  scrim: 'rgba(17,18,20,0.45)',
+  /** Card borders and dividers. */
+  line: '#24201c',
+  /** Control borders (chips, inputs, round buttons). */
+  lineStrong: '#3a342e',
+  focus: '#f2b23a',
+  scrim: 'rgba(0,0,0,0.72)',
+  /** Dark glass behind badges on photos. */
+  badgeBg: 'rgba(10,9,8,0.82)',
+  photoWarmHi: '#b9782a',
+  photoWarmMid: '#5a3412',
+  photoWarmLow: '#1a0f07',
 } as const;
 
+export const LightColors = Cinematic;
+
 /** Semantic palette shared by all screens and components. */
-export type ThemeColors = { [Key in keyof typeof LightColors]: string };
+export type ThemeColors = { [Key in keyof typeof Cinematic]: string };
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type ColorScheme = 'light' | 'dark';
 
-export const DarkColors: ThemeColors = {
-  ...LightColors,
-  voltSoft: '#283615',
-  voltInk: '#b5ef52',
-  ink: '#f3f5f7',
-  inkMuted: '#a9afb8',
-  danger: '#ffb4ab',
-  dangerSoft: '#40201f',
-  ground: '#0d0f11',
-  surface: '#111416',
-  surfaceSunken: '#1c2024',
-  surfaceChip: '#282e34',
-  surfaceInverse: '#f3f5f7',
-  inversePressed: '#d4d9df',
-  onInverse: '#111214',
-  line: '#353d45',
-  lineStrong: '#76818d',
-  focus: '#a1ec03',
-  scrim: 'rgba(0,0,0,0.7)',
-};
+export const DarkColors: ThemeColors = Cinematic;
 
 export function isThemePreference(value: unknown): value is ThemePreference {
   return value === 'system' || value === 'light' || value === 'dark';
 }
 
-export function resolveTheme(preference: ThemePreference, systemScheme: string | null | undefined): ColorScheme {
-  return preference === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : preference;
+/** The Cinematic look is dark only, like the iPhone app: every preference resolves to dark. */
+export function resolveTheme(_preference: ThemePreference, _systemScheme: string | null | undefined): ColorScheme {
+  return 'dark';
 }
 
+/** Inter (text family), one file per weight (custom fonts need one family per weight on Android). */
 export const Fonts = {
-  regular: 'PlusJakartaSans_400Regular',
-  medium: 'PlusJakartaSans_500Medium',
-  semibold: 'PlusJakartaSans_600SemiBold',
-  bold: 'PlusJakartaSans_700Bold',
-  extrabold: 'PlusJakartaSans_800ExtraBold',
+  regular: 'Inter-Regular',
+  medium: 'Inter-Medium',
+  semibold: 'Inter-SemiBold',
+  bold: 'Inter-Bold',
+  extrabold: 'Inter-Bold',
 } as const;
 
-/** Maps a CSS-like font weight to the matching Plus Jakarta Sans family. */
+/** Oswald (display family): screen titles, workout names, metrics. */
+export const DisplayFonts = {
+  medium: 'Oswald-Medium',
+  semibold: 'Oswald-SemiBold',
+  bold: 'Oswald-Bold',
+} as const;
+
+/** Font files loaded at startup (root layout). */
+export const FontAssets = {
+  'Inter-Regular': require('../../assets/fonts/Inter-400.ttf'),
+  'Inter-Medium': require('../../assets/fonts/Inter-500.ttf'),
+  'Inter-SemiBold': require('../../assets/fonts/Inter-600.ttf'),
+  'Inter-Bold': require('../../assets/fonts/Inter-700.ttf'),
+  'Oswald-Medium': require('../../assets/fonts/Oswald-500.ttf'),
+  'Oswald-SemiBold': require('../../assets/fonts/Oswald-600.ttf'),
+  'Oswald-Bold': require('../../assets/fonts/Oswald-700.ttf'),
+};
+
+/** Maps a CSS-like font weight to the matching Inter family. */
 export function fontFor(weight?: string | number) {
   const w = Number(weight ?? 400);
-  if (w >= 800) return Fonts.extrabold;
   if (w >= 700) return Fonts.bold;
   if (w >= 600) return Fonts.semibold;
   if (w >= 500) return Fonts.medium;
   return Fonts.regular;
 }
 
-/** `rgba()` helper for tints. */
+/** Maps a CSS-like font weight to the matching Oswald family. */
+export function displayFontFor(weight?: string | number) {
+  const w = Number(weight ?? 600);
+  if (w >= 700) return DisplayFonts.bold;
+  if (w >= 600) return DisplayFonts.semibold;
+  return DisplayFonts.medium;
+}
+
 export function alpha(hex: string, opacity: number) {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${opacity})`;
@@ -108,9 +131,13 @@ export const Spacing = {
 } as const;
 
 export const Radius = {
-  sm: 10,
+  sm: 8,
+  /** Cards, panels and grouped lists. */
   md: 16,
-  lg: 28,
+  /** Dialogs and bottom sheets. */
+  lg: 24,
+  /** Buttons and inputs (rounded rectangles, not pills). */
+  control: 14,
   full: 999,
 } as const;
 

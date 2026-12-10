@@ -7,6 +7,7 @@ import { QueryError ,
   PageSkeleton,
   Row,
   Text,
+  TopBar,
   type DialogHandle,
 } from '@/components/ui';
 import * as Haptics from 'expo-haptics';
@@ -17,11 +18,12 @@ import { View } from 'react-native';
 import { ActionMenu, FAB_CLEARANCE, FloatingAddButton } from '@/components/action-menu';
 import { TrendChart } from '@/components/charts';
 import { Group, GroupRow, HeaderCard, Tile, TileColors, TileRow } from '@/components/grouped';
-import { DashboardBottom, DashboardOverview, useDayDashboard, type LogKind } from '@/components/dashboard-sections';
+import { DashboardBottom, useDayDashboard, type LogKind } from '@/components/dashboard-sections';
+import { MetricRow, Panel, TrendBadge, WeekChart } from '@/components/cinematic';
 import { HydrationLogger } from '@/components/hydration-logger';
 import { MealLogger } from '@/components/meal-logger';
 import { Spacing } from '@/constants/theme';
-import { useLogMetrics, useMetricHistory } from '@/hooks/queries';
+import { useLogMetrics, useMetricHistory, useWorkoutHistory } from '@/hooks/queries';
 import { errorMessage } from '@/lib/api';
 import { decimal } from '@/lib/forms';
 import { formatDayMonth, formatDecimal, formatInt } from '@/lib/workout';
@@ -55,10 +57,10 @@ export default function MetricsScreen() {
   const [actionsOpen, setActionsOpen] = useState(false);
   const [logger, setLogger] = useState<LogKind | null>(null);
 
-  if (weight.isLoading || fat.isLoading || muscle.isLoading || profile.isLoading || day.isLoading) return <PageSkeleton title="Medidas" />;
+  if (weight.isLoading || fat.isLoading || muscle.isLoading || profile.isLoading || day.isLoading) return <PageSkeleton title="Progresso" />;
 
   const error = profile.error ?? day.error ?? weight.error ?? fat.error ?? muscle.error;
-  if (error) return <QueryError title="Medidas" tab error={error} onRetry={() => { day.refetch(); weight.refetch(); fat.refetch(); muscle.refetch(); }} />;
+  if (error) return <QueryError title="Progresso" tab error={error} onRetry={() => { day.refetch(); weight.refetch(); fat.refetch(); muscle.refetch(); }} />;
 
   const user = profile.data;
   const histories = {
@@ -97,6 +99,7 @@ export default function MetricsScreen() {
     <View style={{ flex: 1 }}>
     <Page
       tab
+      topBar={<TopBar title="Progresso" />}
       // Room for the floating "+" so it never covers the last record.
       contentStyle={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: Spacing.four, paddingBottom: FAB_CLEARANCE }}
       refreshing={weight.isRefetching || day.isRefetching}
@@ -106,6 +109,8 @@ export default function MetricsScreen() {
         muscle.refetch();
         day.refetch();
       }}>
+      <WeeklyReport day={day} currentWeight={currentWeight} />
+
       <View accessibilityRole="tablist">
         <TileRow>
           {(Object.keys(METRICS) as Metric[]).map((key) => (
@@ -144,7 +149,6 @@ export default function MetricsScreen() {
         </Group>
       )}
 
-      <DashboardOverview d={day} />
       <DashboardBottom />
 
       {formOpen && <MetricsSheet onClose={() => setFormOpen(false)} />}
@@ -168,6 +172,51 @@ export default function MetricsScreen() {
         { key: 'water', icon: Droplets, title: 'Registrar hidratação', caption: 'Adicione a água que bebeu', onPress: () => setLogger('water') },
       ]}
     />
+    </View>
+  );
+}
+
+/** Minutes trained this week, change vs last week, Mon–Sun bars and three key numbers (iPhone "Activity Report"). */
+function WeeklyReport({ day, currentWeight }: { day: ReturnType<typeof useDayDashboard>; currentWeight: number | undefined }) {
+  const history = useWorkoutHistory();
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+  const lastStart = new Date(start.getFullYear(), start.getMonth(), start.getDate() - 7);
+  const sessions = history.data ?? [];
+  const minutes = Array.from({ length: 7 }, (_, offset) => {
+    const from = new Date(start.getFullYear(), start.getMonth(), start.getDate() + offset).getTime();
+    return sessions.filter((s) => { const t = new Date(s.started_at).getTime(); return t >= from && t < from + 86400_000; })
+      .reduce((sum, s) => sum + s.duration_seconds, 0) / 60;
+  });
+  const total = minutes.reduce((a, b) => a + b, 0);
+  const lastWeek = sessions.filter((s) => { const t = new Date(s.started_at).getTime(); return t >= lastStart.getTime() && t < start.getTime(); })
+    .reduce((sum, s) => sum + s.duration_seconds, 0) / 60;
+  const change = lastWeek > 0 ? ((total - lastWeek) / lastWeek) * 100 : undefined;
+  const stats = day.dashboard.data;
+  const planned = day.plan?.days?.length ?? 0;
+  const done = stats?.consistency?.workouts_last_7_days ?? 0;
+  const streak = stats?.consistency?.current_streak ?? day.streaks.data?.workout_streak ?? 0;
+
+  return (
+    <View style={{ gap: Spacing.four }}>
+      <Panel>
+        <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <Text muted style={{ fontSize: 12 }}>Minutos de treino na semana</Text>
+          {change !== undefined && <TrendBadge text={`${Math.round(Math.abs(change))}%`} up={change >= 0} />}
+        </Row>
+        <Row style={{ alignItems: 'baseline', gap: 4 }}>
+          <Text font="display" style={{ fontSize: 40, lineHeight: 48, fontWeight: '700' }}>{formatInt(total)}</Text>
+          <Text font="display" muted style={{ fontSize: 15, fontWeight: '500' }}>min</Text>
+        </Row>
+        <View style={{ paddingTop: Spacing.two }}>
+          <WeekChart values={minutes} selected={(now.getDay() + 6) % 7} />
+        </View>
+      </Panel>
+      <MetricRow items={[
+        { value: String(done), unit: planned ? `de ${planned}` : undefined, label: 'Treinos' },
+        { value: String(streak), unit: streak === 1 ? 'dia' : 'dias', label: 'Sequência' },
+        { value: currentWeight !== undefined ? formatDecimal(currentWeight) : '—', unit: 'kg', label: 'Peso atual' },
+      ]} />
     </View>
   );
 }

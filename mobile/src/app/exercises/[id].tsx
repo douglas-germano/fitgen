@@ -1,13 +1,15 @@
 import * as WebBrowser from 'expo-web-browser';
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
-import { Activity, BookOpen, Dumbbell, Gauge, History, LayoutGrid, Lock, Play, Target } from 'lucide-react-native';
+import { BookOpen, History, Lock, Play } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { ExerciseGuide } from '@/components/exercise-guide';
-import { BackBar, Group, GROUP_RADIUS, GroupRow, GroupTitle, HeaderCard, SCREEN_COLUMN } from '@/components/grouped';
-import { Button, Page, PageSkeleton, QueryError, Row, Text } from '@/components/ui';
+import { Panel, SetLine, Tag } from '@/components/cinematic';
+import { BackBar, Group, GROUP_RADIUS, GroupRow, GroupTitle, SCREEN_COLUMN } from '@/components/grouped';
+import { Button, Page, PageSkeleton, QueryError, Text } from '@/components/ui';
+import { useColors } from '@/providers/theme';
 import { Spacing } from '@/constants/theme';
 import { useExerciseLibrary, useLibraryExerciseHistory } from '@/hooks/queries';
 import { usePremium } from '@/hooks/use-premium';
@@ -17,6 +19,7 @@ import { openPremiumSheet } from '@/lib/premium-sheet';
 import { formatDayMonth } from '@/lib/workout';
 
 export default function ExerciseDetailScreen() {
+  const Colors = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const library = useExerciseLibrary();
   const exercise = library.data?.find((ex) => ex.id === id);
@@ -35,7 +38,6 @@ export default function ExerciseDetailScreen() {
   }
 
   const [primary, ...secondary] = exercise.muscle_groups;
-  const gear = exercise.equipment_needed.map(equipmentLabel).join(', ');
 
   return (
     <Page
@@ -46,7 +48,7 @@ export default function ExerciseDetailScreen() {
         <Button size="lg" icon={Play} title="Ver vídeo" onPress={() => WebBrowser.openBrowserAsync(exercise.video_url!)} />
       ) : undefined}>
       {exercise.animation_url ? (
-        <View style={{ alignSelf: 'center', width: '100%', aspectRatio: 1, backgroundColor: '#fff', borderRadius: GROUP_RADIUS, borderCurve: 'continuous', overflow: 'hidden', justifyContent: 'center' }}>
+        <View style={{ alignSelf: 'center', width: '100%', aspectRatio: 1, backgroundColor: '#fff', borderRadius: GROUP_RADIUS, borderCurve: 'continuous', borderWidth: 1, borderColor: Colors.line, overflow: 'hidden', justifyContent: 'center' }}>
           {failedAnimation === exercise.animation_url ? (
             <Text style={{ textAlign: 'center', color: '#303030', padding: Spacing.four }}>Animação indisponível no momento.</Text>
           ) : (
@@ -57,18 +59,17 @@ export default function ExerciseDetailScreen() {
           )}
         </View>
       ) : null}
-      <View style={{ gap: Spacing.two, paddingHorizontal: Spacing.two }}>
-        <Text accessibilityRole="header" style={{ fontSize: 24, lineHeight: 30, fontWeight: '700' }}>{exercise.name}</Text>
-        {exercise.description ? <Text muted>{exercise.description}</Text> : null}
+      <View style={{ gap: Spacing.three }}>
+        <View style={{ gap: 4 }}>
+          <Text accessibilityRole="header" font="display" style={{ fontSize: 32, lineHeight: 38, fontWeight: '700', textTransform: 'uppercase' }} numberOfLines={3} adjustsFontSizeToFit>{exercise.name}</Text>
+          {primary ? <Text font="display" color={Colors.volt} style={{ fontSize: 18, lineHeight: 23, fontWeight: '500' }}>{muscleLabel(primary)}</Text> : null}
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }}>
+          {[...secondary.map(muscleLabel), ...exercise.equipment_needed.map(equipmentLabel), LEVEL_LABELS[exercise.difficulty_level], CATEGORY_LABELS[exercise.category]]
+            .filter(Boolean).map((tag, i) => <Tag key={`${tag}-${i}`} text={tag} />)}
+        </View>
+        {exercise.description ? <Text style={{ fontSize: 14, lineHeight: 22 }} color={Colors.inkBody}>{exercise.description}</Text> : null}
       </View>
-
-      <Group>
-        <GroupRow icon={Gauge} title="Nível" value={LEVEL_LABELS[exercise.difficulty_level]} />
-        <GroupRow icon={LayoutGrid} title="Categoria" value={CATEGORY_LABELS[exercise.category]} />
-        {primary ? <GroupRow icon={Target} title="Músculo principal" value={muscleLabel(primary)} /> : null}
-        {secondary.length > 0 ? <GroupRow icon={Activity} title="Também trabalha" caption={secondary.map(muscleLabel).join(', ')} /> : null}
-        {gear ? <GroupRow icon={Dumbbell} title="Equipamento" caption={gear} /> : null}
-      </Group>
 
       <ExerciseGuide exercise={exercise} />
       <ExerciseHistory id={exercise.id} />
@@ -77,13 +78,14 @@ export default function ExerciseDetailScreen() {
 }
 
 function ExerciseHistory({ id }: { id: string }) {
+  const Colors = useColors();
   const { isPremium, loading } = usePremium();
   const history = useLibraryExerciseHistory(id, !loading && isPremium);
   const sessions = history.data?.pages.flatMap((page) => page.sessions) ?? [];
 
   return (
     <View style={{ gap: Spacing.three }}>
-      <GroupTitle title="Histórico" />
+      <GroupTitle title="Seu histórico" />
       {loading ? <Text muted>Carregando acesso…</Text> : !isPremium || isPremiumRequired(history.error) ? (
         <Group>
           <GroupRow icon={Lock} title="Histórico Premium" captionLines={3}
@@ -93,16 +95,13 @@ function ExerciseHistory({ id }: { id: string }) {
       ) : history.isLoading ? <Text muted>Carregando histórico…</Text> : (
         <>
           {sessions.map((session) => (
-            <HeaderCard key={session.id} title={formatDayMonth(session.started_at)}>
-              <View style={{ gap: Spacing.two, paddingHorizontal: Spacing.four, paddingBottom: Spacing.four }}>
-                {session.sets.map((set) => (
-                  <Row key={set.id} style={{ justifyContent: 'space-between', gap: Spacing.two }}>
-                    <Text muted>Série {set.set_number}</Text>
-                    <Text style={{ fontVariant: ['tabular-nums'] }}>{set.weight_kg === null ? '' : `${set.weight_kg.toLocaleString('pt-BR')} kg · `}{set.reps} reps</Text>
-                  </Row>
-                ))}
-              </View>
-            </HeaderCard>
+            <Panel key={session.id}>
+              <Text font="display" color={Colors.volt} style={{ fontSize: 15, lineHeight: 20, fontWeight: '600', textTransform: 'uppercase' }}>{formatDayMonth(session.started_at)}</Text>
+              {session.sets.map((set) => (
+                <SetLine key={set.id} label={`Série ${set.set_number}`}
+                  value={set.weight_kg ? `${set.weight_kg.toLocaleString('pt-BR')} kg × ${set.reps}` : `${set.reps} reps`} />
+              ))}
+            </Panel>
           ))}
           {history.error ? (
             <>

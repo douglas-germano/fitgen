@@ -3,16 +3,19 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { ChoiceField } from '@/components/choice-field';
-import { View } from 'react-native';
 
-import { BackBar, SCREEN_COLUMN } from '@/components/grouped';
-import { Button, Input, Page, Text } from '@/components/ui';
+import { PhotoCard } from '@/components/cinematic';
+import { SCREEN_COLUMN } from '@/components/grouped';
+import { Button, Input, Page, Text, TopBar } from '@/components/ui';
+import { useColors } from '@/providers/theme';
+import { Utensils } from 'lucide-react-native';
 import { Spacing } from '@/constants/theme';
 import { api, errorMessage, isPremiumRequired } from '@/lib/api';
 import { decimal } from '@/lib/forms';
 import { usePremium } from '@/hooks/use-premium';
 
 export default function DietPreferencesScreen() {
+  const Colors = useColors();
   const { requirePremium } = usePremium();
   const qc = useQueryClient();
   const [goal, setGoal] = useState('saude');
@@ -43,11 +46,9 @@ export default function DietPreferencesScreen() {
     finally { setBusy(false); }
   };
   return (
-    <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN}>
-      <View style={{ gap: 2, paddingHorizontal: Spacing.two }}>
-        <Text accessibilityRole="header" style={{ fontSize: 24, lineHeight: 30, fontWeight: '700' }}>Criar plano alimentar</Text>
-        <Text muted style={{ fontSize: 13 }}>Escolha suas preferências e o Otto monta um cardápio para sua rotina. A geração pode levar alguns instantes.</Text>
-      </View>
+    <Page topBar={<TopBar title="Preferências" back />} contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.five }}>
+      <PhotoCard title="Criar plano alimentar" category="Coach IA" caption="Escolha suas preferências e o Otto monta um cardápio para sua rotina."
+        meta="A geração leva alguns instantes" badge="Otto" live={false} icon={Utensils} bookmark={false} />
       <ChoiceField label="Objetivo" value={goal} onChange={setGoal} options={[{ value: 'saude', label: 'Saúde' }, { value: 'emagrecimento', label: 'Perder peso' }, { value: 'ganho_massa', label: 'Ganhar massa' }, { value: 'manutencao', label: 'Manter peso' }]} />
       <Input label="Meta diária (kcal)" placeholder="Sua meta de calorias" value={calories} onChangeText={setCalories} keyboardType="number-pad" />
       <ChoiceField label="Refeições por dia" value={meals} onChange={setMeals} options={['3', '4', '5', '6'].map((value) => ({ value, label: value }))} />
@@ -58,7 +59,7 @@ export default function DietPreferencesScreen() {
       <ChoiceField label="Restrições alimentares" value={restrictions} onChange={(v) => setRestrictions(restrictions.includes(v) ? restrictions.filter((x) => x !== v) : [...restrictions, v])} options={[{ value: 'vegetariano', label: 'Vegetariano' }, { value: 'vegano', label: 'Vegano' }, { value: 'sem_lactose', label: 'Sem lactose' }, { value: 'sem_gluten', label: 'Sem glúten' }]} />
       <Input label="Alergias (opcional)" value={allergies} onChangeText={setAllergies} multiline />
       <Input label="Alimentos que não gosta (opcional)" value={dislikes} onChangeText={setDislikes} multiline />
-      {!!error && <Text accessibilityRole="alert">{error}</Text>}
+      {!!error && <Text accessibilityRole="alert" color={Colors.danger}>{error}</Text>}
       <Button size="lg" title={busy ? 'Gerando seu plano…' : 'Gerar plano com IA'} onPress={submit} loading={busy} />
     </Page>
   );

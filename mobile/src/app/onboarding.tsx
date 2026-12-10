@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { ArrowLeft, ArrowRight, Check, CheckCheck, ChevronRight, LogOut, Pencil } from 'lucide-react-native';
+import { ArrowLeft, ArrowRight, Check, ChevronRight, LogOut, Pencil } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
@@ -10,6 +10,7 @@ import { track } from '@/lib/analytics';
 import { OnboardingWorkoutReview } from '@/components/onboarding-workout-review';
 import { OttoArrival, OttoAvatar, OTTO_GREETING_DELAY } from '@/components/otto';
 import { Avatar, Button, Card, IconButton, Input, ProgressBar, Row, Text, PageSkeleton, QueryError } from '@/components/ui';
+import { Eyebrow, Hero } from '@/components/cinematic';
 import { useProfile } from '@/hooks/queries';
 import { api, errorMessage } from '@/lib/api';
 import { AppAlert } from '@/lib/feedback';
@@ -210,7 +211,8 @@ export default function OnboardingScreen() {
     <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', gap: 16, padding: 24, paddingTop: 56 }}>
       <OttoArrival size={94} variant="welcome" />
       <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(360).delay(OTTO_GREETING_DELAY)} style={{ alignItems: 'center', gap: 8 }}>
-        <Text variant="titleLg" style={{ textAlign: 'center' }}>Oi, eu sou o Otto!</Text>
+        <Eyebrow text="Seu coach com IA" />
+        <Text variant="display" style={{ textAlign: 'center', fontSize: 32, lineHeight: 36 }}>Oi, eu sou o Otto!</Text>
         <Text muted style={{ textAlign: 'center', maxWidth: 300 }}>Vou te fazer algumas perguntas para montar um plano de treino e alimentação que caiba na sua rotina.</Text>
       </Animated.View>
     </ScrollView>
@@ -220,8 +222,8 @@ export default function OnboardingScreen() {
   </View>;
 
   if (saved) return <View style={{ flex: 1, backgroundColor: Colors.surface }}>{header}<ScrollView contentContainerStyle={{ flexGrow: 1, padding: 24, justifyContent: 'center', gap: 24 }}>
-    <View style={{ width: 72, height: 72, borderRadius: 26, backgroundColor: Colors.volt, justifyContent: 'center', alignItems: 'center' }}><CheckCheck size={34} color={Colors.onVolt} /></View>
-    <Text variant="display">Agora o FitGen{`\n`}conhece sua rotina.</Text>
+    <View style={{ borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: Colors.line }}><Hero cover="fullbody" badge="Perfil salvo" live={false} height={220} /></View>
+    <Text variant="display" style={{ fontSize: 32, lineHeight: 36 }}>Agora o FitGen{`\n`}conhece sua rotina.</Text>
     <Text muted>Seu perfil, seus objetivos e suas preferências foram salvos. Quer criar o primeiro treino e o cardápio da semana com IA?</Text>
     <Card style={{ gap: 12 }}><Row><Check size={18} color={Colors.voltInk} /><Text>Perfil e preferências salvos</Text></Row><Text muted>{generation.workout ? '✓ Treino criado' : 'Treino ainda não gerado'}</Text><Text muted>{generation.diet ? '✓ Plano alimentar criado' : 'Plano alimentar ainda não gerado'}</Text></Card>
     {!!error && <Text accessibilityRole="alert" color={Colors.danger}>{error}</Text>}
@@ -269,8 +271,8 @@ export default function OnboardingScreen() {
           const fresh = !mine && item.index === index, sent = mine && item.index === index - 1;
           return <Animated.View entering={reducedMotion ? undefined : fresh ? riseQuestion : sent ? riseAnswer : undefined} style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: mine ? 'flex-end' : 'flex-start', gap: 8 }}>
             {!mine && <OttoAvatar />}
-            <Pressable disabled={!mine} accessibilityRole={mine ? 'button' : undefined} accessibilityLabel={mine ? `Editar: ${item.step.question} ${item.text}` : undefined} onPress={() => edit(item.index)} style={{ flexShrink: 1, maxWidth: '86%', padding: 16, gap: 8, borderRadius: 22, borderBottomLeftRadius: mine ? 22 : 6, borderBottomRightRadius: mine ? 6 : 22, backgroundColor: mine ? Colors.surfaceInverse : Colors.surfaceSunken }}>
-              <Row style={{ alignItems: 'center' }}><Text color={mine ? Colors.onInverse : Colors.ink} style={{ flexShrink: 1 }}>{item.text}</Text>{mine && <Pencil size={12} color={Colors.onInverse} />}</Row>
+            <Pressable disabled={!mine} accessibilityRole={mine ? 'button' : undefined} accessibilityLabel={mine ? `Editar: ${item.step.question} ${item.text}` : undefined} onPress={() => edit(item.index)} style={{ flexShrink: 1, maxWidth: '86%', padding: 16, gap: 8, borderRadius: 22, borderBottomLeftRadius: mine ? 22 : 6, borderBottomRightRadius: mine ? 6 : 22, backgroundColor: mine ? Colors.volt : Colors.surfaceSunken, borderWidth: mine ? 0 : 1, borderColor: Colors.line }}>
+              <Row style={{ alignItems: 'center' }}><Text color={mine ? Colors.onVolt : Colors.ink} style={{ flexShrink: 1 }}>{item.text}</Text>{mine && <Pencil size={12} color={Colors.onVolt} />}</Row>
               {!mine && item.step.hint && <Text muted>{item.step.hint}</Text>}
             </Pressable>
             {mine && <Avatar size={28} name={profile.data?.name} uri={profile.data?.profile_picture} />}

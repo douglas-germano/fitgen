@@ -51,7 +51,7 @@ export function FloatingAddButton({ onPress, label, hint, busy, tone = 'volt', o
           height: OTTO_SIZE,
           borderRadius: OTTO_SIZE / 2,
           transform: [{ scale: pressed ? 0.94 : 1 }],
-          boxShadow: '0 6px 16px rgba(17, 18, 20, 0.26)',
+          
         })}>
         {({ pressed }) => (
           // The Otto mark is a dark rounded tile; clipping it to a circle of the same dark makes the button the mark itself.
@@ -88,7 +88,7 @@ export function FloatingAddButton({ onPress, label, hint, busy, tone = 'volt', o
         borderColor: Colors.line,
         opacity: busy ? 0.6 : 1,
         transform: [{ scale: pressed ? 0.94 : 1 }],
-        boxShadow: tone === 'neutral' ? '0 3px 12px rgba(17, 18, 20, 0.14)' : '0 6px 18px rgba(17, 18, 20, 0.22)',
+        
       })}>
       <Plus size={28} strokeWidth={2.6} color={tone === 'neutral' ? Colors.ink : Colors.onVolt} />
     </Pressable>
@@ -186,8 +186,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: OTTO_INK,
-    // Thin volt ring: ties it to the "+" and keeps the dark coin visible on the dark theme.
-    borderWidth: 1.5,
-    borderColor: 'rgba(161, 236, 3, 0.55)',
+    // Amber ring, like the iPhone's Otto button: ties it to the "+" and keeps the dark coin visible.
+    borderWidth: 3,
+    borderColor: '#f2b23a',
   },
 });

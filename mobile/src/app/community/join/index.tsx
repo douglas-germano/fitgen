@@ -17,7 +17,7 @@ export default function JoinGroup() {
   const p = preview.data;
   return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN}>
     <View style={{ gap: 2, paddingHorizontal: Spacing.two }}>
-      <Text accessibilityRole="header" style={{ fontSize: 24, lineHeight: 30, fontWeight: '700' }}>Entrar com código</Text>
+      <Text accessibilityRole="header" font="display" style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', textTransform: 'uppercase' }}>Entrar com código</Text>
       <Text muted style={{ fontSize: 13 }}>Use o código de convite que alguém do clube compartilhou com você.</Text>
     </View>
     <Input label="Código de convite" autoCapitalize="characters" value={code} onChangeText={v => { setCode(normalizeCode(v)); setPreviewCode(undefined); }} maxLength={12} />

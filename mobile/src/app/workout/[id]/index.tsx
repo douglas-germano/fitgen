@@ -1,25 +1,28 @@
 import { AppAlert, AppActionSheet } from '@/lib/feedback';
 import { QueryError, Button, Chip, Dialog, IconButton, Input, MoreButton, Page, PageSkeleton, Row, Text } from '@/components/ui';
+import { coverFor, Hero, MetricRow, PlanRow } from '@/components/cinematic';
+import { useColors } from '@/providers/theme';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { CalendarDays, Dumbbell, Pencil, Plus } from 'lucide-react-native';
+import { CalendarDays, ClipboardList, Clock, Dumbbell, Pencil, Play, Plus, Zap } from 'lucide-react-native';
 import { useState } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 
 import { ExerciseFormSheet } from '@/components/exercise-form-sheet';
-import { ExerciseThumbnail } from '@/components/exercise-thumbnail';
-import { BackBar, Group, GroupRow, HeaderCard, SCREEN_COLUMN } from '@/components/grouped';
+import { ExerciseThumbnailImage } from '@/components/exercise-thumbnail';
+import { BackBar, Group, GroupRow, GroupTitle, SCREEN_COLUMN } from '@/components/grouped';
 import { Spacing } from '@/constants/theme';
 import { useRenameWorkout, useWorkoutPlan } from '@/hooks/queries';
 import { useExercisePicker } from '@/hooks/use-exercise-picker';
 import { api, errorMessage } from '@/lib/api';
 import {
+  DAY_LABELS,
   exerciseLine,
   formatDayMonth,
   isSameDay,
   sortedDays,
   WEEKDAY_SHORT,
-  workoutSummary,
+  workoutMinutes,
   workoutTitle,
 } from '@/lib/workout';
 import type { Exercise, WorkoutDay } from '@/types/api';
@@ -39,11 +42,12 @@ function isToday(day: WorkoutDay) {
 const dayChipLabel = (day: WorkoutDay) => `${isToday(day) ? 'Hoje' : WEEKDAY_SHORT[DAY_INDEX[day.day_of_week]] ?? ''} · ${workoutTitle(day)}`;
 
 export default function WorkoutPlanScreen() {
+  const Colors = useColors();
   const queryClient = useQueryClient();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, day: initialDay } = useLocalSearchParams<{ id: string; day?: string }>();
   const { data: plan, isLoading, refetch, isRefetching, error } = useWorkoutPlan(id);
   const picker = useExercisePicker(id, 'plan');
-  const [activeDayId, setActiveDayId] = useState<string | null>(null);
+  const [activeDayId, setActiveDayId] = useState<string | null>(initialDay ?? null);
   const [editing, setEditing] = useState<Exercise | null>(null);
   const [renaming, setRenaming] = useState<RenameTarget | null>(null);
 
@@ -97,73 +101,81 @@ export default function WorkoutPlanScreen() {
     }
   };
 
+  const sets = activeDay ? activeDay.exercises.reduce((sum, ex) => sum + ex.sets, 0) : 0;
+  const minutes = activeDay ? workoutMinutes(activeDay) : 0;
+  const groups = activeDay?.muscle_groups?.map(muscleLabel).filter(Boolean) ?? [];
+  const today = activeDay ? isToday(activeDay) : false;
+
   return (
     <Page
       tab={false}
-      topBar={<BackBar />}
+      topBar={<BackBar><IconButton icon={Pencil} label="Renomear plano" onPress={() => setRenaming({ kind: 'plan', id: plan.id, name: plan.name })} /></BackBar>}
+      hero={activeDay ? <Hero cover={coverFor(activeDay)} badge={today ? 'Treino de hoje' : DAY_LABELS[activeDay.day_of_week]} live={today} /> : <Hero icon={Dumbbell} />}
       refreshing={isRefetching}
       onRefresh={refetch}
-      contentStyle={SCREEN_COLUMN}
+      contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.four }}
       footer={
         activeDay?.exercises.length ? (
-          <Button size="lg" title={`Abrir treino · ${workoutTitle(activeDay)}`} onPress={() => router.push(`/workout/${plan.id}/play/${activeDay.id}`)} />
+          <Button size="lg" icon={Play} title="Iniciar treino" onPress={() => router.push(`/workout/${plan.id}/play/${activeDay.id}`)} />
         ) : undefined
       }>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two, paddingLeft: Spacing.two }}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text accessibilityRole="header" style={{ fontSize: 24, lineHeight: 30, fontWeight: '700' }}>{plan.name}</Text>
-          <Text muted style={{ fontSize: 13 }}>
-            {days.length === 1 ? '1 treino por semana' : `${days.length} treinos por semana`} · desde {formatDayMonth(plan.created_at)}
-          </Text>
-        </View>
-        <IconButton icon={Pencil} size="sm" label="Renomear plano" onPress={() => setRenaming({ kind: 'plan', id: plan.id, name: plan.name })} />
-      </View>
-
-      {days.length > 1 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.two }}>
-          {days.map((d) => (
-            <Chip key={d.id} label={dayChipLabel(d)} selected={d.id === activeDay?.id} onPress={() => setActiveDayId(d.id)} />
-          ))}
-        </ScrollView>
-      )}
-
       {activeDay ? (
         <>
-          <HeaderCard title={workoutTitle(activeDay)} value={isToday(activeDay) ? 'Hoje' : WEEKDAY_SHORT[DAY_INDEX[activeDay.day_of_week]]}
-            action={<IconButton icon={Pencil} size="sm" label="Renomear treino" onPress={() => setRenaming({ kind: 'day', id: activeDay.id, name: workoutTitle(activeDay) })} />}>
-            <Text muted style={{ fontSize: 13, paddingHorizontal: Spacing.four, paddingBottom: Spacing.four }}>
-              {activeDay.muscle_groups?.map(muscleLabel).join(', ') || activeDay.focus} · {workoutSummary(activeDay)}
+          <Pressable onPress={() => setRenaming({ kind: 'day', id: activeDay.id, name: workoutTitle(activeDay) })} accessibilityRole="button"
+            accessibilityHint="Renomear treino" style={({ pressed }) => ({ gap: 4, opacity: pressed ? 0.7 : 1 })}>
+            <Text accessibilityRole="header" font="display" style={{ fontSize: 40, lineHeight: 46, fontWeight: '700', textTransform: 'uppercase' }} numberOfLines={2} adjustsFontSizeToFit>
+              {workoutTitle(activeDay)}
             </Text>
-          </HeaderCard>
+            <Text font="display" color={Colors.volt} style={{ fontSize: 19, lineHeight: 24, fontWeight: '500' }}>
+              {capitalize(activeDay.focus ?? DAY_LABELS[activeDay.day_of_week] ?? 'Treino')}
+            </Text>
+          </Pressable>
+          <Row style={{ gap: Spacing.four }}>
+            <Row style={{ gap: 6 }}><Clock size={14} color={Colors.inkBody} /><Text style={{ fontSize: 12 }} color={Colors.inkBody}>{minutes} min</Text></Row>
+            <Row style={{ gap: 6 }}><Zap size={14} color={Colors.inkBody} /><Text style={{ fontSize: 12 }} color={Colors.inkBody}>{activeDay.exercises.length} exercícios</Text></Row>
+          </Row>
+          {groups.length > 0 && (
+            <Text style={{ fontSize: 13, lineHeight: 21 }} color={Colors.inkBody}>
+              Foco em {groups.join(', ').toLowerCase()}. Controle a descida e respeite o descanso entre as séries.
+            </Text>
+          )}
 
-          <Group title="Exercícios">
+          {days.length > 1 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.two }}>
+              {days.map((d) => (
+                <Chip key={d.id} label={dayChipLabel(d)} selected={d.id === activeDay?.id} onPress={() => setActiveDayId(d.id)} />
+              ))}
+            </ScrollView>
+          )}
+
+          <MetricRow items={[
+            { value: String(activeDay.exercises.length), label: 'Exercícios' },
+            { value: String(sets), label: 'Séries' },
+            { value: String(minutes), unit: 'min', label: 'Duração' },
+          ]} />
+
+          <View style={{ gap: Spacing.three }}>
+            <GroupTitle title="Exercícios" />
             {activeDay.exercises.length === 0 && (
-              <GroupRow icon={CalendarDays} title="Nenhum exercício neste dia" />
+              <Group><GroupRow icon={CalendarDays} title="Nenhum exercício neste dia" /></Group>
             )}
-            {activeDay.exercises.map((ex) => (
-              <View key={ex.id} style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingLeft: Spacing.three, paddingRight: Spacing.two, paddingVertical: Spacing.three }}>
-                <ExerciseThumbnail exercise={ex} size={48} />
-                <Pressable
-                  style={({ pressed }) => ({ flex: 1, minWidth: 0, gap: 2, opacity: pressed ? 0.6 : 1 })}
-                  disabled={!ex.exercise_library_id}
-                  onPress={() => {
-                    if (ex.exercise_library_id) {
-                      router.push({ pathname: '/exercises/[id]', params: { id: ex.exercise_library_id } });
-                    }
-                  }}
-                  accessibilityRole={ex.exercise_library_id ? 'button' : undefined}
-                  accessibilityHint={ex.exercise_library_id ? 'Mostra como fazer o exercício' : undefined}>
-                  <Text style={{ fontSize: 16, lineHeight: 22 }} numberOfLines={2}>{ex.name}</Text>
-                  <Text muted style={{ fontSize: 13, lineHeight: 18 }} numberOfLines={1}>
-                    {exerciseLine(ex)}
-                    {ex.muscle_group ? ` · ${ex.muscle_group}` : ''}
-                  </Text>
-                  {ex.notes ? <Text muted style={{ fontSize: 13, lineHeight: 18 }} numberOfLines={1}>{ex.notes}</Text> : null}
-                </Pressable>
+            {activeDay.exercises.map((ex, index) => (
+              <View key={ex.id} style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <PlanRow title={`${index + 1}. ${ex.name}`} subtitle={[exerciseLine(ex), ex.notes].filter(Boolean).join(' · ')}
+                    thumb={<ExerciseThumbnailImage url={ex.animation_url} size={68} />}
+                    chevron={false}
+                    onPress={ex.exercise_library_id ? () => router.push({ pathname: '/exercises/[id]', params: { id: ex.exercise_library_id! } }) : undefined} />
+                </View>
                 <MoreButton size="sm" onPress={() => exerciseMenu(ex)} />
               </View>
             ))}
-            <GroupRow icon={Plus} title="Adicionar exercício" accessibilityLabel="Adicionar exercício" onPress={() => picker.open(activeDay.id)} />
+            <Button variant="outline" icon={Plus} title="Adicionar exercício" onPress={() => picker.open(activeDay.id)} />
+          </View>
+
+          <Group title="Plano">
+            <GroupRow icon={ClipboardList} title={plan.name} caption={`${days.length === 1 ? '1 treino por semana' : `${days.length} treinos por semana`} · desde ${formatDayMonth(plan.created_at)}`}
+              onPress={() => setRenaming({ kind: 'plan', id: plan.id, name: plan.name })} />
           </Group>
         </>
       ) : (
@@ -192,6 +204,8 @@ export default function WorkoutPlanScreen() {
     </Page>
   );
 }
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 type RenameTarget = { kind: 'plan' | 'day'; id: string; name: string };
 

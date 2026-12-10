@@ -1,13 +1,13 @@
 import { AppAlert } from '@/lib/feedback';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight, RefreshCw, ShoppingBasket, Sparkles } from 'lucide-react-native';
+import { ChevronDown, RefreshCw, ShoppingBasket, Sparkles, Utensils } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
-import { BackBar, Group, GroupRow, GroupTitle, HeaderCard, SCREEN_COLUMN } from '@/components/grouped';
-import { OttoAvatar } from '@/components/otto';
-import { DayPicker, Page, PageSkeleton, QueryError, Row, Text } from '@/components/ui';
+import { Eyebrow, MetricRow, Panel, PhotoCard } from '@/components/cinematic';
+import { Group, GroupRow, GroupTitle, SCREEN_COLUMN } from '@/components/grouped';
+import { Button, Chip, Page, PageSkeleton, QueryError, Row, Text, TopBar } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
 import { useDietPlan } from '@/hooks/queries';
@@ -44,18 +44,16 @@ export default function DietPlanScreen() {
   const { data: plan, isLoading, refetch, isRefetching, error } = useDietPlan();
   const [day, setDay] = useState(DAY_KEYS[new Date().getDay()]);
   const [regenerating, setRegenerating] = useState(false);
-  const [openPrep, setOpenPrep] = useState<string | null>(null);
+  const [openMeals, setOpenMeals] = useState<string[]>([]);
 
   if (isLoading) return <PageSkeleton title="Plano Alimentar" back tab={false} />;
   if (error) return <QueryError title="Plano Alimentar" back error={error} onRetry={refetch} />;
   if (!plan?.weekly_plan) {
     return (
-      <Page tab={false} topBar={<BackBar />} contentStyle={SCREEN_COLUMN}>
-        <Group>
-          <GroupRow leading={<OttoAvatar size={26} />} title="Nenhum plano ativo"
-            caption="Defina suas preferências para o Otto montar o cardápio da semana."
-            onPress={() => router.push('/diet-preferences')} />
-        </Group>
+      <Page tab={false} topBar={<TopBar title="Plano alimentar" back />} contentStyle={SCREEN_COLUMN}>
+        <PhotoCard title="Seu cardápio" category="Coach IA" caption="Defina suas preferências para o Otto montar o cardápio da semana."
+          meta="Leva 1 minuto" badge="Novo" live={false} icon={Utensils} bookmark={false} />
+        <Button size="lg" title="Criar plano alimentar" onPress={() => router.push('/diet-preferences')} />
       </Page>
     );
   }
@@ -81,94 +79,86 @@ export default function DietPlanScreen() {
   return (
     <Page
       tab={false}
-      topBar={<BackBar />}
-      contentStyle={SCREEN_COLUMN}
+      topBar={<TopBar title="Plano alimentar" back />}
+      contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.five }}
       refreshing={isRefetching}
       onRefresh={refetch}>
-      <View style={{ gap: 2, paddingHorizontal: Spacing.two }}>
-        <Text accessibilityRole="header" style={{ fontSize: 24, lineHeight: 30, fontWeight: '700' }}>Plano alimentar</Text>
-        <Text muted style={{ fontSize: 13 }}>Sua dieta personalizada da semana</Text>
-      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.two }}>
+        {currentWeek().map((d) => {
+          const key = DAY_KEYS[d.getDay()];
+          return <Chip key={key} label={WEEKDAY_SHORT[d.getDay()]} selected={key === day} onPress={() => { setDay(key); setOpenMeals([]); }} />;
+        })}
+      </ScrollView>
 
-      <DayPicker
-        selected={day}
-        onSelect={setDay}
-        days={currentWeek().map((d) => ({ key: DAY_KEYS[d.getDay()], weekday: WEEKDAY_SHORT[d.getDay()], day: String(d.getDate()) }))}
-      />
-
-      <HeaderCard title="Meta diária">
-        <Row style={{ alignItems: 'flex-start', gap: Spacing.three, paddingHorizontal: Spacing.four, paddingBottom: Spacing.four }}>
-          <Target value={formatInt(calories)} label="kcal" />
-          <Target value={`${t?.protein ?? 0} g`} label="Proteína" />
-          <Target value={`${t?.carbs ?? 0} g`} label="Carbos" />
-          <Target value={`${t?.fats ?? 0} g`} label="Gorduras" />
+      <Panel>
+        <Eyebrow text="Meta diária" />
+        <Row style={{ alignItems: 'baseline', gap: 4 }}>
+          <Text font="display" style={{ fontSize: 40, lineHeight: 48, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{formatInt(calories)}</Text>
+          <Text font="display" muted style={{ fontSize: 18, fontWeight: '500' }}>kcal</Text>
         </Row>
-      </HeaderCard>
+        {t && <MetricRow items={[
+          { value: formatInt(t.protein), unit: 'g', label: 'Proteína' },
+          { value: formatInt(t.carbs), unit: 'g', label: 'Carboidratos' },
+          { value: formatInt(t.fats), unit: 'g', label: 'Gorduras' },
+        ]} />}
+      </Panel>
 
       <GroupTitle title={`Cardápio de ${WEEKDAY_LONG[(dayIndex + 7) % 7].toLowerCase()}`} />
       {Object.keys(dayPlan).length === 0 ? (
-        <Group>
-          <GroupRow icon={RefreshCw} title="Nenhuma refeição planejada para este dia"
-            caption={regenerating ? 'Gerando cardápio…' : 'Toque para o Otto gerar o cardápio'} onPress={regenerating ? undefined : regenerateDay} />
-        </Group>
+        <Panel>
+          <Text muted style={{ fontSize: 13 }}>Nenhuma refeição planejada para este dia.</Text>
+          <Button variant="outline" icon={RefreshCw} title={regenerating ? 'Gerando…' : 'Gerar cardápio do dia'} disabled={regenerating} onPress={regenerateDay} />
+        </Panel>
       ) : (
         MEALS.map(({ key, label }) => {
           const meal = dayPlan[key];
           if (!meal) return null;
-          const prepOpen = openPrep === key;
+          const open = openMeals.includes(key);
           return (
-            <HeaderCard key={key} title={label} value={`${formatInt(meal.calorias)} kcal`}>
-              <View style={{ gap: Spacing.three, paddingHorizontal: Spacing.four, paddingBottom: Spacing.four }}>
-                {meal.nome ? <Text muted style={{ fontSize: 13, marginTop: -Spacing.two }}>{meal.nome}</Text> : null}
-                {!!meal.ingredientes?.length && (
-                  <View style={{ gap: 4 }}>
-                    {meal.ingredientes.map((ing, i) => (
-                      <Row key={i} style={{ alignItems: 'flex-start', gap: Spacing.two }}>
-                        <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: Colors.inkMuted, marginTop: 9, marginLeft: 4 }} />
-                        <Text style={{ flex: 1 }}>{ing}</Text>
-                      </Row>
-                    ))}
-                  </View>
-                )}
-                {meal.preparo ? (
-                  <View style={{ gap: Spacing.two }}>
-                    <Pressable
-                      onPress={() => setOpenPrep(prepOpen ? null : key)}
-                      accessibilityRole="button"
-                      accessibilityState={{ expanded: prepOpen }}
-                      hitSlop={8}
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.one }}>
-                      {prepOpen ? <ChevronDown size={16} color={Colors.voltInk} /> : <ChevronRight size={16} color={Colors.voltInk} />}
-                      <Text style={{ fontSize: 14, fontWeight: '600' }} color={Colors.voltInk}>Modo de preparo</Text>
-                    </Pressable>
-                    {prepOpen && <Text muted>{meal.preparo}</Text>}
-                  </View>
-                ) : null}
-              </View>
-            </HeaderCard>
+            <Panel key={key}>
+              <Pressable onPress={() => setOpenMeals(open ? openMeals.filter((k) => k !== key) : [...openMeals, key])}
+                accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityHint={open ? 'Recolher detalhes' : 'Mostrar ingredientes e preparo'}
+                style={{ flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two }}>
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Text font="display" style={{ fontSize: 17, lineHeight: 22, fontWeight: '600', textTransform: 'uppercase' }}>{label}</Text>
+                  {meal.nome ? <Text muted style={{ fontSize: 13 }}>{meal.nome}</Text> : null}
+                </View>
+                <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                  <Row style={{ alignItems: 'baseline', gap: 3 }}>
+                    <Text font="display" color={Colors.volt} style={{ fontSize: 20, lineHeight: 25, fontWeight: '600' }}>{formatInt(meal.calorias)}</Text>
+                    <Text font="display" muted style={{ fontSize: 12, fontWeight: '500' }}>kcal</Text>
+                  </Row>
+                  <ChevronDown size={14} color={Colors.inkMuted} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
+                </View>
+              </Pressable>
+              {open && !!meal.ingredientes?.length && (
+                <View style={{ gap: 6 }}>
+                  <Text color={Colors.volt} style={{ fontSize: 13, fontWeight: '600' }}>Ingredientes</Text>
+                  {meal.ingredientes.map((ing, i) => (
+                    <Row key={i} style={{ alignItems: 'flex-start', gap: Spacing.two }}>
+                      <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: Colors.volt, marginTop: 8 }} />
+                      <Text style={{ flex: 1, fontSize: 13 }}>{ing}</Text>
+                    </Row>
+                  ))}
+                </View>
+              )}
+              {open && meal.preparo ? (
+                <View style={{ gap: 6 }}>
+                  <Text color={Colors.volt} style={{ fontSize: 13, fontWeight: '600' }}>Modo de preparo</Text>
+                  <Text muted style={{ fontSize: 13, lineHeight: 20 }}>{meal.preparo}</Text>
+                </View>
+              ) : null}
+            </Panel>
           );
         })
       )}
 
       <Group title="Opções">
-        <GroupRow icon={ShoppingBasket} title="Lista de compras" onPress={() => router.push('/shopping-list')} />
+        <GroupRow icon={ShoppingBasket} title="Lista de compras" value={plan.shopping_list?.length ? `${plan.shopping_list.length} itens` : undefined} onPress={() => router.push('/shopping-list')} />
         <GroupRow icon={RefreshCw} title="Gerar novo cardápio para este dia"
           caption={regenerating ? 'Gerando…' : 'O Otto troca as refeições do dia'} onPress={regenerating ? undefined : regenerateDay} />
         <GroupRow icon={Sparkles} title="Criar outro plano alimentar" onPress={() => router.push('/diet-preferences')} />
       </Group>
     </Page>
-  );
-}
-
-function Target({ value, label }: { value: string; label: string }) {
-  return (
-    <View style={{ flex: 1, gap: 2 }}>
-      <Text variant="titleMd" style={{ fontWeight: '700', fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>
-        {value}
-      </Text>
-      <Text variant="caption" style={{ fontSize: 12 }}>
-        {label}
-      </Text>
-    </View>
   );
 }

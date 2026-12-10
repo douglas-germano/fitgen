@@ -4,9 +4,9 @@ import { Check, ShoppingBasket } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { BackBar, Group, GroupRow, HeaderCard, SCREEN_COLUMN } from '@/components/grouped';
-import { Button, Page, PageSkeleton, ProgressBar, QueryError, Text } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Panel } from '@/components/cinematic';
+import { Group, GroupRow, SCREEN_COLUMN } from '@/components/grouped';
+import { Button, Page, PageSkeleton, ProgressBar, QueryError, Row, Text, TopBar } from '@/components/ui';
 import { useColors } from '@/providers/theme';
 import { useDietPlan } from '@/hooks/queries';
 import { api, errorMessage } from '@/lib/api';
@@ -39,20 +39,28 @@ function ShoppingList({ items }: { items: ShoppingItem[] }) {
     finally { setBusy(false); }
   };
   return (
-    <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN}
+    <Page topBar={<TopBar title="Lista de compras" back />} contentStyle={SCREEN_COLUMN}
       footer={list.length ? <Button size="lg" title="Salvar lista" onPress={save} loading={busy} /> : undefined}>
       {list.length ? <>
-        <HeaderCard title={`${checked} de ${list.length} itens`} value={total > 0 ? `≈ ${brl(total)}` : null}>
-          <View style={{ paddingHorizontal: Spacing.four, paddingBottom: Spacing.four, gap: Spacing.three }}>
-            <ProgressBar value={checked / list.length * 100} />
-            <Text muted style={{ fontSize: 13 }}>Marque o que você já comprou e salve a lista.</Text>
-          </View>
-        </HeaderCard>
+        <Panel>
+          <Row style={{ alignItems: 'baseline', gap: 6 }}>
+            <Text font="display" style={{ fontSize: 40, lineHeight: 48, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{checked}</Text>
+            <Text font="display" muted style={{ flex: 1, fontSize: 18, fontWeight: '500' }}>/ {list.length} itens</Text>
+            {total > 0 && (
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text font="display" color={Colors.volt} style={{ fontSize: 20, lineHeight: 25, fontWeight: '600' }}>≈ {brl(total)}</Text>
+                <Text muted style={{ fontSize: 10 }}>total aproximado</Text>
+              </View>
+            )}
+          </Row>
+          <ProgressBar value={checked / list.length * 100} />
+          <Text muted style={{ fontSize: 11 }}>Marque o que você já comprou e salve a lista.</Text>
+        </Panel>
         <Group title="Itens">
           {list.map((item, index) => (
             <GroupRow key={index}
               leading={
-                <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: item.checked ? Colors.volt : Colors.lineStrong, backgroundColor: item.checked ? Colors.volt : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, borderColor: item.checked ? Colors.volt : Colors.lineStrong, backgroundColor: item.checked ? Colors.volt : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
                   {item.checked && <Check size={15} strokeWidth={3} color={Colors.onVolt} />}
                 </View>
               }

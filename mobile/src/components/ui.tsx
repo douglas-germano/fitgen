@@ -1,5 +1,7 @@
 /**
- * FitGen UI kit — React Native versions of the "Volt Fit" design system
+ * FitGen UI kit — React Native versions of the "FitGen Cinematic" design system (same as the
+ * native iPhone app: near-black surfaces, one amber accent, Oswald titles over Inter, hairline
+ * borders, no shadows). Component names come from the earlier "Volt Fit" kit
  * components (Button, IconButton, Chip, ProgressBar, MetricTile, OverviewCard,
  * DayPicker, ScheduleItem, TopBar…) plus the app pieces drawn on the
  * "Componentes" board (Input, Badge, EmptyState, Skeleton, Dialog, Sheet).
@@ -49,7 +51,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { tabBarClearance, Control, fontFor, Radius, Spacing } from '@/constants/theme';
+import { tabBarClearance, Control, displayFontFor, fontFor, Radius, Spacing } from '@/constants/theme';
 import { useAppTheme, useColors } from '@/providers/theme';
 import { Motion } from '@/constants/motion';
 import { MEDIA_URL, errorMessage } from '@/lib/api';
@@ -69,27 +71,33 @@ export type TextVariant =
   | 'caption';
 
 const text = StyleSheet.create({
-  display: { fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: -0.56 },
-  metric: { fontSize: 26, lineHeight: 30, fontWeight: '700', letterSpacing: -0.26, fontVariant: ['tabular-nums'] },
-  titleLg: { fontSize: 20, lineHeight: 26, fontWeight: '700', letterSpacing: -0.2 },
-  titleMd: { fontSize: 16, lineHeight: 22, fontWeight: '600' },
+  // Screen titles: condensed uppercase, like the iPhone's cScreenTitle.
+  display: { fontSize: 36, lineHeight: 40, fontWeight: '700', textTransform: 'uppercase' },
+  metric: { fontSize: 26, lineHeight: 32, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  titleLg: { fontSize: 22, lineHeight: 28, fontWeight: '600' },
+  titleMd: { fontSize: 18, lineHeight: 24, fontWeight: '600' },
   titleSm: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
   body: { fontSize: 14, lineHeight: 20 },
   label: { fontSize: 13, lineHeight: 18, fontWeight: '500' },
   caption: { fontSize: 11, lineHeight: 15 },
 });
 
+/** Variants set in Oswald (display family); the rest use Inter. */
+const DISPLAY_VARIANTS: ReadonlySet<TextVariant> = new Set(['display', 'metric', 'titleLg', 'titleMd']);
+
 /**
- * Text in Plus Jakarta Sans. The weight in the style picks the font file
- * (custom fonts need one family per weight on Android).
+ * Text in Inter, or in Oswald for display variants (`display`, `metric`, `titleLg`, `titleMd`) or
+ * `font="display"`. The weight in the style picks the font file (custom fonts need one family per
+ * weight on Android).
  */
 export function Text({
   variant = 'body',
+  font,
   muted,
   color,
   style,
   ...rest
-}: TextProps & { variant?: TextVariant; muted?: boolean; color?: string }) {
+}: TextProps & { variant?: TextVariant; font?: 'display' | 'text'; muted?: boolean; color?: string }) {
   const Colors = useColors();
   const flat = StyleSheet.flatten([
     { color: Colors.ink },
@@ -99,7 +107,8 @@ export function Text({
     style,
   ]) as TextStyle;
   const { fontWeight, ...restStyle } = flat;
-  return <RNText style={[restStyle, { fontFamily: fontFor(fontWeight) }]} {...rest} />;
+  const display = font ? font === 'display' : DISPLAY_VARIANTS.has(variant);
+  return <RNText style={[restStyle, { fontFamily: display ? displayFontFor(fontWeight) : fontFor(fontWeight) }]} {...rest} />;
 }
 
 // ---------- Layout ----------
@@ -120,8 +129,11 @@ export function Page({
   onRefresh,
   contentStyle,
   footer,
+  hero,
 }: {
   children: ReactNode;
+  /** Full-bleed photo at the top (Cinematic detail screens): it runs under the status bar and top bar, the bar stays clear until the page scrolls, and the content overlaps its faded bottom. */
+  hero?: ReactNode;
   /** Floats over the scroll view with a blur so content passes behind it (usually a <TopBar />). */
   topBar?: ReactNode;
   /** Pad for the native tab bar. */
@@ -162,14 +174,15 @@ export function Page({
         onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > (ios ? -inset : 0) + 2)}
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingHorizontal: Spacing.five, // Without a top bar the content clears the status bar itself.
-        paddingTop: topBar ? Spacing.three + (ios ? 0 : inset) : insets.top + Spacing.four, paddingBottom: bottom }}
+        paddingTop: hero ? 0 : topBar ? Spacing.three + (ios ? 0 : inset) : insets.top + Spacing.four, paddingBottom: bottom }}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           onRefresh ? (
             <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={Colors.inkMuted} />
           ) : undefined
         }>
-        <View style={[{ gap: Spacing.six }, contentStyle]}>
+        {hero ? <View style={{ marginHorizontal: -Spacing.five, marginTop: ios ? -inset : 0 }}>{hero}</View> : null}
+        <View style={[{ gap: Spacing.six }, contentStyle, hero ? { marginTop: -Spacing.six } : null]}>
           {children}
         </View>
       </ScrollView>
@@ -177,8 +190,8 @@ export function Page({
         <View
           onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}
           style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, paddingTop: insets.top + Spacing.three, paddingHorizontal: Spacing.five, paddingBottom: Spacing.three, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: scrolled ? Colors.line : 'transparent' }}>
-          <BlurView pointerEvents="none" intensity={5} tint={scheme === 'dark' ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
-          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: Colors.surface + (ios ? '14' : 'f0') }]} />
+          {(!hero || scrolled) && <BlurView pointerEvents="none" intensity={5} tint={scheme === 'dark' ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />}
+          {(!hero || scrolled) && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: Colors.surface + (ios ? '14' : 'f0') }]} />}
           {topBar}
         </View>
       ) : null}
@@ -225,8 +238,8 @@ export function TopBar({
       </View>
       {titleAccessory ? <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', gap: Spacing.two, alignItems: 'center', justifyContent: 'center' }}>
         {titleAccessory}
-        <Text variant="titleMd" style={{ flexShrink: 1 }} accessibilityRole="header" numberOfLines={1}>{title}</Text>
-      </View> : <Text variant="titleMd" style={{ flex: 1, textAlign: 'center' }} accessibilityRole="header" numberOfLines={1}>
+        <Text variant="titleMd" style={{ flexShrink: 1, fontSize: 20, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 }} accessibilityRole="header" numberOfLines={1}>{title}</Text>
+      </View> : <Text variant="titleMd" style={{ flex: 1, textAlign: 'center', fontSize: 20, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 }} accessibilityRole="header" numberOfLines={1}>
         {title}
       </Text>}
       <View style={{ width: actionWidth, alignItems: 'flex-end' }}>{action}</View>
@@ -250,9 +263,11 @@ export function BellButton({ unread = 0, size = 'md' }: { unread?: number; size?
         borderRadius: Control.lg / 2,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: pressed ? Colors.volt : Colors.voltSoft,
+        backgroundColor: pressed ? Colors.surfaceChip : Colors.surfaceSunken,
+        borderWidth: 1,
+        borderColor: Colors.lineStrong,
       })}>
-      <Bell size={20} color={Colors.voltInk} strokeWidth={2} />
+      <Bell size={20} color={Colors.ink} strokeWidth={1.8} />
       {unread > 0 && (
         <View
           pointerEvents="none"
@@ -263,9 +278,9 @@ export function BellButton({ unread = 0, size = 'md' }: { unread?: number; size?
             width: 8,
             height: 8,
             borderRadius: 4,
-            backgroundColor: Colors.ink,
+            backgroundColor: Colors.volt,
             borderWidth: 1.5,
-            borderColor: Colors.voltSoft,
+            borderColor: Colors.surfaceSunken,
           }}
         />
       )}
@@ -303,8 +318,8 @@ export function LinkText({ title, onPress, style }: { title: string; onPress?: (
       {({ pressed }) => (
         <Text
           variant="label"
-          color={pressed ? Colors.ink : Colors.voltInk}
-          style={[{ textDecorationLine: 'underline' }, style]}>
+          color={pressed ? Colors.voltStrong : Colors.voltInk}
+          style={[{ fontWeight: '600' }, style]}>
           {title}
         </Text>
       )}
@@ -321,6 +336,8 @@ export function Card({ style, children, onPress, ...rest }: ViewProps & { onPres
     backgroundColor: Colors.surfaceSunken,
     borderRadius: Radius.md,
     borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: Colors.line,
     padding: Spacing.four,
     gap: Spacing.three,
   };
@@ -387,18 +404,18 @@ export function Avatar({ name, uri, size = 44 }: { name?: string | null; uri?: s
         width: size,
         height: size,
         borderRadius: size / 2,
-        backgroundColor: Colors.surfaceChip,
+        backgroundColor: Colors.volt,
         alignItems: 'center',
         justifyContent: 'center',
       }}>
-      <Text style={{ fontWeight: '700', fontSize: Math.round(size * 0.34) }}>{initials}</Text>
+      <Text font="display" color={Colors.onVolt} style={{ fontWeight: '600', fontSize: Math.round(size * 0.4), lineHeight: Math.round(size * 0.5) }}>{initials}</Text>
     </View>
   );
 }
 
 // ---------- Controls ----------
 
-type ButtonVariant = 'primary' | 'soft' | 'inverse';
+type ButtonVariant = 'primary' | 'soft' | 'inverse' | 'outline';
 
 export function Button({
   title,
@@ -423,8 +440,8 @@ export function Button({
 }) {
   const Colors = useColors();
   const inactive = disabled || loading;
-  const height = { sm: 36, md: Control.lg, lg: 52 }[size];
-  const fg = { primary: Colors.onVolt, soft: Colors.ink, inverse: Colors.onInverse }[variant];
+  const height = { sm: 38, md: Control.lg + 4, lg: 56 }[size];
+  const fg = { primary: Colors.onVolt, soft: Colors.ink, inverse: Colors.onInverse, outline: Colors.volt }[variant];
 
   return (
     <Pressable
@@ -441,12 +458,17 @@ export function Button({
           justifyContent: 'center',
           gap: Spacing.two,
           paddingHorizontal: size === 'sm' ? Spacing.four : Spacing.five,
-          borderRadius: Radius.full,
+          borderRadius: size === 'sm' ? Radius.sm + 4 : Radius.control,
+          borderCurve: 'continuous',
+          borderWidth: variant === 'soft' || variant === 'outline' ? 1 : 0,
+          borderColor: variant === 'outline' ? (pressed ? Colors.voltStrong : Colors.volt) : Colors.lineStrong,
           backgroundColor: {
             primary: pressed ? Colors.voltStrong : Colors.volt,
-            soft: pressed ? Colors.line : Colors.surfaceChip,
+            soft: pressed ? Colors.surfaceChip : Colors.surfaceSunken,
             inverse: pressed ? Colors.inversePressed : Colors.surfaceInverse,
+            outline: 'transparent',
           }[variant],
+          transform: [{ scale: pressed ? 0.98 : 1 }],
           opacity: inactive && !loading ? 0.45 : 1,
         },
         style,
@@ -454,12 +476,12 @@ export function Button({
       {loading ? (
         <>
           <ActivityIndicator size="small" color={fg} />
-          <Text style={{ color: fg, fontSize: size === 'sm' ? 13 : 14, fontWeight: '600' }}>Carregando…</Text>
+          <Text style={{ color: fg, fontSize: size === 'sm' ? 13 : size === 'lg' ? 16 : 15, fontWeight: '600' }}>Carregando…</Text>
         </>
       ) : (
         <>
           {IconLeft && <IconLeft size={size === 'sm' ? 16 : 18} color={fg} />}
-          <Text style={{ color: fg, fontSize: size === 'sm' ? 13 : 14, fontWeight: '600' }} numberOfLines={1}>
+          <Text style={{ color: fg, fontSize: size === 'sm' ? 13 : size === 'lg' ? 16 : 15, fontWeight: '600' }} numberOfLines={1}>
             {title}
           </Text>
         </>
@@ -504,11 +526,14 @@ export function IconButton({
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: {
-          chip: pressed ? Colors.line : Colors.surfaceChip,
+          chip: pressed ? Colors.surfaceChip : Colors.surfaceSunken,
           volt: pressed ? Colors.voltStrong : Colors.volt,
           surface: pressed ? Colors.surfaceChip : Colors.surface,
           inverse: Colors.surfaceInverse,
         }[variant],
+        borderWidth: variant === 'chip' || variant === 'surface' ? 1 : 0,
+        borderColor: Colors.lineStrong,
+        transform: [{ scale: pressed ? 0.95 : 1 }],
         opacity: disabled ? 0.45 : 1,
       })}>
       {loading ? (
@@ -532,14 +557,16 @@ export function Chip({ label, selected, onPress }: { label: string; selected?: b
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
       style={({ pressed }) => ({
-        height: 38,
-        paddingHorizontal: Spacing.five,
+        height: 36,
+        paddingHorizontal: Spacing.four,
         borderRadius: Radius.full,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: selected ? (pressed ? Colors.voltStrong : Colors.volt) : pressed ? Colors.line : Colors.surfaceChip,
+        borderWidth: selected ? 0 : 1,
+        borderColor: Colors.lineStrong,
+        backgroundColor: selected ? (pressed ? Colors.voltStrong : Colors.volt) : pressed ? Colors.surfaceChip : Colors.surfaceSunken,
       })}>
-      <Text variant="label" color={selected ? Colors.onVolt : Colors.inkMuted} style={selected && { fontWeight: '600' }}>
+      <Text variant="label" color={selected ? Colors.onVolt : Colors.ink} style={selected && { fontWeight: '600' }}>
         {label}
       </Text>
     </Pressable>
@@ -597,9 +624,9 @@ export function ProgressBar({
             width: 12,
             height: 12,
             borderRadius: 6,
-            backgroundColor: Colors.surfaceInverse,
+            backgroundColor: Colors.volt,
             borderWidth: 2,
-            borderColor: Colors.volt,
+            borderColor: Colors.surface,
           }}
         />
       )}
@@ -642,18 +669,18 @@ export function Input({
         style={{
           flexDirection: 'row',
           alignItems: multiline ? 'flex-start' : 'center',
-          backgroundColor: Colors.surfaceChip,
-          borderWidth: 2,
-          borderColor: focused || error ? Colors.focus : 'transparent',
-          borderRadius: multiline ? 20 : Radius.full,
+          backgroundColor: Colors.surface,
+          borderWidth: 1,
+          borderColor: error ? Colors.danger : focused ? Colors.focus : Colors.lineStrong,
+          borderRadius: Radius.md - 4,
           borderCurve: 'continuous',
           minHeight: multiline ? 96 : 48,
           opacity: disabled ? 0.6 : 1,
         }}>
         <TextInput
           placeholderTextColor={Colors.inkMuted}
-          selectionColor={Colors.ink}
-          cursorColor={Colors.ink}
+          selectionColor={Colors.volt}
+          cursorColor={Colors.volt}
           multiline={multiline}
           onFocus={(e) => {
             setFocused(true);
@@ -670,7 +697,7 @@ export function Input({
               color: Colors.ink,
               fontSize: 15,
               fontFamily: fontFor(400),
-              paddingHorizontal: Spacing.five - 2,
+              paddingHorizontal: Spacing.three + 2,
               paddingVertical: multiline ? Spacing.four : 0,
               minHeight: multiline ? 92 : 44,
               textAlignVertical: multiline ? 'top' : 'center',
@@ -679,10 +706,10 @@ export function Input({
           ]}
           {...rest}
         />
-        {right && <View style={{ paddingRight: Spacing.five - 2, alignSelf: 'center' }}>{right}</View>}
+        {right && <View style={{ paddingRight: Spacing.three + 2, alignSelf: 'center' }}>{right}</View>}
       </View>
       {error ? (
-        <Text variant="caption" color={Colors.ink} style={{ fontWeight: '500' }} accessibilityLiveRegion="polite">
+        <Text variant="caption" color={Colors.danger} style={{ fontWeight: '500' }} accessibilityLiveRegion="polite">
           Erro: {error}
         </Text>
       ) : null}
@@ -693,6 +720,7 @@ export function Input({
 export function Badge({ label, tone = 'volt' }: { label: string; tone?: 'volt' | 'chip' | 'inverse' | 'soft' }) {
   const Colors = useColors();
   const bg = { volt: Colors.volt, chip: Colors.surfaceChip, inverse: Colors.surfaceInverse, soft: Colors.voltSoft }[tone];
+  // Cinematic tags: outlined chip, amber outline for the accent tones.
   const fg = { volt: Colors.onVolt, chip: Colors.ink, inverse: Colors.onInverse, soft: Colors.voltInk }[tone];
   return (
     <View style={{ alignSelf: 'flex-start', backgroundColor: bg, borderRadius: Radius.full, paddingHorizontal: 10, paddingVertical: 4 }}>
@@ -730,6 +758,8 @@ export function MetricTile({
           backgroundColor: Colors.surfaceSunken,
           borderRadius: Radius.md,
           borderCurve: 'continuous',
+          borderWidth: 1,
+          borderColor: Colors.line,
           paddingTop: Spacing.four,
           paddingHorizontal: Spacing.three + 2,
           paddingBottom: Spacing.three + 2,
@@ -847,12 +877,14 @@ export function DayPicker({
               borderCurve: 'continuous',
               alignItems: 'center',
               gap: Spacing.two,
-              backgroundColor: on ? Colors.volt : Colors.surfaceChip,
+              backgroundColor: on ? Colors.volt : Colors.surfaceSunken,
+              borderWidth: on ? 0 : 1,
+              borderColor: Colors.line,
             }}>
             <Text variant="label" color={on ? Colors.onVolt : Colors.inkMuted} style={on && { fontWeight: '700' }}>
               {d.weekday}
             </Text>
-            <View style={{ width: '60%', height: 1, backgroundColor: on ? 'rgba(17,18,20,0.35)' : Colors.line }} />
+            <View style={{ width: '60%', height: 1, backgroundColor: on ? 'rgba(26,18,8,0.35)' : Colors.line }} />
             <Text variant="label" color={on ? Colors.onVolt : Colors.inkMuted} style={[{ fontVariant: ['tabular-nums'] }, on && { fontWeight: '700' }]}>
               {d.day}
             </Text>
@@ -887,7 +919,7 @@ export function ScheduleItem({
 }) {
   const Colors = useColors();
   const fg = active ? Colors.onVolt : Colors.ink;
-  const muted = active ? 'rgba(17,18,20,0.75)' : Colors.inkMuted;
+  const muted = active ? 'rgba(26,18,8,0.75)' : Colors.inkMuted;
   return (
     <Pressable
       onPress={onPress}
@@ -901,6 +933,8 @@ export function ScheduleItem({
         paddingHorizontal: Spacing.four,
         borderRadius: Radius.md,
         borderCurve: 'continuous',
+        borderWidth: active ? 0 : 1,
+        borderColor: Colors.line,
         backgroundColor: active ? (pressed ? Colors.voltStrong : Colors.volt) : pressed ? Colors.surfaceChip : Colors.surfaceSunken,
       })}>
       <View style={{ width: 52 }}>
@@ -966,6 +1000,8 @@ export function ListItem({
         paddingHorizontal: Spacing.four,
         borderRadius: Radius.md,
         borderCurve: 'continuous',
+        borderWidth: 1,
+        borderColor: Colors.line,
         backgroundColor: pressed ? Colors.surfaceChip : Colors.surfaceSunken,
       })}>
       {leading ?? (icon && <BadgeIcon icon={icon} tone={iconTone} size={iconTone === 'chip' ? 32 : 30} />)}
@@ -974,7 +1010,7 @@ export function ListItem({
         {caption ? <Text variant="caption">{caption}</Text> : null}
       </View>
       {right}
-      {arrow && <ArrowUpRight size={18} color={Colors.ink} />}
+      {arrow && <ArrowUpRight size={18} color={Colors.volt} />}
     </Pressable>
   );
 }
@@ -1124,6 +1160,9 @@ export function Dialog({
               opacity: sheet ? 1 : progress,
               transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: reducedMotion ? [0, 0] : [sheet ? (height ?? window.height * 0.75) : 8, 0] }) }],
               backgroundColor: Colors.surface,
+              borderWidth: 1,
+              borderBottomWidth: sheet ? 0 : 1,
+              borderColor: Colors.line,
               borderRadius: Radius.lg,
               borderBottomLeftRadius: sheet ? 0 : Radius.lg,
               borderBottomRightRadius: sheet ? 0 : Radius.lg,
@@ -1136,10 +1175,10 @@ export function Dialog({
               height: sheet ? height : undefined,
               flexShrink: 1,
             }}>
-            {sheet && <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: Colors.line }} />}
+            {sheet && <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: Colors.lineStrong }} />}
             <Row style={{ alignItems: 'flex-start', gap: Spacing.three }}>
               <View style={{ flex: 1, gap: 4 }}>
-                <Text variant={sheet ? 'titleLg' : 'titleMd'} style={sheet && { fontSize: 22, lineHeight: 28 }}>
+                <Text variant={sheet ? 'titleLg' : 'titleMd'} style={[{ textTransform: 'uppercase' }, sheet && { fontSize: 24, lineHeight: 30 }]}>
                   {title}
                 </Text>
                 {description && <Text muted style={{ fontSize: 13, lineHeight: 18 }}>{description}</Text>}

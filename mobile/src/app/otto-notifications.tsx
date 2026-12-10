@@ -1,6 +1,8 @@
 import { Bell, Droplet, Dumbbell, Flame, Moon, Send, Utensils, type LucideIcon } from 'lucide-react-native';
 import { SwitchRow } from '@/components/community';
+import { ScreenHeader } from '@/components/cinematic';
 import { BackBar, Group, GroupRow, SCREEN_COLUMN } from '@/components/grouped';
+import { useColors } from '@/providers/theme';
 import { Button, Page, PageSkeleton, QueryError, Text } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useOttoPlan, useSendTestPush, useUpdateOttoPreferences } from '@/hooks/queries';
@@ -19,6 +21,7 @@ const ICONS: Record<OttoNudge['kind'], LucideIcon> = { workout: Dumbbell, water:
 const hhmm = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 
 export default function OttoNotificationsScreen() {
+  const Colors = useColors();
   const plan = useOttoPlan();
   const save = useUpdateOttoPreferences();
   const test = useSendTestPush();
@@ -40,8 +43,8 @@ export default function OttoNotificationsScreen() {
   const busy = save.isPending;
 
   return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={plan.isRefetching} onRefresh={() => void plan.refetch()}>
-    <Text accessibilityRole="header" style={{ fontSize: 24, lineHeight: 30, fontWeight: '700', paddingHorizontal: Spacing.two }}>Configurações de notificações</Text>
-    <Text muted style={{ fontSize: 14, lineHeight: 20, paddingHorizontal: Spacing.two }}>
+    <ScreenHeader title="Configurações" eyebrow="Lembretes do Otto" />
+    <Text style={{ fontSize: 14, lineHeight: 21, paddingHorizontal: Spacing.two }} color={Colors.inkBody}>
       O Otto olha o seu dia (plano, treinos, água, refeições) e só avisa quando faz diferença. Registrou? O lembrete some.
     </Text>
     <Group>
@@ -66,7 +69,7 @@ export default function OttoNotificationsScreen() {
           ? 'Entregues por push: chegam mesmo com o app fechado.'
           : 'Agendadas neste aparelho e atualizadas sempre que você abre o app.'}
       </Text>
-      <Button title="Enviar notificação de teste" variant="soft" icon={Send} loading={test.isPending} onPress={sendTest} />
+      <Button title="Enviar notificação de teste" variant="outline" icon={Send} loading={test.isPending} onPress={sendTest} />
     </>}
   </Page>;
 }

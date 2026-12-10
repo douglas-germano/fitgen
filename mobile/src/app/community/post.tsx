@@ -112,7 +112,7 @@ export default function PostScreen() {
           <Button size="lg" icon={Send} title="Publicar" disabled={!canPublish} loading={create.isPending} onPress={publish} />
         </>
       }>
-      <Text accessibilityRole="header" style={{ fontSize: 24, lineHeight: 30, fontWeight: '700', paddingHorizontal: Spacing.two }}>Nova publicação</Text>
+      <Text accessibilityRole="header" font="display" style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', textTransform: 'uppercase', paddingHorizontal: Spacing.two }}>Nova publicação</Text>
       {/* Author */}
       <Row style={{ gap: Spacing.three }}>
         <Avatar name={profile.data?.name} uri={profile.data?.profile_picture} size={44} />

@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
-import { Mail } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { BadgeIcon, Button, Input, LinkText, Page, Row, Text, TopBar } from '@/components/ui';
+import { BadgeIcon, Button, Input, LinkText, Page, Row, Text } from '@/components/ui';
+import { Mail } from 'lucide-react-native';
+import { AuthTitle } from '@/components/cinematic';
+import { BackBar } from '@/components/grouped';
 import { Radius, Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
 import { api, errorMessage } from '@/lib/api';
@@ -34,7 +36,7 @@ export default function ForgotPasswordScreen() {
   return (
     <Page
       tab={false}
-      topBar={<TopBar title="Recuperar Senha" back />}
+      topBar={<BackBar />}
       footer={
         <Row style={{ justifyContent: 'center', gap: 4 }}>
           <Text muted>Lembrou a senha?</Text>
@@ -42,10 +44,7 @@ export default function ForgotPasswordScreen() {
         </Row>
       }>
       <View style={{ gap: Spacing.four, paddingTop: Spacing.six }}>
-        <BadgeIcon icon={Mail} size={44} />
-        <Text variant="display" accessibilityRole="header">
-          Esqueceu a senha?
-        </Text>
+        <AuthTitle eyebrow="Recuperar acesso" title="Esqueceu a senha?" />
         <Text muted style={{ fontSize: 15, lineHeight: 22 }}>
           Informe seu email e enviaremos um link para criar uma nova senha.
         </Text>

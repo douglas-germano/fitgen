@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "fitgen",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "ios": {
       "bundleIdentifier": "com.douglas.fitgen",
       "supportsTablet": false,
@@ -109,12 +109,12 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#ffffff",
+          "backgroundColor": "#0a0908",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 140,
           "dark": {
             "image": "./assets/images/splash-icon.png",
-            "backgroundColor": "#111416"
+            "backgroundColor": "#0a0908"
           }
         }
       ],

@@ -181,8 +181,8 @@ function CoachChat() {
                 <Animated.View entering={fresh && !reducedMotion ? FadeIn.duration(Motion.message) : undefined}
                   style={{ flexDirection: 'row', justifyContent: mine ? 'flex-end' : 'flex-start', alignItems: 'flex-end', gap: Spacing.two }}>
                   {!mine && <OttoAvatar />}
-                  <View style={{ flexShrink: 1, maxWidth: '86%', backgroundColor: mine ? Colors.surfaceInverse : Colors.surfaceSunken, borderRadius: 20, borderBottomRightRadius: mine ? 6 : 20, borderBottomLeftRadius: mine ? 20 : 6, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three }}>
-                    {mine ? <Text color={Colors.onInverse} style={{ fontSize: 15, lineHeight: 22 }} selectable>{item.content}</Text> : <Markdown content={item.content} />}
+                  <View style={{ flexShrink: 1, maxWidth: '86%', backgroundColor: mine ? Colors.volt : Colors.surfaceSunken, borderWidth: mine ? 0 : 1, borderColor: Colors.line, borderRadius: 20, borderBottomRightRadius: mine ? 6 : 20, borderBottomLeftRadius: mine ? 20 : 6, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three }}>
+                    {mine ? <Text color={Colors.onVolt} style={{ fontSize: 15, lineHeight: 22 }} selectable>{item.content}</Text> : <Markdown content={item.content} />}
                   </View>
                   {mine && <Avatar size={28} name={profile?.name} uri={profile?.profile_picture} />}
                 </Animated.View>
@@ -194,7 +194,7 @@ function CoachChat() {
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.two, paddingHorizontal: Spacing.five, paddingBottom: Spacing.two, zIndex: 2 }}>
             <OttoArrival size={38} variant="chat" />
             <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(360).delay(OTTO_GREETING_DELAY)}
-              style={{ flexShrink: 1, backgroundColor: Colors.surfaceSunken, borderRadius: 20, borderBottomLeftRadius: 6, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three }}>
+              style={{ flexShrink: 1, backgroundColor: Colors.surfaceSunken, borderWidth: 1, borderColor: Colors.line, borderRadius: 20, borderBottomLeftRadius: 6, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three }}>
               <Text>Como posso te ajudar hoje?</Text>
             </Animated.View>
           </View>
@@ -211,8 +211,8 @@ function CoachChat() {
                 }
                 void send(prompt.message);
               }} disabled={sending || isLoading} accessibilityRole="button"
-                style={({ pressed }) => ({ flex: 1, minHeight: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.two, backgroundColor: pressed ? Colors.line : Colors.surfaceChip, opacity: sending ? 0.6 : 1 })}>
-                <Text variant="label" muted numberOfLines={1} adjustsFontSizeToFit>{prompt.label}</Text>
+                style={({ pressed }) => ({ flex: 1, minHeight: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.two, borderWidth: 1, borderColor: Colors.lineStrong, backgroundColor: pressed ? Colors.surfaceChip : Colors.surfaceSunken, opacity: sending ? 0.6 : 1 })}>
+                <Text variant="label" numberOfLines={1} adjustsFontSizeToFit>{prompt.label}</Text>
               </Pressable>
             ))}
           </Row>
@@ -233,8 +233,8 @@ function CoachChat() {
           )}
           <Row style={{ gap: Spacing.two, alignItems: 'flex-end' }}>
             <TextInput ref={inputRef} onFocus={() => { openedKeyboard.current = true; }} value={input} onChangeText={setInput} placeholder="Pergunte sobre treino ou dieta…" placeholderTextColor={Colors.inkMuted}
-              selectionColor={Colors.ink} cursorColor={Colors.ink} multiline accessibilityLabel="Mensagem para o Otto"
-              style={{ flex: 1, minHeight: 52, maxHeight: 120, backgroundColor: Colors.surfaceChip, color: Colors.ink, borderRadius: 26, paddingHorizontal: Spacing.five, paddingTop: 15, paddingBottom: 15, fontSize: 15, fontFamily: fontFor(400) }} />
+              selectionColor={Colors.volt} cursorColor={Colors.volt} multiline accessibilityLabel="Mensagem para o Otto"
+              style={{ flex: 1, minHeight: 52, maxHeight: 120, backgroundColor: Colors.surfaceSunken, borderWidth: 1, borderColor: Colors.lineStrong, color: Colors.ink, borderRadius: 26, paddingHorizontal: Spacing.five, paddingTop: 15, paddingBottom: 15, fontSize: 15, fontFamily: fontFor(400) }} />
             <IconButton icon={ArrowUpRight} label="Enviar mensagem" variant="volt" size="xl" onPress={() => send()} disabled={!canSend} loading={sending} />
           </Row>
         </View>

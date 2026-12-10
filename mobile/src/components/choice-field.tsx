@@ -20,7 +20,7 @@ export function ChoiceField<T extends string>({ label, options, value, onChange 
           const selected = Array.isArray(value) ? value.includes(option.value) : value === option.value;
           return (
             <Pressable key={option.value} onPress={() => onChange(option.value)} accessibilityRole="button" accessibilityState={{ selected }}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, paddingVertical: 10, borderRadius: Radius.md, backgroundColor: selected ? (pressed ? Colors.voltStrong : Colors.volt) : Colors.surfaceChip })}>
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 16, paddingVertical: 8, borderRadius: Radius.full, borderWidth: selected ? 0 : 1, borderColor: Colors.lineStrong, backgroundColor: selected ? (pressed ? Colors.voltStrong : Colors.volt) : pressed ? Colors.surfaceChip : Colors.surfaceSunken })}>
               {selected && <Check size={14} color={Colors.onVolt} />}
               <Text variant="label" color={selected ? Colors.onVolt : Colors.ink}>{option.label}</Text>
             </Pressable>

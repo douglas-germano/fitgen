@@ -1,18 +1,19 @@
 import { AppAlert } from '@/lib/feedback';
-import { QueryError, Button, Dialog, ListItem, Page, PageSkeleton, Row, Text, type DialogHandle } from '@/components/ui';
+import { QueryError, Button, Dialog, IconButton, ListItem, Page, PageSkeleton, TopBar, type DialogHandle } from '@/components/ui';
 import { router, useFocusEffect } from 'expo-router';
-import { BookOpen, Check, ClipboardList, Dumbbell, History, Moon, Play, Route, Sparkles, Timer } from 'lucide-react-native';
+import { BookOpen, ClipboardList, Dumbbell, History, Map as MapIcon, Moon, Play, Route, Sparkles } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
-import { Pressable, useWindowDimensions, View } from 'react-native';
+import { View } from 'react-native';
 
 import { ActionMenu, FAB_CLEARANCE, FloatingAddButton } from '@/components/action-menu';
-import { OutdoorCard, RecordsCard } from '@/components/workout-cards';
-import { Group, GroupRow, GROUP_RADIUS, HeaderCard, SCREEN_COLUMN } from '@/components/grouped';
-import { Radius, Spacing } from '@/constants/theme';
-import { useColors } from '@/providers/theme';
-import { useActiveSession, useActiveWorkoutPlan, useGenerateWorkout, useStreaks, useWorkoutHistory } from '@/hooks/queries';
+import { coverFor, MetricRow, PhotoCard } from '@/components/cinematic';
+import { RecordsCard } from '@/components/workout-cards';
+import { Group, GroupRow, GroupTitle, SCREEN_COLUMN } from '@/components/grouped';
+import { Spacing } from '@/constants/theme';
+import { useActiveSession, useActiveWorkoutPlan, useGenerateWorkout, useRecentRecords, useStreaks, useWorkoutHistory } from '@/hooks/queries';
 import { errorMessage, isPremiumRequired } from '@/lib/api';
 import {
+  formatDayMonth,
   isSameDay,
   nextWorkout,
   relativeDayLabel,
@@ -23,21 +24,15 @@ import {
   workoutMinutes,
   workoutTitle,
   DAY_LABELS,
-  WEEKDAY_LONG,
-  type WeekCell,
 } from '@/lib/workout';
 import type { WorkoutDay, WorkoutPlan } from '@/types/api';
 import { usePremium } from '@/hooks/use-premium';
-import { ExerciseThumbnail } from '@/components/exercise-thumbnail';
 
 export default function WorkoutsScreen() {
-  const Colors = useColors();
-  const { width } = useWindowDimensions();
-  // Leave room for both the page gutters and the workout card padding.
-  const thumbSize = Math.min(56, Math.floor((width - (Spacing.five + Spacing.four) * 2 - Spacing.two * 5) / 6));
   const { plan, isLoading, refetch, error } = useActiveWorkoutPlan();
   const history = useWorkoutHistory();
   const active = useActiveSession();
+  const recent = useRecentRecords();
   const streak = useStreaks().data?.workout_streak ?? 0;
   const generate = useGenerateWorkout();
   const { locked, requirePremium } = usePremium();
@@ -65,9 +60,9 @@ export default function WorkoutsScreen() {
       ],
     );
 
-  if (isLoading || history.isLoading) return <PageSkeleton title="Meus Treinos" />;
+  if (isLoading || history.isLoading) return <PageSkeleton title="Treino" />;
 
-  if (error || history.error) return <QueryError title="Meus Treinos" tab error={error ?? history.error} onRetry={() => { refetch(); history.refetch(); }} />;
+  if (error || history.error) return <QueryError title="Treino" tab error={error ?? history.error} onRetry={() => { refetch(); history.refetch(); }} />;
 
   const today = todaysWorkout(plan);
   const sessions = history.data ?? [];
@@ -92,127 +87,104 @@ export default function WorkoutsScreen() {
   // The session is re-fetched whenever the tab regains focus, so the snapshot is fresh enough.
   const activeMinutes = activeSession ? Math.floor(activeSession.elapsed_seconds / 60) : 0;
 
-  const todayLabel = WEEKDAY_LONG[new Date().getDay()];
+
+  const doneByDay = new Map(cells.filter((c) => c.day).map((c) => [c.day!.id, c.done]));
+  const records = recent.data?.length ?? 0;
+  const planned = cells.filter((c) => c.day).length;
+  const trained = cells.filter((c) => c.done).length;
+  const todayDone = !!(today && todaySession) && activeSession?.workout_day_id !== today?.id;
+  const todayActive = !!today && activeSession?.workout_day_id === today.id;
 
   return (
     <View style={{ flex: 1 }}>
     <Page
       tab
+      topBar={<TopBar title="Treino" action={<IconButton icon={History} label="Histórico" onPress={() => router.push('/workout/history')} />} />}
       // Room for the floating "+" so it never covers the last group.
-      contentStyle={{ ...SCREEN_COLUMN, paddingBottom: FAB_CLEARANCE }}
+      contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.five, paddingBottom: FAB_CLEARANCE }}
       refreshing={history.isRefetching}
       onRefresh={() => {
         refetch();
         history.refetch();
         active.refetch();
+        recent.refetch();
       }}>
-      {plan && <WeekStrip cells={cells} streak={streak} />}
-
-      {/* A session left in progress: one clear way back into it. */}
-      {activeSession && (
-        <Pressable
-          onPress={resume}
-          accessibilityRole="button"
-          accessibilityLabel={`Treino em andamento há ${activeMinutes} minutos. Retomar`}
-          style={({ pressed }) => ({
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: Spacing.three,
-            padding: Spacing.four,
-            borderRadius: GROUP_RADIUS,
-            borderCurve: 'continuous',
-            backgroundColor: pressed ? Colors.voltStrong : Colors.volt,
-          })}>
-          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.onVolt, alignItems: 'center', justifyContent: 'center' }}>
-            <Timer size={20} color={Colors.volt} />
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text variant="titleSm" color={Colors.onVolt}>Treino em andamento</Text>
-            <Text variant="caption" color="rgba(17,18,20,0.75)">
-              {activeMinutes < 1 ? 'Iniciado agora' : `Iniciado há ${activeMinutes} min`} · toque para retomar
-            </Text>
-          </View>
-          <Play size={20} color={Colors.onVolt} fill={Colors.onVolt} />
-        </Pressable>
-      )}
-
       {!plan ? (
-        <HeaderCard title="Nenhum plano ativo">
-          <View style={{ paddingHorizontal: Spacing.four, paddingBottom: Spacing.four, gap: Spacing.three }}>
-            <Text muted>O Otto pode criar um plano personalizado para você agora mesmo.</Text>
-            <Button size="lg" icon={Sparkles} title="Gerar plano" onPress={confirmGenerate} loading={generate.isPending} />
-          </View>
-        </HeaderCard>
+        <View style={{ gap: Spacing.four }}>
+          <PhotoCard title="Nenhum plano ativo" category="Coach IA" caption="O Otto cria um plano a partir do seu objetivo e dos dias que você tem livres."
+            meta="Leva 1 minuto" badge="Novo" live={false} icon={Sparkles} bookmark={false} />
+          <Button size="lg" icon={Sparkles} title={generate.isPending ? 'Gerando…' : 'Gerar plano com IA'} onPress={confirmGenerate} loading={generate.isPending} />
+        </View>
       ) : (
-        <HeaderCard title="Treino de hoje" value={todayLabel}>
-          <View style={{ paddingHorizontal: Spacing.four, paddingBottom: Spacing.four, gap: Spacing.four }}>
-            {today && todaySession ? (
-              <>
-                {/* Already trained today. */}
-                <View style={{ gap: 2 }}>
-                  <Row style={{ gap: Spacing.two }}>
-                    <Check size={20} strokeWidth={2.5} color={Colors.voltInk} />
-                    <Text style={{ fontSize: 20, lineHeight: 26, fontWeight: '700', flexShrink: 1 }}>{workoutTitle(today)}</Text>
-                  </Row>
-                  <Text muted style={{ fontSize: 13 }}>
-                    Concluído · {Math.max(1, Math.round(todaySession.duration_seconds / 60))} min
-                    {todaySession.calories ? ` · ${Math.round(todaySession.calories)} kcal` : ''} · bom trabalho!
-                  </Text>
-                </View>
-                <Button size="lg" variant="soft" title="Escolher outro treino" onPress={() => setPickerOpen(true)} />
-              </>
-            ) : today ? (
-              <>
-                <View style={{ gap: 2 }}>
-                  <Text style={{ fontSize: 20, lineHeight: 26, fontWeight: '700' }}>{workoutTitle(today)}</Text>
-                  <Text muted style={{ fontSize: 13 }}>
-                    {today.exercises.length} {today.exercises.length === 1 ? 'exercício' : 'exercícios'} · {workoutMinutes(today)} min
-                  </Text>
-                </View>
-                {/* A strip of exercise images instead of a text list: the full list is one tap away. */}
-                <Row style={{ gap: Spacing.two }}>
-                  {today.exercises.slice(0, today.exercises.length > 6 ? 5 : 6).map((ex) => (
-                    <ExerciseThumbnail key={ex.id} exercise={ex} size={thumbSize} />
-                  ))}
-                  {today.exercises.length > 6 && (
-                    <View style={{ width: thumbSize, height: thumbSize, borderRadius: Radius.sm, borderCurve: 'continuous', backgroundColor: Colors.surfaceChip, alignItems: 'center', justifyContent: 'center' }}>
-                      <Text variant="titleSm" muted>+{today.exercises.length - 5}</Text>
-                    </View>
-                  )}
-                </Row>
-                {!activeSession && <Button size="lg" icon={Play} title="Ver treino" onPress={() => start(today)} />}
-              </>
-            ) : (
-              <>
-                {/* Rest day: say what comes next instead of leaving a dead end. */}
-                <View style={{ gap: 2 }}>
-                  <Row style={{ gap: Spacing.two }}>
-                    <Moon size={20} color={Colors.ink} />
-                    <Text style={{ fontSize: 20, lineHeight: 26, fontWeight: '700' }}>Dia de descanso</Text>
-                  </Row>
-                  <Text muted style={{ fontSize: 13 }}>
-                    {next ? `Próximo: ${relativeDayLabel(next.date).toLowerCase()} · ${workoutTitle(next.day)}` : 'Aproveite para recuperar suas energias.'}
-                  </Text>
-                </View>
-                <Button size="lg" variant="soft" title="Treinar mesmo assim" onPress={() => setPickerOpen(true)} />
-              </>
-            )}
+        <>
+          {/* Today's workout: one photo card and one call to action. */}
+          {today ? (
+            <View style={{ gap: Spacing.three }}>
+              <PhotoCard title={workoutTitle(today)} category={capitalize(today.focus ?? 'Treino de hoje')}
+                caption={today.exercises.slice(0, 3).map((e) => e.name).join(', ')}
+                meta={todayDone && todaySession
+                  ? `Concluído · ${Math.max(1, Math.round(todaySession.duration_seconds / 60))} min${todaySession.calories ? ` · ${Math.round(todaySession.calories)} kcal` : ''}`
+                  : `${today.exercises.length} exercícios · ${workoutMinutes(today)} min`}
+                badge={todayDone ? 'Concluído' : todayActive ? 'Em andamento' : 'Próximo'} live={!todayDone}
+                cover={coverFor(today)} bookmark={false} onPress={() => router.push({ pathname: '/workout/[id]', params: { id: plan.id, day: today.id } })} />
+              {todayDone
+                ? <Button size="lg" variant="outline" title="Escolher outro treino" onPress={() => setPickerOpen(true)} />
+                : <Button size="lg" icon={Play} title={todayActive ? 'Retomar treino' : 'Começar treino'} onPress={todayActive ? resume : () => start(today)} />}
+            </View>
+          ) : (
+            <View style={{ gap: Spacing.three }}>
+              <PhotoCard title="Descanso" category="Recuperação"
+                caption={next ? `Próximo: ${relativeDayLabel(next.date).toLowerCase()} · ${workoutTitle(next.day)}` : 'Aproveite para recuperar.'}
+                meta={formatDayMonth(new Date(), false)} badge="Hoje" live={false} icon={Moon} bookmark={false} />
+              <Button size="lg" variant="outline" title="Treinar mesmo assim" onPress={() => setPickerOpen(true)} />
+            </View>
+          )}
+
+          <MetricRow items={[
+            { value: String(trained), unit: planned ? `de ${planned}` : undefined, label: 'Treinos na semana', onPress: () => router.push('/workout/history') },
+            { value: String(streak), unit: streak === 1 ? 'dia' : 'dias', label: 'Sequência' },
+            { value: String(records), label: 'Recordes recentes' },
+          ]} />
+
+          {/* A session left open on another day: one clear way back into it. */}
+          {activeSession && !todayActive && (
+            <Button size="lg" variant="outline" icon={Play}
+              title={`Retomar treino · ${activeMinutes < 1 ? 'iniciado agora' : `há ${activeMinutes} min`}`} onPress={resume} />
+          )}
+
+          <View style={{ gap: Spacing.three }}>
+            <GroupTitle title="Plano da semana" action="Editar" onAction={() => router.push(`/workout/${plan.id}`)} />
+            {sortedDays(plan).map((day) => {
+              const isToday = day.id === today?.id;
+              const done = doneByDay.get(day.id) ?? false;
+              return (
+                <PhotoCard key={day.id} title={workoutTitle(day)} category={DAY_LABELS[day.day_of_week] ?? 'Treino'}
+                  caption={day.exercises.slice(0, 3).map((e) => e.name).join(', ')}
+                  meta={`${day.exercises.length} exercícios · ${workoutMinutes(day)} min`}
+                  badge={done ? 'Feito' : isToday ? 'Hoje' : undefined} live={isToday && !done}
+                  cover={coverFor(day)} bookmark={false} onPress={() => router.push({ pathname: '/workout/[id]', params: { id: plan.id, day: day.id } })} />
+              );
+            })}
           </View>
-        </HeaderCard>
+        </>
       )}
 
-      <OutdoorCard last={lastOutdoor} />
       <RecordsCard />
 
       <Group title="Mais">
+        <GroupRow icon={Route} title="Gravar atividade ao ar livre" caption="Corrida, caminhada e pedal com GPS" onPress={() => router.push('/outdoor')} />
+        {lastOutdoor ? <GroupRow icon={MapIcon} title="Última atividade ao ar livre" caption={`${Math.max(1, Math.round(lastOutdoor.duration_seconds / 60))} min · ${formatDayMonth(lastOutdoor.started_at, false)}`}
+          onPress={() => router.push({ pathname: '/outdoor/[id]', params: { id: lastOutdoor.id } })} /> : null}
+        <GroupRow icon={BookOpen} title="Biblioteca de exercícios" caption="Como fazer, dicas e erros comuns" onPress={() => router.push('/exercises')} />
         {plan ? (
           <GroupRow icon={ClipboardList} title="Plano de treino" caption={plan.name} captionLines={1}
             value={weeks === null ? `${plan.days?.length ?? 0}× por semana` : `${weeks + 1}ª semana`}
             onPress={() => router.push(`/workout/${plan.id}`)} />
         ) : null}
-        <GroupRow icon={History} title="Histórico de treinos" onPress={() => router.push('/workout/history')} />
-        <GroupRow icon={BookOpen} title="Biblioteca de exercícios" onPress={() => router.push('/exercises')} />
       </Group>
+
+      {plan && <Button size="lg" variant="outline" icon={Sparkles} title={generate.isPending ? 'Gerando novo plano…' : 'Gerar novo plano com IA'}
+        loading={generate.isPending} onPress={confirmGenerate} />}
     </Page>
     <FloatingAddButton
       tone="neutral"
@@ -267,60 +239,6 @@ export default function WorkoutsScreen() {
   );
 }
 
-/** Monday → Sunday: trained (volt check), planned (dumbbell), rest (dash). Today is outlined. */
-function WeekStrip({ cells, streak }: { cells: WeekCell[]; streak: number }) {
-  const Colors = useColors();
-  const { width, fontScale } = useWindowDimensions();
-  const wrap = width / Math.max(1, fontScale) < 266;
-  const planned = cells.filter((c) => c.day).length;
-  const trained = cells.filter((c) => c.done).length;
-  const summary = [streak > 1 ? `${streak} dias seguidos` : null, `${trained} de ${planned} ${planned === 1 ? 'treino' : 'treinos'}`].filter(Boolean).join(' · ');
-  return (
-    <HeaderCard title="Esta semana" value={summary} onPress={() => router.push('/workout/history')}>
-      <View style={{ paddingHorizontal: Spacing.three, paddingBottom: Spacing.four }}>
-      <Row style={{ gap: Spacing.one, flexWrap: wrap ? 'wrap' : 'nowrap' }}>
-        {cells.map((c) => {
-          const state = c.done ? 'concluído' : c.day ? 'treino planejado' : 'descanso';
-          return (
-            <View
-              key={c.date.toISOString()}
-              accessible
-              accessibilityLabel={`${WEEKDAY_LONG[c.date.getDay()]}${c.today ? ', hoje' : ''}: ${state}${c.day ? `, ${workoutTitle(c.day)}` : ''}`}
-              style={{ flex: wrap ? undefined : 1, flexBasis: wrap ? '23%' : undefined, alignItems: 'center', gap: Spacing.two }}>
-              <Text variant="caption" color={c.today ? Colors.ink : Colors.inkMuted} style={c.today && { fontWeight: '700' }}>
-                {c.weekday}
-              </Text>
-              <View
-                style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: 15,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: c.done ? Colors.voltSoft : c.day ? Colors.surfaceChip : 'transparent',
-                  borderWidth: c.today ? 2 : 0,
-                  borderColor: Colors.ink,
-                }}>
-                {c.done ? (
-                  <Check size={16} strokeWidth={2.5} color={Colors.voltInk} />
-                ) : c.day ? (
-                  <Dumbbell size={16} color={c.today ? Colors.ink : Colors.inkMuted} />
-                ) : (
-                  <Text variant="caption">–</Text>
-                )}
-              </View>
-              <Text variant="caption">
-                {c.date.getDate()}
-              </Text>
-            </View>
-          );
-        })}
-      </Row>
-      </View>
-    </HeaderCard>
-  );
-}
-
 /** Bottom sheet to train a day other than today's. */
 function WorkoutPicker({ plan, disabled, onClose, onPick }: {
   plan: WorkoutPlan;
@@ -351,3 +269,5 @@ function WorkoutPicker({ plan, disabled, onClose, onPick }: {
     </Dialog>
   );
 }
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

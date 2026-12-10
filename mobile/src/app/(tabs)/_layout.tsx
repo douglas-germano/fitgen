@@ -4,7 +4,7 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { useColors } from '@/providers/theme';
 
 /**
- * Native tab bar — kept native on purpose, tinted with the Volt Fit palette.
+ * Native tab bar — kept native on purpose, tinted with the Cinematic palette.
  * Icons identify each destination: home, training, community, meals and progress.
  */
 export default function TabsLayout() {
@@ -37,8 +37,8 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Icon sf="fork.knife" md="restaurant" />
       </NativeTabs.Trigger>
 
-      <NativeTabs.Trigger disableAutomaticContentInsets name="metrics" accessibilityLabel="Medidas">
-        <NativeTabs.Trigger.Label hidden>Medidas</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger disableAutomaticContentInsets name="metrics" accessibilityLabel="Progresso">
+        <NativeTabs.Trigger.Label hidden>Progresso</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="chart.xyaxis.line" md="monitoring" />
       </NativeTabs.Trigger>
     </NativeTabs>

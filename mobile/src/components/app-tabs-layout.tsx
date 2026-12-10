@@ -9,7 +9,7 @@ const tabs: AppTab[] = [
   { name: 'workouts', title: 'Treino', Icon: Dumbbell },
   { name: 'social', title: 'Comunidade', Icon: UsersRound },
   { name: 'diet', title: 'Dieta', Icon: Utensils },
-  { name: 'metrics', title: 'Medidas', Icon: ChartNoAxesCombined },
+  { name: 'metrics', title: 'Progresso', Icon: ChartNoAxesCombined },
 ];
 
 export default function TabsLayout() {

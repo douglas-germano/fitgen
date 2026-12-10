@@ -48,7 +48,7 @@ export default function CreateChallenge() {
   return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN}
     footer={<Button size="lg" title="Criar desafio" disabled={!valid} loading={create.isPending} onPress={submit} />}>
     <View style={{ gap: 2, paddingHorizontal: Spacing.two }}>
-      <Text accessibilityRole="header" style={{ fontSize: 24, lineHeight: 30, fontWeight: '700' }}>Novo desafio</Text>
+      <Text accessibilityRole="header" font="display" style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', textTransform: 'uppercase' }}>Novo desafio</Text>
       <Text muted style={{ fontSize: 13 }}>O progresso é atualizado pelos registros do FitGen, e quem participa vê o progresso dos outros.</Text>
     </View>
 

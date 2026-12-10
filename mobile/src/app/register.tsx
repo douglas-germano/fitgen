@@ -1,17 +1,20 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { UserPlus } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { track } from '@/lib/analytics';
 import { SocialSignIn } from '@/components/social-sign-in';
-import { BadgeIcon, Button, Input, LinkText, Page, Text, TopBar } from '@/components/ui';
+import { Button, Input, LinkText, Page, Text } from '@/components/ui';
+import { AuthTitle } from '@/components/cinematic';
+import { BackBar } from '@/components/grouped';
+import { useColors } from '@/providers/theme';
 import { Spacing } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
 import { passwordError, validEmail } from '@/lib/forms';
 import { useAuth } from '@/providers/auth';
 
 export default function RegisterScreen() {
+  const Colors = useColors();
   const { signIn } = useAuth();
   const { ref } = useLocalSearchParams<{ ref?: string }>();
   const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', confirm: '', referral: ref ?? '' });
@@ -38,10 +41,9 @@ export default function RegisterScreen() {
   };
 
   return (
-    <Page topBar={<TopBar title="Criar conta" back />}>
+    <Page topBar={<BackBar />}>
       <View style={{ gap: Spacing.three }}>
-        <BadgeIcon icon={UserPlus} size={48} />
-        <Text variant="display">Vamos começar.</Text>
+        <AuthTitle eyebrow="Vamos começar" title="Criar conta" />
         <Text muted>Crie sua conta e configure seus objetivos de treino e alimentação.</Text>
       </View>
       <Input label="Nome completo" value={form.name} onChangeText={(v) => change('name', v)} autoComplete="name" editable={!created} />
@@ -51,7 +53,7 @@ export default function RegisterScreen() {
       <Text variant="caption">Pelo menos 8 caracteres, com maiúscula, minúscula e número.</Text>
       <Input label="Confirmar senha" value={form.confirm} onChangeText={(v) => change('confirm', v)} secureTextEntry autoCapitalize="none" autoCorrect={false} />
       <Input label="Código de indicação (opcional)" value={form.referral} onChangeText={(v) => change('referral', v)} autoCapitalize="characters" autoCorrect={false} maxLength={24} editable={!created} />
-      {!!error && <Text accessibilityRole="alert">{error}</Text>}
+      {!!error && <Text accessibilityRole="alert" color={Colors.danger}>{error}</Text>}
       {created && <Text muted>Conta criada. Entre com sua senha para continuar.</Text>}
       <Button size="lg" title={created ? 'Entrar na conta' : 'Criar conta'} onPress={submit} loading={busy} />
       {!created && <SocialSignIn referralCode={form.referral.trim()} />}

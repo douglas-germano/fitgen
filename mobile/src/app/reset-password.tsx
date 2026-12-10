@@ -1,7 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
-import { Button, Input, Page, Text, TopBar } from '@/components/ui';
+import { Button, Input, Page, Text } from '@/components/ui';
+import { AuthTitle } from '@/components/cinematic';
+import { BackBar } from '@/components/grouped';
 import { api, errorMessage } from '@/lib/api';
 import { passwordError } from '@/lib/forms';
 
@@ -22,8 +24,8 @@ export default function ResetPasswordScreen() {
     finally { setBusy(false); }
   };
   return (
-    <Page topBar={<TopBar title="Nova senha" back />}>
-      <Text variant="display">{done ? 'Senha alterada.' : 'Crie sua nova senha.'}</Text>
+    <Page topBar={<BackBar />}>
+      <AuthTitle eyebrow="Recuperar acesso" title={done ? 'Senha alterada' : 'Nova senha'} />
       {done ? <Button title="Entrar" onPress={() => router.replace('/login')} /> : !token ? <>
         <Text muted>Abra o link recebido por email. Se o link expirou, solicite outro.</Text>
         <Button title="Solicitar novo link" onPress={() => router.replace('/forgot-password')} />

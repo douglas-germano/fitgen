@@ -1,73 +1,98 @@
-import { QueryError, Chips, Page, PageSkeleton } from '@/components/ui';
+import { QueryError, Page, PageSkeleton, Text, TopBar } from '@/components/ui';
 import { router } from 'expo-router';
-import { CalendarDays, Clock, Dumbbell, Flame, Route } from 'lucide-react-native';
-import { useState } from 'react';
+import { CalendarDays } from 'lucide-react-native';
+import { View } from 'react-native';
 
-import { BackBar, Group, GroupRow, SCREEN_COLUMN, Tile, TileColors, TileRow } from '@/components/grouped';
+import { coverForText, MetricRow, PlanRow } from '@/components/cinematic';
+import { Group, GroupRow, SCREEN_COLUMN } from '@/components/grouped';
+import { Radius, Spacing } from '@/constants/theme';
 import { useWorkoutHistory } from '@/hooks/queries';
-import { distanceLabel, elapsedLabel } from '@/lib/outdoor';
-import { formatDayMonth, formatInt, WEEKDAY_SHORT } from '@/lib/workout';
+import { distanceLabel } from '@/lib/outdoor';
+import { formatDayMonth, isSameDay, WEEKDAY_LONG } from '@/lib/workout';
+import { useColors } from '@/providers/theme';
+import type { ExerciseSessionSummary } from '@/types/api';
 
-type Range = '7' | '30' | '90';
+const DAY = 86400_000;
+const minutesOf = (seconds: number) => Math.max(1, Math.round(seconds / 60));
 
+/** Monday 00:00 of the week a date falls in. */
+function weekStart(d: Date) {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+}
+
+function weekTitle(start: Date) {
+  const current = weekStart(new Date());
+  if (start.getTime() === current.getTime()) return 'Esta semana';
+  if (start.getTime() === current.getTime() - 7 * DAY) return 'Semana passada';
+  return `Semana de ${formatDayMonth(start, false)}`;
+}
+
+function relativeDay(d: Date) {
+  const now = new Date();
+  if (isSameDay(d, now)) return 'Hoje';
+  if (isSameDay(d, new Date(now.getTime() - DAY))) return 'Ontem';
+  return WEEKDAY_LONG[d.getDay()];
+}
+
+/** Workout history in the iPhone layout: this month's numbers, then sessions grouped by week as photo rows. */
 export default function WorkoutHistoryScreen() {
+  const Colors = useColors();
   const { data = [], isLoading, refetch, isRefetching, error } = useWorkoutHistory();
-  const [range, setRange] = useState<Range>('30');
 
   if (isLoading) return <PageSkeleton title="Histórico" back tab={false} />;
-
   if (error) return <QueryError title="Histórico" back error={error} onRetry={refetch} />;
 
-  const days = Number(range);
-  const from = new Date();
-  from.setDate(from.getDate() - days + 1);
-  from.setHours(0, 0, 0, 0);
-  const sessions = data
-    .filter((s) => new Date(s.started_at) >= from)
-    .sort((a, b) => new Date(b.started_at).getTime() - new Date(a.started_at).getTime());
+  const sessions = [...data].sort((a, b) => b.started_at.localeCompare(a.started_at));
+  const now = new Date();
+  const month = sessions.filter((s) => { const d = new Date(s.started_at); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); });
 
-  const totalSec = sessions.reduce((s, x) => s + x.duration_seconds, 0);
-  const totalKcal = sessions.reduce((s, x) => s + (x.calories ?? 0), 0);
-  const hours = `${Math.floor(totalSec / 3600)}h${String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0')}`;
+  const weeks = new Map<number, ExerciseSessionSummary[]>();
+  for (const s of sessions) {
+    const key = weekStart(new Date(s.started_at)).getTime();
+    weeks.set(key, [...(weeks.get(key) ?? []), s]);
+  }
 
   return (
-    <Page tab={false} topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={isRefetching} onRefresh={refetch}>
-      <Chips
-        value={range}
-        onChange={setRange}
-        options={[
-          { value: '7', label: '7 dias' },
-          { value: '30', label: '30 dias' },
-          { value: '90', label: '90 dias' },
-        ]}
-      />
+    <Page tab={false} topBar={<TopBar title="Histórico" back />} contentStyle={SCREEN_COLUMN} refreshing={isRefetching} onRefresh={refetch}>
+      {sessions.length === 0 ? (
+        <Group>
+          <GroupRow icon={CalendarDays} title="Nenhum treino registrado ainda" caption="Os treinos que você concluir aparecem aqui." />
+        </Group>
+      ) : (
+        <MetricRow items={[
+          { value: String(month.length), label: 'Treinos no mês' },
+          { value: String(Math.round(month.reduce((sum, s) => sum + s.duration_seconds, 0) / 60)), unit: 'min', label: 'Tempo no mês' },
+          { value: String(sessions.length), label: 'No total' },
+        ]} />
+      )}
 
-      <TileRow>
-        <Tile icon={Dumbbell} color={TileColors.orange} title="Treinos" value={String(sessions.length)} />
-        <Tile icon={Clock} color={TileColors.blue} title="Tempo total" value={hours} />
-        <Tile icon={Flame} color={TileColors.red} title="Kcal" value={formatInt(totalKcal)} />
-      </TileRow>
-
-      <Group title={`${formatDayMonth(from, false)} a ${formatDayMonth(new Date(), false)}`}>
-        {sessions.length === 0 ? (
-          <GroupRow icon={CalendarDays} title="Nenhum treino neste período" caption="Os treinos que você concluir aparecem aqui." />
-        ) : sessions.map((s) => {
-          const d = new Date(s.started_at);
-          const when = `${WEEKDAY_SHORT[d.getDay()]}, ${formatDayMonth(d, false)} · ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
-          if (s.outdoor_type) {
-            return (
-              <GroupRow key={s.id} icon={Route} title={s.workout_name} caption={`${when} · ${elapsedLabel(s.duration_seconds)}`}
-                value={distanceLabel(s.distance_meters ?? 0)}
-                onPress={() => router.push({ pathname: '/outdoor/[id]', params: { id: s.id } })} />
-            );
-          }
-          return (
-            <GroupRow key={s.id} icon={Dumbbell} title={s.workout_name}
-              caption={[when, s.calories ? `${Math.round(s.calories)} kcal` : null, s.from_health ? `Apple Saúde · ${s.source}` : null].filter(Boolean).join(' · ')}
-              value={`${Math.round(s.duration_seconds / 60)} min`} />
-          );
-        })}
-      </Group>
+      {[...weeks.entries()].map(([start, list]) => {
+        const minutes = list.reduce((sum, s) => sum + minutesOf(s.duration_seconds), 0);
+        return (
+          <View key={start} style={{ gap: Spacing.three }}>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', paddingHorizontal: Spacing.two }}>
+              <Text font="display" accessibilityRole="header" style={{ flex: 1, fontSize: 18, lineHeight: 24, fontWeight: '600' }}>{weekTitle(new Date(start))}</Text>
+              <Text muted style={{ fontSize: 12, fontWeight: '500' }}>{list.length} {list.length === 1 ? 'treino' : 'treinos'} · {minutes} min</Text>
+            </View>
+            {list.map((s) => {
+              const d = new Date(s.started_at);
+              const details = [
+                `${relativeDay(d)} · ${formatDayMonth(d, false)}`,
+                s.outdoor_type ? distanceLabel(s.distance_meters ?? 0) : null,
+                `${minutesOf(s.duration_seconds)} min`,
+                s.calories ? `${Math.round(s.calories)} kcal` : null,
+                s.from_health ? s.source : null,
+              ].filter(Boolean).join(' · ');
+              return (
+                <View key={s.id} style={{ padding: Spacing.three, borderRadius: Radius.md, borderCurve: 'continuous', borderWidth: 1, borderColor: Colors.line, backgroundColor: Colors.surfaceSunken }}>
+                  <PlanRow title={s.workout_name} subtitle={details} cover={s.outdoor_type ? 'cardio' : coverForText(s.workout_name)}
+                    onPress={s.outdoor_type ? () => router.push({ pathname: '/outdoor/[id]', params: { id: s.id } }) : undefined} />
+                </View>
+              );
+            })}
+          </View>
+        );
+      })}
     </Page>
   );
 }

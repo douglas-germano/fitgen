@@ -3,13 +3,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { Award, BadgeCheck, Bell, Camera, ChevronLeft, ChevronRight, CircleHelp, Dumbbell, FileText, HeartPulse, History, Info, KeyRound, Mail, MessagesSquare, Ruler, ShieldCheck, SunMoon, Target, User, Users, Utensils } from 'lucide-react-native';
+import { Award, BadgeCheck, Bell, Camera, CircleHelp, Dumbbell, FileText, HeartPulse, History, Info, KeyRound, Mail, MessagesSquare, Ruler, ShieldCheck, Target, User, Users, Utensils } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, Platform, Pressable, View } from 'react-native';
 
-import { Avatar, Button, Dialog, IconButton, Input, LinkText, ListItem, Page, PageSkeleton, QueryError, Row, Text } from '@/components/ui';
+import { Avatar, Button, Dialog, Input, LinkText, ListItem, Page, PageSkeleton, QueryError, Row, Text, TopBar } from '@/components/ui';
+import { Tag } from '@/components/cinematic';
 import { Radius, Spacing } from '@/constants/theme';
-import { useAppTheme, useColors } from '@/providers/theme';
+import { useColors } from '@/providers/theme';
 import { uploadableFile } from '@/lib/upload';
 import type { Profile } from '@/types/api';
 import { useConnectHealth, useGamificationProgress, useHealthEnabled, useProfile, useStreaks } from '@/hooks/queries';
@@ -18,16 +19,12 @@ import { useHealthSync } from '@/hooks/use-health-sync';
 import { api, errorMessage } from '@/lib/api';
 import { passwordError } from '@/lib/forms';
 import { ProfileGroup, ProfileMedals, ProfileRow, ProfileTiles } from '@/components/profile-overview';
-import { ChoiceField } from '@/components/choice-field';
 import { useAuth } from '@/providers/auth';
 import { planSummary } from '@/lib/plan';
-
-const THEME_LABEL = { light: 'Claro', dark: 'Escuro', system: 'Sistema' } as const;
 
 export default function ProfileScreen() {
   const Colors = useColors();
   const { signOut } = useAuth();
-  const { preference, setPreference } = useAppTheme();
   const { data: profile, isLoading, error, refetch, isRefetching } = useProfile();
   const plan = planSummary(profile);
   const qc = useQueryClient();
@@ -35,7 +32,6 @@ export default function ProfileScreen() {
   const streaks = useStreaks();
   const [nameOpen, setNameOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
-  const [themeOpen, setThemeOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const web = Platform.OS === 'web';
@@ -67,8 +63,6 @@ export default function ProfileScreen() {
 
   const level = progress.data?.level ?? profile?.level;
   const streak = streaks.data?.workout_streak ?? 0;
-  const subtitle = [level ? `Nível ${level}` : null, streak ? `${streak} ${streak === 1 ? 'dia seguido' : 'dias seguidos'}` : null]
-    .filter(Boolean).join(' · ') || profile?.email;
 
   const confirmSignOut = () =>
     AppAlert.alert('Sair da Conta', 'Deseja encerrar sua sessão atual?', [
@@ -79,27 +73,29 @@ export default function ProfileScreen() {
     Linking.openURL('mailto:suporte@fitgen.com').catch(() => AppAlert.alert('Contato', 'Envie sua mensagem para suporte@fitgen.com.'));
 
   return (
-    <Page tab={false} topBar={
-      <Row style={{ width: '100%', maxWidth: 480, alignSelf: 'center' }}>
-        <IconButton icon={ChevronLeft} label="Voltar" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
-      </Row>
-    } refreshing={isRefetching} onRefresh={refetch}
+    <Page tab={false} topBar={<TopBar title="Perfil" back onBack={() => router.canGoBack() ? router.back() : router.replace('/')} />} refreshing={isRefetching} onRefresh={refetch}
       contentStyle={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: Spacing.four }}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Editar perfil" onPress={() => setEditOpen(true)}
-        style={({ pressed }) => ({
-          flexDirection: 'row', alignItems: 'center', gap: Spacing.four, padding: Spacing.four,
-          borderRadius: Radius.md + 4, borderCurve: 'continuous',
-          backgroundColor: pressed ? Colors.surfaceChip : Colors.surfaceSunken,
-        })}>
-        <View style={{ padding: 2, borderRadius: 40, borderWidth: 2, borderColor: Colors.ink }}>
-          <Avatar name={profile?.name} uri={profile?.profile_picture} size={56} />
+      {/* Centered avatar with an amber ring, name in Oswald and tags (iPhone profile header). */}
+      <View style={{ alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Editar perfil" onPress={() => setEditOpen(true)}
+          style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
+          <View style={{ padding: 4, borderRadius: 60, borderWidth: 2, borderColor: Colors.volt }}>
+            <Avatar name={profile?.name} uri={profile?.profile_picture} size={92} />
+          </View>
+          <View style={{ position: 'absolute', right: 0, bottom: 0, width: 30, height: 30, borderRadius: 15, borderWidth: 3, borderColor: Colors.surface, backgroundColor: Colors.volt, alignItems: 'center', justifyContent: 'center' }}>
+            <Camera size={13} color={Colors.onVolt} strokeWidth={2.4} />
+          </View>
+        </Pressable>
+        <View style={{ alignItems: 'center', gap: 4 }}>
+          <Text font="display" accessibilityRole="header" style={{ fontSize: 26, lineHeight: 32, fontWeight: '700', textTransform: 'uppercase', textAlign: 'center' }} numberOfLines={2}>{profile?.name}</Text>
+          <Text muted style={{ fontSize: 13 }} numberOfLines={1}>{profile?.email}</Text>
         </View>
-        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text style={{ fontSize: 19, lineHeight: 24, fontWeight: '600' }} numberOfLines={1}>{profile?.name}</Text>
-          {subtitle ? <Text muted style={{ fontSize: 13 }} numberOfLines={1}>{subtitle}</Text> : null}
-        </View>
-        <ChevronRight size={18} color={Colors.inkMuted} />
-      </Pressable>
+        <Row style={{ gap: Spacing.two, flexWrap: 'wrap', justifyContent: 'center' }}>
+          {level ? <Tag text={`Nível ${level}`} accent /> : null}
+          <Tag text={plan.premium ? 'Premium' : 'Gratuito'} />
+          {streak ? <Tag text={`${streak} ${streak === 1 ? 'dia seguido' : 'dias seguidos'}`} /> : null}
+        </Row>
+      </View>
 
       <ProfileTiles planTitle={plan.premium ? 'Premium' : 'Assinatura'} planCaption={plan.premium ? plan.caption : plan.title} />
       <ProfileMedals />
@@ -118,7 +114,6 @@ export default function ProfileScreen() {
         <ProfileRow icon={Mail} title="Email" value={profile?.email} />
         <ProfileRow icon={KeyRound} title="Senha" onPress={() => setPasswordOpen(true)} />
         <ProfileRow icon={Bell} title="Notificações" onPress={() => router.push('/notifications')} />
-        <ProfileRow icon={SunMoon} title="Aparência" value={THEME_LABEL[preference]} onPress={() => setThemeOpen(true)} />
         <ProfileRow icon={BadgeCheck} title="Assinatura" value={plan.premium ? 'Premium' : plan.title} onPress={() => router.push('/paywall')} />
         <ProfileRow icon={Users} title="Indique e Ganhe" onPress={() => router.push('./referrals')} />
       </ProfileGroup>
@@ -136,8 +131,8 @@ export default function ProfileScreen() {
         <Pressable accessibilityRole="button" onPress={confirmSignOut}
           style={({ pressed }) => ({
             alignSelf: 'stretch', minHeight: 52, alignItems: 'center', justifyContent: 'center',
-            borderRadius: Radius.md + 4, borderCurve: 'continuous',
-            backgroundColor: pressed ? Colors.surfaceChip : Colors.surfaceSunken,
+            borderRadius: Radius.control, borderCurve: 'continuous', borderWidth: 1, borderColor: Colors.danger,
+            backgroundColor: pressed ? Colors.dangerSoft : 'transparent',
           })}>
           <Text style={{ fontSize: 16, fontWeight: '600' }} color={Colors.danger}>Sair da conta</Text>
         </Pressable>
@@ -149,16 +144,6 @@ export default function ProfileScreen() {
           <ListItem icon={User} title="Alterar nome" caption={profile?.name} arrow onPress={() => { setEditOpen(false); setNameOpen(true); }} />
           <ListItem icon={Camera} title={uploading ? 'Enviando foto…' : 'Alterar foto'} arrow onPress={uploading ? undefined : () => { setEditOpen(false); void changePhoto(); }} />
           {!web && <ListItem icon={Target} title="Objetivos e dados físicos" arrow onPress={() => { setEditOpen(false); router.push('/profile-edit'); }} />}
-        </Dialog>
-      )}
-      {themeOpen && (
-        <Dialog visible title="Aparência" description="Em Sistema, o FitGen acompanha a aparência do dispositivo." onClose={() => setThemeOpen(false)}>
-          <ChoiceField
-            label="Tema do aplicativo"
-            value={preference}
-            options={[{ label: 'Claro', value: 'light' }, { label: 'Escuro', value: 'dark' }, { label: 'Sistema', value: 'system' }]}
-            onChange={(next) => { void setPreference(next).catch(() => AppAlert.alert('Não foi possível salvar o tema', 'A aparência foi aplicada, mas não pôde ser salva neste dispositivo.')); }}
-          />
         </Dialog>
       )}
       {nameOpen && <NameDialog current={profile?.name ?? ''} onClose={() => setNameOpen(false)} />}

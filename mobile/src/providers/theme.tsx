@@ -39,7 +39,7 @@ export function AppThemeProvider({ children }: PropsWithChildren) {
   }, []);
 
   useEffect(() => {
-    if (ready && Platform.OS !== 'web') Appearance.setColorScheme(preference === 'system' ? 'auto' : preference);
+    if (ready && Platform.OS !== 'web') Appearance.setColorScheme('dark'); // Cinematic is dark only.
   }, [preference, ready]);
 
   const scheme = resolveTheme(preference, systemScheme);

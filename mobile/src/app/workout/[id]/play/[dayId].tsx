@@ -4,13 +4,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { useKeepAwake } from 'expo-keep-awake';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowUpRight, ChevronRight, Dumbbell, Flame, Heart, Play, Plus, Timer } from 'lucide-react-native';
+import { Check, ChevronRight, Dumbbell, Play, Plus, Timer } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, Pressable, ScrollView, View } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Confetti } from '@/components/confetti';
+import { coverFor, Eyebrow, Hero, MetricRow, Photo, StatusBadge } from '@/components/cinematic';
 import { ExerciseFormSheet } from '@/components/exercise-form-sheet';
 import { ExerciseThumbnail } from '@/components/exercise-thumbnail';
 import {
@@ -18,11 +20,9 @@ import {
   EmptyState,
   IconButton,
   ListItem,
-  MetricTile,
   MoreButton,
   ProgressBar,
   QueryError,
-  Row,
   Text,
   TopBar,
 } from '@/components/ui';
@@ -36,7 +36,7 @@ import { liveActivity } from '@/lib/live-activity';
 import { saveWorkoutToHealth } from '@/lib/health';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { exerciseLine, formatInt, workoutMinutes, workoutTitle } from '@/lib/workout';
-import type { Exercise } from '@/types/api';
+import type { Exercise, WorkoutDay } from '@/types/api';
 
 /** Rough strength-training burn used for the final estimate (kcal per minute). */
 const KCAL_PER_MIN = 6;
@@ -125,6 +125,7 @@ export default function WorkoutScreen() {
   const started = !!sessionId;
   const allSets = exercises.flatMap(setsFor);
   const doneCount = allSets.filter((s) => s.done).length;
+  const exercisesDone = exercises.filter((ex) => { const sets = setsFor(ex); return sets.length > 0 && sets.every((x) => x.done); }).length;
   const selected = exercises.find((exercise) => exercise.id === selectedId);
   const nextExercise = selected && setsFor(selected).some((set) => !set.done)
     ? selected
@@ -191,7 +192,7 @@ export default function WorkoutScreen() {
 
   if (finished) {
     const fullLogs = Object.fromEntries(exercises.map((ex) => [ex.id, setsFor(ex)]));
-    return <WorkoutDone name={workoutTitle(day)} stats={finished} logs={fullLogs} />;
+    return <WorkoutDone day={day} stats={finished} logs={fullLogs} />;
   }
 
   // ---------- rest ----------
@@ -382,7 +383,7 @@ export default function WorkoutScreen() {
       {started && <KeepAwake />}
       <View style={{ paddingHorizontal: Spacing.five }}>
         <TopBar
-          title={workoutTitle(day)}
+          title="Treino"
           back={!started}
           onBack={started ? confirmLeave : undefined}
           actionWidth={started ? 92 : undefined}
@@ -408,14 +409,28 @@ export default function WorkoutScreen() {
           />
         )}
 
-        {/* Duration · volume · sets */}
-        <View style={{ gap: Spacing.three }}>
-          <Row style={{ paddingBottom: Spacing.three, borderBottomWidth: 1, borderBottomColor: Colors.line }}>
-            <Stat label={started ? 'Duração' : 'Estimada'} value={started ? clock(elapsed) : `${workoutMinutes(day)} min`} />
-            <Stat label="Volume" value={`${formatInt(volume)} kg`} />
-            <Stat label="Séries" value={started ? `${doneCount}/${allSets.length}` : String(allSets.length)} />
-          </Row>
-          {started && <ProgressBar value={progress} knob />}
+        {/* Cover photo with the day's name, then time · sets · exercises (iPhone "SessionHeader"). */}
+        <View style={{ gap: Spacing.four }}>
+          <View style={{ height: 150, borderRadius: Radius.md, borderCurve: 'continuous', overflow: 'hidden', borderWidth: 1, borderColor: Colors.line }}>
+            <Photo cover={coverFor(day)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+            <LinearGradient colors={[`${Colors.surface}e6`, `${Colors.surface}33`]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+              style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+            <View style={{ flex: 1, justifyContent: 'flex-end', padding: Spacing.four, gap: 4 }}>
+              <StatusBadge label={started ? 'Em andamento' : 'Pronto para começar'} live={started} />
+              <Text font="display" style={{ fontSize: 28, lineHeight: 34, fontWeight: '700', textTransform: 'uppercase' }} numberOfLines={2} adjustsFontSizeToFit>
+                {workoutTitle(day)}
+              </Text>
+              {day.focus ? <Text font="display" color={Colors.volt} style={{ fontSize: 15, lineHeight: 20, fontWeight: '500' }} numberOfLines={1}>{capitalize(day.focus)}</Text> : null}
+            </View>
+          </View>
+          <MetricRow items={[
+            { value: started ? clock(elapsed) : `${workoutMinutes(day)}`, unit: started ? undefined : 'min', label: started ? 'Tempo' : 'Estimado' },
+            { value: started ? String(doneCount) : String(allSets.length), unit: started ? `/${allSets.length}` : undefined, label: 'Séries' },
+            started
+              ? { value: String(exercisesDone), unit: `/${exercises.length}`, label: 'Exercícios' }
+              : { value: formatInt(volume), unit: 'kg', label: 'Volume' },
+          ]} />
+          {started && <ProgressBar value={progress} />}
         </View>
 
         {exercises.length === 0 && <EmptyState icon={Dumbbell} message="Nenhum exercício neste treino." />}
@@ -436,9 +451,18 @@ export default function WorkoutScreen() {
                   paddingRight: Spacing.four,
                   borderRadius: Radius.md,
                   borderCurve: 'continuous',
+                  borderWidth: 1,
+                  borderColor: Colors.line,
                   backgroundColor: Colors.surfaceSunken,
                 }}>
-                <ExerciseThumbnail exercise={ex} />
+                <View>
+                  <ExerciseThumbnail exercise={ex} />
+                  {complete && (
+                    <View style={{ position: 'absolute', right: -5, bottom: -5, width: 20, height: 20, borderRadius: 10, backgroundColor: Colors.volt, alignItems: 'center', justifyContent: 'center' }}>
+                      <Check size={12} strokeWidth={3.5} color={Colors.onVolt} />
+                    </View>
+                  )}
+                </View>
                 <Pressable
                   onPress={() => { setEditing(null); setSelectedId(ex.id); }}
                   accessibilityRole="button"
@@ -448,17 +472,12 @@ export default function WorkoutScreen() {
                     flex: 1, minHeight: 52, flexDirection: 'row', alignItems: 'center',
                     gap: Spacing.two, opacity: pressed ? 0.65 : 1,
                   })}>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text variant="titleSm" style={{ fontSize: 15 }} numberOfLines={2}>{ex.name}</Text>
-                    <Text variant="caption" style={{ fontSize: 12 }} numberOfLines={1}>
-                      {exerciseLine(ex)}{ex.muscle_group ? ` · ${ex.muscle_group}` : ''}
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text font="display" style={{ fontSize: 17, lineHeight: 22, fontWeight: '600' }} numberOfLines={2}>{ex.name}</Text>
+                    <Text variant="caption" style={{ fontSize: 12 }} color={complete ? Colors.volt : Colors.inkMuted} numberOfLines={1}>
+                      {started ? `${done}/${sets.length} séries · ` : ''}{exerciseLine(ex)}
                     </Text>
                   </View>
-                  {started && (
-                    <Text variant="label" color={complete ? Colors.voltInk : Colors.inkMuted} style={{ fontVariant: ['tabular-nums'], fontWeight: '700' }}>
-                      {done}/{sets.length}
-                    </Text>
-                  )}
                   <ChevronRight size={18} color={Colors.inkMuted} />
                 </Pressable>
                 {!started && <MoreButton size="sm" onPress={() => exerciseMenu(ex)} />}
@@ -518,67 +537,49 @@ export default function WorkoutScreen() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
-      <Text variant="caption" style={{ fontSize: 12 }}>{label}</Text>
-      <Text style={{ fontSize: 22, lineHeight: 28, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{value}</Text>
-    </View>
-  );
-}
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** "Treino Concluído" — shown in place of the player after finishing. */
+/** "Treino concluído" — full-bleed cover, the numbers, then history and done (iPhone "FinishedView"). */
 function WorkoutDone({
-  name,
+  day,
   stats,
   logs,
 }: {
-  name: string;
+  day: WorkoutDay;
   stats: { duration: number; calories: number };
   logs: Record<string, SetEntry[]>;
 }) {
   const Colors = useColors();
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
-  const streaks = useStreaks();
-  const streak = streaks.data?.workout_streak;
-  const all = Object.values(logs).flat();
-  const done = all.filter((s) => s.done).length;
-  const exercisesDone = Object.values(logs).filter((s) => s.some((x) => x.done)).length;
+  const streak = useStreaks().data?.workout_streak;
+  const done = Object.values(logs).flat().filter((s) => s.done).length;
 
   return (
-    <View style={{ flex: 1, backgroundColor: Colors.surface, paddingTop: insets.top, paddingBottom: insets.bottom + Spacing.three }}>
-      <ScrollView contentContainerStyle={{ padding: Spacing.five, paddingTop: Spacing.eight * 2, gap: Spacing.six }}>
-        <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(Motion.message)} style={{ alignItems: 'center', gap: Spacing.three }}>
-          <View style={{ width: 120, height: 120, borderRadius: 60, backgroundColor: Colors.voltSoft, alignItems: 'center', justifyContent: 'center' }}>
-            <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: Colors.volt, alignItems: 'center', justifyContent: 'center' }}>
-              <Flame size={34} color={Colors.onVolt} />
-            </View>
+    <View style={{ flex: 1, backgroundColor: Colors.surface, paddingBottom: insets.bottom + Spacing.three }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: Spacing.six }}>
+        <Hero cover={coverFor(day)} badge="Concluído" live={false} height={340} />
+        <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(Motion.message)}
+          style={{ paddingHorizontal: Spacing.five, marginTop: -60, gap: Spacing.five }}>
+          <View style={{ gap: 4 }}>
+            <Eyebrow text="Bom trabalho" />
+            <Text font="display" accessibilityRole="header" style={{ fontSize: 42, lineHeight: 44, fontWeight: '700', textTransform: 'uppercase' }}>
+              {'Treino\nconcluído'}
+            </Text>
+            <Text font="display" color={Colors.volt} style={{ fontSize: 19, lineHeight: 24, fontWeight: '500' }}>{workoutTitle(day)}</Text>
+            {streak ? <Text muted style={{ fontSize: 13, marginTop: 4 }}>São {streak} {streak === 1 ? 'dia seguido' : 'dias seguidos'} de treino.</Text> : null}
           </View>
-          <Text variant="display" style={{ marginTop: Spacing.five, textAlign: 'center' }}>
-            Treino Concluído
-          </Text>
-          <Text muted style={{ textAlign: 'center', fontSize: 15 }}>
-            {name} finalizado.
-            {streak ? ` São ${streak} ${streak === 1 ? 'dia seguido' : 'dias seguidos'} de treino.` : ''}
-          </Text>
+          <MetricRow items={[
+            { value: String(Math.max(1, Math.round(stats.duration / 60))), unit: 'min', label: 'Tempo' },
+            { value: String(stats.calories), unit: 'kcal', label: 'Calorias' },
+            { value: String(done), label: 'Séries' },
+          ]} />
         </Animated.View>
-
-        <Row style={{ gap: Spacing.four, alignItems: 'stretch' }}>
-          <MetricTile icon={Heart} label="Duração" value={Math.max(1, Math.round(stats.duration / 60))} unit="min" caption="Sessão de hoje" />
-          <MetricTile icon={Flame} label="Calorias" value={stats.calories} unit="kcal" caption="Estimativa" />
-        </Row>
-
-        <ListItem
-          icon={ArrowUpRight}
-          title={`${done} de ${all.length} séries registradas`}
-          caption={`${exercisesDone} ${exercisesDone === 1 ? 'exercício' : 'exercícios'} · progresso salvo no histórico`}
-        />
       </ScrollView>
 
       <View style={{ paddingHorizontal: Spacing.five, gap: Spacing.three }}>
-        <Button size="lg" title="Voltar para o Painel" onPress={() => router.dismissTo('/')} />
-        <Button size="lg" variant="soft" title="Ver Histórico" onPress={() => router.replace('/workout/history')} />
+        <Button size="lg" variant="outline" title="Ver histórico" onPress={() => router.replace('/workout/history')} />
+        <Button size="lg" title="Concluir" onPress={() => router.dismissTo('/')} />
       </View>
       <Confetti />
     </View>

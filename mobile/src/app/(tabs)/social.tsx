@@ -10,7 +10,7 @@ import { GroupAvatar } from '@/components/group-photo';
 import { CommunityFeed } from '@/components/community-feed';
 import { ChallengeSection } from '@/components/community';
 import { Group, GroupRow, MediaRow, SCREEN_COLUMN } from '@/components/grouped';
-import { BellButton, Button, Chips, Page, Row, Text } from '@/components/ui';
+import { BellButton, Button, Chips, Page, Row, Text, TopBar } from '@/components/ui';
 import { tabBarClearance, Spacing } from '@/constants/theme';
 import { useChallenges, useGroups, useJoinGroup, usePublicGroups } from '@/hooks/community';
 import { usePremium } from '@/hooks/use-premium';
@@ -21,8 +21,9 @@ import { errorMessage, isPremiumRequired } from '@/lib/api';
 import { discoverClubs } from '@/lib/community';
 import { useColors } from '@/providers/theme';
 
-type FeedTab = 'clubs' | 'challenges' | 'following';
+type FeedTab = 'feed' | 'clubs' | 'challenges' | 'following';
 const TABS: { value: FeedTab; label: string }[] = [
+  { value: 'feed', label: 'Feed' },
   { value: 'clubs', label: 'Clubes' },
   { value: 'challenges', label: 'Desafios' },
   { value: 'following', label: 'Seguindo' },
@@ -32,7 +33,7 @@ export default function SocialScreen() {
   const Colors = useColors();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const [tab, setTab] = useState<FeedTab>('clubs');
+  const [tab, setTab] = useState<FeedTab>('feed');
   const groups = useGroups();
   const publicGroups = usePublicGroups();
   const unread = useUnreadNotifications();
@@ -41,24 +42,21 @@ export default function SocialScreen() {
   const [actionsOpen, setActionsOpen] = useState(false);
 
   return <View style={{ flex: 1, backgroundColor: Colors.surface }}>
-    <Page tab topBar={
-      <Row style={{ width: '100%', maxWidth: 480, alignSelf: 'center', justifyContent: 'space-between' }}>
-        <Text accessibilityRole="header" style={{ fontSize: 24, lineHeight: 30, fontWeight: '700' }}>Comunidade</Text>
-        <BellButton unread={unread.data?.length ?? 0} />
-      </Row>}
+    <Page tab topBar={<TopBar title="Comunidade" action={<BellButton size="lg" unread={unread.data?.length ?? 0} />} />}
       refreshing={refreshing} onRefresh={refresh}
       contentStyle={{ ...SCREEN_COLUMN, paddingBottom: FAB_CLEARANCE }}>
       <View accessibilityRole="tablist">
         <Chips options={TABS} value={tab} onChange={setTab} />
       </View>
 
+      {tab === 'feed' && <CommunityFeed scope={{ scope: 'public' }} />}
       {tab === 'clubs' && <>
         {groups.isLoading && <View style={{ paddingVertical: 40 }}><Text muted style={{ textAlign: 'center' }}>Carregando seus clubes…</Text></View>}
         {groups.error && <View style={{ paddingVertical: 40, gap: 16 }}><Text muted>{errorMessage(groups.error)}</Text><Button title="Tentar novamente" onPress={() => groups.refetch()} /></View>}
         {!groups.isLoading && !groups.error && !groups.data?.length && !publicGroups.isLoading && !publicGroups.data?.length && <View style={{ minHeight: Math.max(420, height - insets.top - bottom - 200), justifyContent: 'center', alignItems: 'center', paddingVertical: 36, gap: 24 }}>
           <RankingIllustration />
           <View style={{ gap: 12, alignItems: 'center', maxWidth: 340 }}>
-            <Text style={{ fontSize: 28, lineHeight: 35, fontWeight: '800', letterSpacing: -0.8, textAlign: 'center' }}>Seu treino tem turma.</Text>
+            <Text font="display" style={{ fontSize: 30, lineHeight: 38, fontWeight: '700', textTransform: 'uppercase', textAlign: 'center' }}>Seu treino tem turma.</Text>
             <Text muted style={{ textAlign: 'center', fontSize: 15, lineHeight: 24, paddingHorizontal: 8 }}>Entre em um clube para compartilhar os treinos, incentivar outras pessoas e acompanhar o ranking da semana.</Text>
           </View>
           <Row style={{ gap: 10, width: '100%', maxWidth: 370, flexWrap: 'wrap', justifyContent: 'center' }}>

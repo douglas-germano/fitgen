@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Bell, CheckCheck, ChevronLeft, Flame, Heart, LayoutGrid, Settings, Users, Utensils, type LucideIcon } from 'lucide-react-native';
+import { ScreenHeader } from '@/components/cinematic';
 import { Group, GroupRow } from '@/components/grouped';
 import { Button, Chips, IconButton, Page, PageSkeleton, QueryError, Row, Text } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -61,6 +62,7 @@ export default function NotificationsScreen() {
     </Row>
   } refreshing={query.isRefetching} onRefresh={refresh}
     contentStyle={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: Spacing.four }}>
+    <ScreenHeader title="Notificações" eyebrow={unread.length ? `${unread.length} não ${unread.length === 1 ? 'lida' : 'lidas'}` : undefined} />
     <Chips options={FILTERS} value={filter} onChange={setFilter} />
     {requests.error && <Group>
       <GroupRow icon={Users} title="Não foi possível carregar as solicitações" caption="Toque para tentar novamente" onPress={() => requests.refetch()} />

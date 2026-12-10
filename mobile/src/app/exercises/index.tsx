@@ -1,12 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { BookOpen, ChevronRight, Plus, Search, X } from 'lucide-react-native';
+import { BookOpen, ChevronRight, CirclePlus, Plus, Search, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ExerciseThumbnailImage } from '@/components/exercise-thumbnail';
-import { BackBar, Group, GROUP_RADIUS, GroupRow } from '@/components/grouped';
-import { Chip, Input, PageSkeleton, QueryError, Row, Text } from '@/components/ui';
+import { Group, GROUP_RADIUS, GroupRow } from '@/components/grouped';
+import { Chip, Input, PageSkeleton, QueryError, Row, Text, TopBar } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useExerciseLibrary } from '@/hooks/queries';
 import { exerciseCaption, filterLibrary, REGIONS, type Region } from '@/lib/exercise-library';
@@ -53,7 +53,6 @@ export default function ExerciseLibraryScreen() {
 
   const filters = (
     <View style={{ gap: Spacing.three, marginBottom: Spacing.four }}>
-      <Text accessibilityRole="header" style={{ fontSize: 24, lineHeight: 30, fontWeight: '700', paddingHorizontal: Spacing.two }}>{title}</Text>
       <Input
         placeholder="Buscar por nome, músculo ou equipamento"
         value={query}
@@ -75,8 +74,8 @@ export default function ExerciseLibraryScreen() {
         <View style={{ width: Spacing.five - Spacing.two }} />
       </ScrollView>
       <Row style={{ justifyContent: 'space-between' }}>
-        <Text variant="caption">
-          {items.length === 1 ? '1 exercício' : `${items.length} exercícios`}
+        <Text muted style={{ fontSize: 10, lineHeight: 14, fontWeight: '600', letterSpacing: 1.5, paddingLeft: Spacing.two }}>
+          {items.length === 1 ? '1 EXERCÍCIO' : `${items.length} EXERCÍCIOS`}
         </Text>
         <Chip label="Dá pra fazer em casa" selected={home} onPress={() => setHome(!home)} />
       </Row>
@@ -86,7 +85,7 @@ export default function ExerciseLibraryScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: Colors.surface }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={{ paddingTop: insets.top + Spacing.three, paddingHorizontal: Spacing.five, paddingBottom: Spacing.three }}>
-        <BackBar />
+        <TopBar title={selecting ? 'Adicionar exercício' : 'Exercícios'} back onBack={() => router.canGoBack() ? router.back() : router.replace('/')} />
       </View>
       <FlatList
         data={items}
@@ -106,6 +105,7 @@ export default function ExerciseLibraryScreen() {
           return (
             <View style={{
               backgroundColor: Colors.surfaceSunken, overflow: 'hidden',
+              borderLeftWidth: 1, borderRightWidth: 1, borderTopWidth: first ? 1 : 0, borderBottomWidth: last ? 1 : 0, borderColor: Colors.line,
               borderTopLeftRadius: first ? GROUP_RADIUS : 0, borderTopRightRadius: first ? GROUP_RADIUS : 0,
               borderBottomLeftRadius: last ? GROUP_RADIUS : 0, borderBottomRightRadius: last ? GROUP_RADIUS : 0,
             }}>
@@ -115,10 +115,10 @@ export default function ExerciseLibraryScreen() {
                 <Row style={{ gap: Spacing.three, paddingLeft: Spacing.three, paddingRight: Spacing.four, paddingVertical: Spacing.three }}>
                   <ExerciseThumbnailImage url={ex.thumbnail_url || ex.animation_url} size={48} />
                   <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                    <Text style={{ fontSize: 16, lineHeight: 22 }} numberOfLines={2}>{ex.name}</Text>
-                    <Text muted style={{ fontSize: 13, lineHeight: 18 }} numberOfLines={1}>{exerciseCaption(ex)}</Text>
+                    <Text font="display" style={{ fontSize: 16, lineHeight: 21, fontWeight: '500' }} numberOfLines={2}>{ex.name}</Text>
+                    <Text muted style={{ fontSize: 12, lineHeight: 16 }} numberOfLines={1}>{exerciseCaption(ex)}</Text>
                   </View>
-                  {selecting ? <Plus size={18} color={Colors.ink} /> : <ChevronRight size={16} color={Colors.inkMuted} />}
+                  {selecting ? <CirclePlus size={20} color={Colors.volt} /> : <ChevronRight size={16} color={Colors.inkMuted} />}
                 </Row>
               </Pressable>
             </View>

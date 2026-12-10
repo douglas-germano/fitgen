@@ -1,4 +1,4 @@
-import { Check, Play } from 'lucide-react-native';
+import { Check, Play, Timer } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
@@ -45,24 +45,27 @@ export function RestCard({ restLeft, restTotal, onAdjust, onSkip }: {
   onSkip: () => void;
 }) {
   const Colors = useColors();
+  const pill = { flex: 0, width: 56, borderRadius: Radius.full } as const;
   return (
     <View
       accessibilityLiveRegion="polite"
-      style={{ gap: Spacing.three, padding: Spacing.four, borderRadius: Radius.md, borderCurve: 'continuous', backgroundColor: Colors.voltSoft }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Text variant="titleSm">Descansando</Text>
-        <Text
-          accessibilityLabel={`Descanso, faltam ${restLeft} segundos`}
-          style={{ fontSize: 40, lineHeight: 44, fontWeight: '800', letterSpacing: -1, fontVariant: ['tabular-nums'] }}>
-          {clock(restLeft)}
-        </Text>
+      style={{ gap: Spacing.three, padding: 14, borderRadius: Radius.md, borderCurve: 'continuous', borderWidth: 1, borderColor: Colors.lineStrong, backgroundColor: Colors.surfaceSunken }}>
+      <Row style={{ gap: Spacing.three }}>
+        <View style={{ width: 46, height: 46, borderRadius: 23, borderWidth: 4, borderColor: Colors.volt, alignItems: 'center', justifyContent: 'center' }}>
+          <Timer size={16} color={Colors.volt} strokeWidth={2.4} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text muted style={{ fontSize: 10, lineHeight: 13, fontWeight: '600', letterSpacing: 1.5 }}>DESCANSO</Text>
+          <Text font="display" accessibilityLabel={`Descanso, faltam ${restLeft} segundos`}
+            style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', fontVariant: ['tabular-nums'] }}>
+            {clock(restLeft)}
+          </Text>
+        </View>
+        <Button variant="soft" size="sm" title="−15" accessibilityLabel="Menos 15 segundos" onPress={() => onAdjust(-15)} style={pill} />
+        <Button variant="soft" size="sm" title="+15" accessibilityLabel="Mais 15 segundos" onPress={() => onAdjust(15)} style={pill} />
+        <Button size="sm" title="Pular" onPress={onSkip} />
       </Row>
-      <ProgressBar value={restTotal ? (restLeft / restTotal) * 100 : 0} trackColor={Colors.surface} />
-      <Row style={{ gap: Spacing.two }}>
-        <Button variant="soft" size="sm" title="−15 s" onPress={() => onAdjust(-15)} style={{ flex: 1 }} />
-        <Button variant="soft" size="sm" title="+15 s" onPress={() => onAdjust(15)} style={{ flex: 1 }} />
-        <Button variant="inverse" size="sm" title="Pular" onPress={onSkip} style={{ flex: 1 }} />
-      </Row>
+      <ProgressBar value={restTotal ? (restLeft / restTotal) * 100 : 0} thin />
     </View>
   );
 }
@@ -162,9 +165,9 @@ export function SetsSheet({
           if (i === focusIdx) {
             const correcting = editingSet === i;
             return (
-              <View key={i} style={{ gap: Spacing.three, padding: Spacing.four, borderRadius: Radius.md, borderCurve: 'continuous', backgroundColor: Colors.voltSoft }}>
+              <View key={i} style={{ gap: Spacing.three, padding: Spacing.four, borderRadius: Radius.md, borderCurve: 'continuous', borderWidth: 1.5, borderColor: Colors.volt, backgroundColor: Colors.surfaceSunken }}>
                 <Row style={{ justifyContent: 'space-between' }}>
-                  <Text variant="titleSm">{correcting ? `Corrigindo série ${i + 1}` : `Série ${i + 1} de ${sets.length}`}</Text>
+                  <Text font="display" style={{ fontSize: 17, lineHeight: 22, fontWeight: '600', textTransform: 'uppercase' }} color={Colors.volt}>{correcting ? `Corrigindo série ${i + 1}` : `Série ${i + 1} de ${sets.length}`}</Text>
                   {correcting && <LinkText title="Cancelar" onPress={() => onEdit(null)} />}
                 </Row>
                 <Stepper size="lg" label="Carga" suffix="kg" decimal step={2.5} value={s.weight} onChange={(weight) => onChange(i, { weight })} />
@@ -186,11 +189,13 @@ export function SetsSheet({
                 alignItems: 'center',
                 gap: Spacing.three,
                 paddingHorizontal: Spacing.three,
-                borderRadius: Radius.sm,
-                backgroundColor: pressed ? Colors.line : Colors.surfaceChip,
+                borderRadius: Radius.sm + 4,
+                borderWidth: s.done ? 0 : 1,
+                borderColor: Colors.line,
+                backgroundColor: pressed ? Colors.surfaceChip : s.done ? Colors.voltSoft : Colors.surface,
               })}>
-              <Text style={{ width: 24, fontSize: 16, fontWeight: '700', color: s.done ? Colors.ink : Colors.inkMuted }}>{i + 1}</Text>
-              <Text style={{ flex: 1, fontSize: 16, fontVariant: ['tabular-nums'] }} muted={!s.done}>
+              <Text font="display" style={{ width: 24, fontSize: 17, fontWeight: '600', color: s.done ? Colors.ink : Colors.inkMuted }}>{i + 1}</Text>
+              <Text font={s.done ? 'display' : 'text'} style={{ flex: 1, fontSize: s.done ? 17 : 15, fontWeight: '500', fontVariant: ['tabular-nums'] }} muted={!s.done}>
                 {s.done ? `${s.weight || 0} kg × ${s.reps}` : started ? 'Pendente' : `${repsLabel(exercise.reps)} reps`}
               </Text>
               {s.done ? <Check size={20} strokeWidth={3} color={Colors.voltInk} /> : null}
