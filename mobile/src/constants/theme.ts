@@ -1,8 +1,7 @@
 import { Platform } from 'react-native';
 
 /**
- * FitGen design tokens — "FitGen Cinematic", the same system as the native iPhone app
- * (`ios-native/FitGen/Design/Theme.swift`): near-black screens, one amber accent, condensed
+ * FitGen design tokens — "FitGen Cinematic", shared by iPhone, Android and web: near-black screens, one amber accent, condensed
  * uppercase display type (Oswald) over Inter, warm side-lit photos, hairline borders, no shadows.
  * Dark only: both schemes resolve to the same palette. Legacy names (volt, surfaceSunken…) are kept
  * so every screen picks up the new look.

@@ -1,7 +1,7 @@
 """One place that sends a push to every device of a user, whatever the platform.
 
 Device platforms (device_tokens.platform):
-    ios_apns  native iPhone app (SwiftUI)        -> APNs
+    ios_apns  iPhone app (Expo, APNs token)      -> APNs
     android   Android app (Expo)                  -> FCM
     ios       legacy iPhone builds with FCM tokens -> FCM
     web       browser / PWA                       -> Web Push
