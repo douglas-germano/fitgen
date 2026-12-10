@@ -386,6 +386,8 @@ export interface FriendCard {
 
 export interface FriendsList {
   friends: FriendCard[];
+  /** People who follow me (accepted). Missing on older servers. */
+  followers?: FriendCard[];
   received: FriendCard[];
   sent: FriendCard[];
 }

@@ -83,8 +83,11 @@ def list_friends():
 
     friends = [card(f) for f in rows if f.status == 'accepted' and f.requester_id == uid]
     friends.sort(key=lambda c: c['user']['name'].lower())
+    followers = [card(f) for f in rows if f.status == 'accepted' and f.addressee_id == uid]
+    followers.sort(key=lambda c: c['user']['name'].lower())
     return jsonify({
         'friends': friends,
+        'followers': followers,
         'received': [card(f) for f in rows if f.status == 'pending' and f.addressee_id == uid],
         'sent': [card(f) for f in rows if f.status == 'pending' and f.requester_id == uid],
     }), 200

@@ -17,6 +17,9 @@ export default function NewMessageScreen() {
   const results = useUserSearch(search);
   const open = useOpenThread();
   const searching = search.trim().length >= 2;
+  // Followers I don't follow back (the others are already under "Seguindo").
+  const following = new Set(friends.data?.friends.map((f) => f.user.id));
+  const followers = (friends.data?.followers ?? []).filter((f) => !following.has(f.user.id));
   const start = (userId: string) => {
     if (open.isPending) return;
     open.mutate(userId, {
@@ -36,11 +39,14 @@ export default function NewMessageScreen() {
       {!results.isFetching && results.data?.length === 0 && <GroupRow icon={Search} title="Nenhuma pessoa encontrada" />}
       {results.data?.map(row)}
     </Group>}
-    {!searching && <Group title="Seguindo">
+    {!searching && (!!friends.data?.friends.length || !followers.length) && <Group title="Seguindo">
       {friends.isLoading && <GroupRow icon={UserRound} title="Carregando…" />}
       {friends.error && <GroupRow icon={UserRound} title="Não foi possível carregar" caption="Toque para tentar novamente" onPress={() => friends.refetch()} />}
-      {friends.data?.friends.length === 0 && <GroupRow icon={UserRound} title="Você ainda não segue ninguém" caption="Busque uma pessoa pelo nome acima." />}
+      {friends.data?.friends.length === 0 && <GroupRow icon={UserRound} title="Ninguém por aqui ainda" caption="Busque uma pessoa pelo nome acima." />}
       {friends.data?.friends.map(f => row(f.user))}
+    </Group>}
+    {!searching && !!followers.length && <Group title="Seguidores">
+      {followers.map(f => row(f.user))}
     </Group>}
   </Page>;
 }

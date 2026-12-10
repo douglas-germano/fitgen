@@ -146,6 +146,8 @@ class CommunityTests(unittest.TestCase):
         received = self.request('/friends').json['received'][0]
         self.assertEqual(self.request('/friends/requests/' + received['id'] + '/accept', 1, 'post').status_code, 404)
         self.assertEqual(self.request('/friends/requests/' + received['id'] + '/accept', 0, 'post').status_code, 200)
+        self.assertEqual([f['user']['id'] for f in self.request('/friends').json['followers']], [str(self.users[1].id)])
+        self.assertEqual([f['user']['id'] for f in self.request('/friends', 1).json['friends']], [uid])
         self.assertEqual(self.request('/activities/' + private['id'], 1).status_code, 200)
         self.assertIn('month_workouts', self.request('/users/' + uid, 1).json['stats'])
         self.request('/blocks', 0, 'post', json={'user_id': str(self.users[1].id)})
