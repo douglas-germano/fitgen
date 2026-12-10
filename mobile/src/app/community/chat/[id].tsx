@@ -104,7 +104,15 @@ export default function ChatScreen() {
       </Row>
 
       <KeyboardAvoidingView style={{ flex: 1, minHeight: 0 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={-insets.bottom}>
-        {messages.isLoading ? <ActivityIndicator style={{ flex: 1 }} color={Colors.inkMuted} /> : (
+        {messages.isLoading ? <ActivityIndicator style={{ flex: 1 }} color={Colors.inkMuted} /> : !list.length ? (
+          // Outside the inverted list: Android flips inverted content on both axes.
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.three, paddingHorizontal: Spacing.five }}>
+            <Avatar name={other?.name} uri={other?.profile_picture} size={72} />
+            <Text muted style={{ textAlign: 'center', fontSize: 14, maxWidth: 260 }}>
+              {other ? `Comece a conversa com ${other.name.split(' ')[0]}.` : 'Comece a conversa.'}
+            </Text>
+          </View>
+        ) : (
           <FlatList
             ref={listRef}
             style={{ flex: 1, minHeight: 0 }}
@@ -118,12 +126,6 @@ export default function ChatScreen() {
             onEndReachedThreshold={0.3}
             contentContainerStyle={{ paddingHorizontal: Spacing.five, paddingVertical: Spacing.four, gap: 4, flexGrow: 1 }}
             ListFooterComponent={loadingOlder ? <ActivityIndicator style={{ paddingVertical: Spacing.three }} color={Colors.inkMuted} /> : undefined}
-            ListEmptyComponent={<View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.three, paddingVertical: 60, transform: [{ scaleY: -1 }] }}>
-              <Avatar name={other?.name} uri={other?.profile_picture} size={72} />
-              <Text muted style={{ textAlign: 'center', fontSize: 14, maxWidth: 260 }}>
-                {other ? `Comece a conversa com ${other.name.split(' ')[0]}.` : 'Comece a conversa.'}
-              </Text>
-            </View>}
             renderItem={({ item, index }) => {
               const mine = item.sender_id === myId;
               // reversed: index + 1 is the previous (older) message.
