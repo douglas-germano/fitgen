@@ -24,3 +24,20 @@ export async function prepareFeedPhoto(uri: string, ratio: ImageRatio): Promise<
     return uri;
   }
 }
+
+/** Chat photo: keep the aspect, longest side 1280 px, JPEG. Falls back to the original. */
+export async function prepareChatPhoto(uri: string): Promise<string> {
+  try {
+    const { ImageManipulator, SaveFormat } = await import('expo-image-manipulator');
+    const source = await ImageManipulator.manipulate(uri).renderAsync();
+    const context = ImageManipulator.manipulate(source);
+    if (Math.max(source.width, source.height) > 1280) {
+      context.resize(source.width >= source.height ? { width: 1280, height: null } : { width: null, height: 1280 });
+    }
+    const result = await (await context.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: FEED_JPEG_QUALITY });
+    return result.uri;
+  } catch (error) {
+    console.warn('Chat photo preparation failed; sending the original', error);
+    return uri;
+  }
+}

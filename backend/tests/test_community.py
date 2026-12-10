@@ -67,6 +67,15 @@ class CommunityTests(unittest.TestCase):
     def join(self, group, user=1):
         return self.request('/groups/join', user, 'post', json={'code': group['invite_code']})
 
+    def test_post_can_carry_a_finished_workout_card(self):
+        import json
+        res = self.request('/posts', method='post', json={'text': 'Pernas feitas', 'audience': 'public',
+                                                          'workout': json.dumps({'title': 'Treino A', 'minutes': 45, 'kcal': 320, 'sets': 18, 'x': 'ignored'})})
+        self.assertEqual(res.status_code, 201, res.json)
+        self.assertEqual(res.json['payload']['workout'], {'title': 'Treino A', 'minutes': 45, 'kcal': 320, 'sets': 18})
+        bad = self.request('/posts', method='post', json={'text': 'Sem card', 'audience': 'public', 'workout': 'not json'})
+        self.assertNotIn('workout', bad.json['payload'])
+
     def test_group_invite_membership_admin_and_rotation(self):
         g = self.group()
         self.assertEqual(self.request('/groups/' + g['id'], 1).status_code, 404)

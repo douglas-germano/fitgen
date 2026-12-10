@@ -204,6 +204,35 @@ def search_users():
     return jsonify([{**users[i], 'friendship': _friendship_state(uid, i), 'follow_state': _outgoing_state(uid, i)} for i in ids if i in users]), 200
 
 
+@people_bp.route('/users/suggested', methods=['GET'])
+@jwt_required()
+def suggested_users():
+    """People to follow: club mates first, then the most active public posters of the last 30 days."""
+    uid = me()
+    skip = {uid} | graph.blocked_ids(uid) | {f.addressee_id for f in Friendship.query.filter_by(requester_id=uid).all()}
+    reasons = {}
+    mine = graph.group_ids(uid)
+    if mine:
+        rows = db.session.query(GroupMember.user_id, CommunityGroup.name).join(CommunityGroup, CommunityGroup.id == GroupMember.group_id).filter(
+            GroupMember.group_id.in_(mine), GroupMember.user_id.notin_(skip)).all()
+        for user_id, group_name in rows:
+            reasons.setdefault(user_id, f'No clube {group_name}')
+    since = now_cuiaba() - timedelta(days=30)
+    active = db.session.query(Activity.user_id, func.count(Activity.id).label('n')).filter(
+        Activity.audience == 'public', Activity.status == 'visible', Activity.created_at >= since, Activity.user_id.notin_(skip),
+    ).group_by(Activity.user_id).order_by(func.count(Activity.id).desc()).limit(30).all()
+    for user_id, n in active:
+        reasons.setdefault(user_id, f'{n} {"publicação" if n == 1 else "publicações"} este mês')
+    ids = [i for i in reasons if i not in skip]
+    hidden = {r[0] for r in db.session.query(CommunitySettings.user_id).filter(CommunitySettings.user_id.in_(ids or [uid]), CommunitySettings.discoverable.is_(False)).all()}
+    known = graph.comember_ids(uid)
+    ids = [i for i in ids if i not in hidden or i in known]
+    active_users = {r[0] for r in db.session.query(User.id).filter(User.id.in_(ids or [uid]), User.is_active.is_(True), User.deleted_at.is_(None)).all()}
+    users = serializers.users_by_id(i for i in ids if i in active_users)
+    db.session.commit()
+    return jsonify([{**users[i], 'reason': reasons[i], 'follow_state': 'none'} for i in ids if i in users][:12]), 200
+
+
 @people_bp.route('/users/<user_id>', methods=['GET'])
 @jwt_required()
 def get_user(user_id):
@@ -317,6 +346,10 @@ def report():
         if target:
             activity = db.session.get(Activity, target.activity_id)
             target = target if activity and graph.can_see_activity(uid, activity) else None
+    elif target_type == 'message':
+        from app.modules.community.interface.routes_messages import _message_for
+        target = _message_for(uid, target_id)
+        target = target if target and target.sender_id != uid else None
     else:
         target = db.session.get(User, target_id)
     if not target:
@@ -324,7 +357,7 @@ def report():
     if not Report.query.filter_by(reporter_id=uid, target_type=target_type, target_id=target_id).first():
         db.session.add(Report(reporter_id=uid, target_type=target_type, target_id=target_id, reason=reason))
         db.session.flush()
-    if target_type in ('activity', 'comment'):
+    if target_type in ('activity', 'comment', 'message'):
         reporters = db.session.query(func.count(func.distinct(Report.reporter_id))).filter(
             Report.target_type == target_type, Report.target_id == target_id).scalar()
         if reporters >= AUTO_HIDE_REPORTS:

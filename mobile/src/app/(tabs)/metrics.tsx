@@ -15,12 +15,12 @@ import {
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { BarChart3, Bolt, Camera, Droplet, Dumbbell, Flame, HeartPulse, Plus, Ruler, Scale, Target, Trophy, User, type LucideIcon } from 'lucide-react-native';
+import { BarChart3, Bolt, Camera, Dumbbell, Flame, HeartPulse, Plus, Scale, Target, Trophy, User } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { TrendDotsChart, emaTrend } from '@/components/charts';
-import { Group, GroupRow, HeaderCard, Tile, TileColors, TileRow } from '@/components/grouped';
+import { BodyMetricRow, METRIC_KEYS, orderedHistory, type Metric } from '@/components/body-metrics';
+import { Group, GroupRow, HeaderCard } from '@/components/grouped';
 import { useDayDashboard } from '@/components/dashboard-sections';
 import { MetricRow, Panel, TrendBadge, WeekChart } from '@/components/cinematic';
 import { Radius, Spacing } from '@/constants/theme';
@@ -33,28 +33,11 @@ import { formatDayMonth, formatDecimal, formatInt } from '@/lib/workout';
 import { useColors } from '@/providers/theme';
 import type { HistoryPoint } from '@/types/api';
 
-type Metric = 'weight' | 'fat' | 'muscle' | 'waist';
-const METRICS: Record<Metric, { title: string; unit: string; icon: LucideIcon; color: string }> = {
-  weight: { title: 'Peso', unit: 'kg', icon: Scale, color: TileColors.orange },
-  fat: { title: 'Gordura', unit: '%', icon: Droplet, color: TileColors.purple },
-  muscle: { title: 'Músculo', unit: 'kg', icon: Dumbbell, color: TileColors.blue },
-  waist: { title: 'Cintura', unit: 'cm', icon: Ruler, color: TileColors.green },
-};
-
-type Period = '1M' | '3M' | '6M' | '1A' | 'Tudo';
-const PERIOD_DAYS: Record<Period, number | null> = { '1M': 30, '3M': 90, '6M': 180, '1A': 365, Tudo: null };
-
-function orderedHistory(history: HistoryPoint[] = []) {
-  return history
-    .filter(({ date, value }) => Number.isFinite(value) && Number.isFinite(new Date(date).getTime()))
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-}
-
 type Sheet = { mode: 'new' } | { mode: 'edit'; entry: MetricEntryRow };
 
 /**
- * "Progresso" in the iPhone layout (`ProgressTabView.swift`): weekly report, measurement tiles that act as
- * tabs, the weight goal, the evolution chart with periods and trend, photos, training, indicators and records.
+ * "Progresso": weekly report, a list of body measurements (each opens an Apple Health–style page in
+ * `progress/[metric]`), the weight goal, photos, training, indicators and records.
  */
 export default function MetricsScreen() {
   const day = useDayDashboard();
@@ -64,7 +47,6 @@ export default function MetricsScreen() {
   const muscle = useMetricHistory('muscle');
   const waist = useMetricHistory('waist');
   const entries = useMetricEntries();
-  const [metric, setMetric] = useState<Metric>('weight');
   const [sheet, setSheet] = useState<Sheet | null>(null);
 
   if (weight.isLoading || profile.isLoading || day.isLoading) return <PageSkeleton title="Progresso" />;
@@ -78,13 +60,6 @@ export default function MetricsScreen() {
     waist: orderedHistory(waist.data),
   };
   const currentWeight = histories.weight.at(-1)?.value ?? profile.data?.current_weight_kg ?? undefined;
-  const latestOf = (key: Metric) => key === 'weight' ? currentWeight : histories[key].at(-1)?.value;
-  const tileValue = (key: Metric) => {
-    const value = latestOf(key);
-    if (value === undefined) return '—';
-    return METRICS[key].unit === '%' ? `${formatDecimal(value)}%` : `${formatDecimal(value)} ${METRICS[key].unit}`;
-  };
-
   const refresh = () => { weight.refetch(); fat.refetch(); muscle.refetch(); waist.refetch(); entries.refetch(); day.refetch(); };
 
   return (
@@ -97,16 +72,12 @@ export default function MetricsScreen() {
       onRefresh={refresh}>
       <WeeklyReport day={day} currentWeight={currentWeight} />
 
-      <View accessibilityRole="tablist">
-        <TileRow>
-          {(Object.keys(METRICS) as Metric[]).map((key) => (
-            <Tile key={key} role="tab" icon={METRICS[key].icon} color={METRICS[key].color} title={METRICS[key].title}
-              value={tileValue(key)} selected={metric === key} onPress={() => setMetric(key)} />
-          ))}
-        </TileRow>
-      </View>
-
-      <ChartCard metric={metric} points={histories[metric]} loading={metric !== 'weight' && [fat, muscle, waist][['fat', 'muscle', 'waist'].indexOf(metric)]?.isLoading} />
+      <Group title="Medidas">
+        {METRIC_KEYS.map((key) => (
+          <BodyMetricRow key={key} metric={key} points={histories[key]} fallback={key === 'weight' ? currentWeight : undefined}
+            loading={key !== 'weight' && { fat, muscle, waist }[key].isLoading} />
+        ))}
+      </Group>
       <GoalCard start={histories.weight[0]?.value ?? currentWeight} current={currentWeight} target={profile.data?.target_weight_kg ?? undefined} />
       <PhotosGroup />
       <TrainingGroup volume={day.dashboard.data?.workout_volume ?? undefined} />
@@ -152,57 +123,6 @@ function GoalCard({ start, current, target }: { start?: number; current?: number
           <Text variant="label" muted>Início {formatDecimal(start)} kg</Text>
           <Text variant="label" muted>Meta {formatDecimal(target)} kg</Text>
         </Row>
-      </View>
-    </HeaderCard>
-  );
-}
-
-/** "Evolução de …": period chips, the latest value and the dots + trend chart. */
-function ChartCard({ metric, points: all, loading }: { metric: Metric; points: HistoryPoint[]; loading?: boolean }) {
-  const Colors = useColors();
-  const [period, setPeriod] = useState<Period>('3M');
-  const [now] = useState(() => Date.now());
-  const days = PERIOD_DAYS[period];
-  const points = all.map((p) => ({ timestamp: new Date(p.date).getTime(), value: p.value }))
-    .filter((p) => days === null || p.timestamp >= now - days * 86400_000);
-  const trend = emaTrend(points);
-  const { title, unit, color } = METRICS[metric];
-  const delta = trend.length > 1 ? trend.at(-1)!.value - trend[0].value : null;
-  const deltaText = delta === null ? null : Math.abs(delta) < 0.05 ? 'Estável' : `${delta > 0 ? '+' : '−'}${formatDecimal(Math.abs(delta))} ${unit}`;
-  const last = points.at(-1);
-  return (
-    <HeaderCard title={`Evolução de ${title.toLowerCase()}`} value={deltaText}>
-      <View style={{ paddingHorizontal: Spacing.four, paddingBottom: Spacing.four, gap: Spacing.four }}>
-        <Row style={{ gap: Spacing.two }}>
-          {(Object.keys(PERIOD_DAYS) as Period[]).map((p) => {
-            const on = p === period;
-            return (
-              <Pressable key={p} onPress={() => setPeriod(p)} accessibilityRole="button" accessibilityState={{ selected: on }}
-                style={{ flex: 1, minHeight: 36, borderRadius: Radius.full, alignItems: 'center', justifyContent: 'center',
-                  backgroundColor: on ? Colors.volt : Colors.surfaceSunken, borderWidth: on ? 0 : 1, borderColor: Colors.lineStrong }}>
-                <Text style={{ fontSize: 13, fontWeight: on ? '600' : '500' }} color={on ? Colors.onVolt : Colors.ink}>{p}</Text>
-              </Pressable>
-            );
-          })}
-        </Row>
-        {last ? (
-          <>
-            <Row style={{ alignItems: 'baseline', gap: Spacing.one }}>
-              <Text variant="metric" style={{ fontSize: 34, lineHeight: 40 }}>{formatDecimal(last.value)}</Text>
-              <Text muted style={{ fontSize: 17, fontWeight: '600', flex: 1 }}>{unit}</Text>
-              <Text variant="label" muted>{formatDayMonth(new Date(last.timestamp), false)}</Text>
-            </Row>
-            <TrendDotsChart points={points} color={color} formatValue={(v) => formatDecimal(v)} />
-            <Row style={{ gap: Spacing.four }}>
-              <Row style={{ gap: 6 }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color, opacity: 0.35 }} /><Text variant="caption">Registros</Text></Row>
-              <Row style={{ gap: 6 }}><View style={{ width: 16, height: 3, borderRadius: 2, backgroundColor: color }} /><Text variant="caption">Tendência</Text></Row>
-            </Row>
-          </>
-        ) : (
-          <Text muted style={{ textAlign: 'center', paddingVertical: Spacing.six }}>
-            {loading ? 'Carregando…' : all.length ? 'Nenhum registro neste período.' : `Nenhum registro de ${title.toLowerCase()} ainda. Use o + para registrar.`}
-          </Text>
-        )}
       </View>
     </HeaderCard>
   );

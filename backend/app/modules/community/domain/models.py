@@ -189,7 +189,7 @@ class Block(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=now_cuiaba)
 
 
-REPORT_TARGETS = ('activity', 'comment', 'user')
+REPORT_TARGETS = ('activity', 'comment', 'user', 'message')
 AUTO_HIDE_REPORTS = 3
 
 
@@ -207,29 +207,35 @@ class Report(db.Model):
 
 
 class DirectThread(db.Model):
-    """One private conversation between two people. user_a < user_b (as text) so a pair has one thread."""
+    """A conversation. Direct: two people (user_a < user_b as text, one thread per pair).
+    Club: `group_id` set, users empty; every member of the club takes part."""
     __tablename__ = 'community_dm_threads'
-    __table_args__ = (db.UniqueConstraint('user_a', 'user_b', name='uq_dm_pair'),)
+    __table_args__ = (db.UniqueConstraint('user_a', 'user_b', name='uq_dm_pair'), db.UniqueConstraint('group_id', name='uq_dm_thread_group'))
 
     id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_a = db.Column(UUID(as_uuid=True), _user_fk(), nullable=False, index=True)
-    user_b = db.Column(UUID(as_uuid=True), _user_fk(), nullable=False, index=True)
+    user_a = db.Column(UUID(as_uuid=True), _user_fk(), nullable=True, index=True)
+    user_b = db.Column(UUID(as_uuid=True), _user_fk(), nullable=True, index=True)
+    group_id = db.Column(UUID(as_uuid=True), db.ForeignKey('community_groups.id', ondelete='CASCADE'), nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=now_cuiaba)
     last_message_at = db.Column(db.DateTime, index=True)
     a_read_at = db.Column(db.DateTime)
     b_read_at = db.Column(db.DateTime)
 
+    @property
+    def is_group(self):
+        return self.group_id is not None
+
     def other(self, user_id):
         return self.user_b if self.user_a == user_id else self.user_a
 
-    def read_at(self, user_id):
-        return self.a_read_at if self.user_a == user_id else self.b_read_at
 
-    def mark_read(self, user_id, when):
-        if self.user_a == user_id:
-            self.a_read_at = when
-        else:
-            self.b_read_at = when
+class DirectRead(db.Model):
+    """Read mark of one member in a club conversation (direct threads keep a_read_at/b_read_at)."""
+    __tablename__ = 'community_dm_reads'
+
+    thread_id = db.Column(UUID(as_uuid=True), db.ForeignKey('community_dm_threads.id', ondelete='CASCADE'), primary_key=True)
+    user_id = db.Column(UUID(as_uuid=True), _user_fk(), primary_key=True)
+    read_at = db.Column(db.DateTime, nullable=False, default=now_cuiaba)
 
 
 class DirectMessage(db.Model):
@@ -239,7 +245,23 @@ class DirectMessage(db.Model):
     id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     thread_id = db.Column(UUID(as_uuid=True), db.ForeignKey('community_dm_threads.id', ondelete='CASCADE'), nullable=False)
     sender_id = db.Column(UUID(as_uuid=True), _user_fk(), nullable=False)
-    text = db.Column(db.String(2000), nullable=False)
+    text = db.Column(db.String(2000))
+    image_path = db.Column(db.String(500))
+    status = db.Column(db.String(10), nullable=False, default='visible', server_default='visible')  # 'visible' | 'hidden'
+    created_at = db.Column(db.DateTime, nullable=False, default=now_cuiaba)
+
+
+MESSAGE_REACTIONS = ('❤️', '😂', '👏', '🔥', '💪', '👍')
+
+
+class DirectReaction(db.Model):
+    __tablename__ = 'community_dm_reactions'
+    __table_args__ = (db.UniqueConstraint('message_id', 'user_id', name='uq_dm_reaction_user'),)
+
+    id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    message_id = db.Column(UUID(as_uuid=True), db.ForeignKey('community_dm_messages.id', ondelete='CASCADE'), nullable=False, index=True)
+    user_id = db.Column(UUID(as_uuid=True), _user_fk(), nullable=False)
+    emoji = db.Column(db.String(16), nullable=False)
     created_at = db.Column(db.DateTime, nullable=False, default=now_cuiaba)
 
 
@@ -247,5 +269,5 @@ ALL_TABLES = [
     CommunitySettings.__table__, CommunityGroup.__table__, GroupMember.__table__, Activity.__table__,
     Reaction.__table__, Comment.__table__, Challenge.__table__, ChallengeParticipant.__table__,
     Friendship.__table__, Follow.__table__, Block.__table__, Report.__table__,
-    DirectThread.__table__, DirectMessage.__table__,
+    DirectThread.__table__, DirectRead.__table__, DirectMessage.__table__, DirectReaction.__table__,
 ]

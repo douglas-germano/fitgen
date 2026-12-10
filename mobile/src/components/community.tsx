@@ -188,8 +188,11 @@ export function ActivityCard({ activity: a, showGroup = true, detail = false }: 
       )}
 
       {a.image ? (
-        <ActivityImage id={a.id} aspect={imageAspect(a.payload?.ratio)} />
-      ) : null}
+        <View>
+          <ActivityImage id={a.id} aspect={imageAspect(a.payload?.ratio)} />
+          {workoutOf(a) && <WorkoutOverlay workout={workoutOf(a)!} overlay />}
+        </View>
+      ) : workoutOf(a) ? <WorkoutOverlay workout={workoutOf(a)!} /> : null}
 
       <ReactionBar activity={a} onComments={open} />
 
@@ -295,6 +298,41 @@ export function SwitchRow({ title, caption, value, onChange, disabled }: {
   );
 }
 
+
+export type PostWorkout = { title: string; minutes?: number; kcal?: number; sets?: number };
+
+/** The finished-workout card attached to a post, if any. */
+export function workoutOf(a: Pick<CommunityActivity, 'payload'>): PostWorkout | null {
+  const w = a.payload?.workout as PostWorkout | undefined;
+  return w && typeof w.title === 'string' ? w : null;
+}
+
+/** "TREINO · Treino A · 45 min · 320 kcal · 18 séries": over the bottom of the photo, or as a card without one. */
+export function WorkoutOverlay({ workout, overlay = false }: { workout: PostWorkout; overlay?: boolean }) {
+  const Colors = useColors();
+  const stats = [
+    workout.minutes != null ? { value: String(workout.minutes), label: 'min' } : null,
+    workout.kcal != null ? { value: String(workout.kcal), label: 'kcal' } : null,
+    workout.sets != null ? { value: String(workout.sets), label: workout.sets === 1 ? 'série' : 'séries' } : null,
+  ].filter(Boolean) as { value: string; label: string }[];
+  return <View accessible accessibilityLabel={`Treino concluído: ${workout.title}. ${stats.map((s) => `${s.value} ${s.label}`).join(', ')}`}
+    style={[{ gap: 6, padding: Spacing.four, borderRadius: Radius.md, borderCurve: 'continuous' },
+      overlay
+        ? { position: 'absolute', left: Spacing.three, right: Spacing.three, bottom: Spacing.three, backgroundColor: 'rgba(10,9,8,0.78)' }
+        : { backgroundColor: Colors.surfaceSunken, borderWidth: 1, borderColor: Colors.line }]}>
+    <Row style={{ justifyContent: 'space-between' }}>
+      <Text style={{ fontSize: 11, fontWeight: '700', letterSpacing: 1.5 }} color={Colors.volt}>TREINO CONCLUÍDO</Text>
+      <Text style={{ fontSize: 11, fontWeight: '700', letterSpacing: 1 }} color="#f4efe6">FITGEN</Text>
+    </Row>
+    <Text font="display" style={{ fontSize: 20, lineHeight: 25, fontWeight: '700', textTransform: 'uppercase' }} color="#f4efe6" numberOfLines={2}>{workout.title}</Text>
+    {stats.length > 0 && <Row style={{ gap: Spacing.five }}>
+      {stats.map((st) => <Row key={st.label} style={{ alignItems: 'baseline', gap: 3 }}>
+        <Text font="display" style={{ fontSize: 22, lineHeight: 26, fontWeight: '700' }} color="#f4efe6">{st.value}</Text>
+        <Text style={{ fontSize: 12, fontWeight: '600' }} color="#bdb3a3">{st.label}</Text>
+      </Row>)}
+    </Row>}
+  </View>;
+}
 
 function ActivityImage({ id, aspect }: { id: string; aspect: number }) {
   const query = useQuery({ queryKey: ['community', 'image', id], queryFn: () => api<ImagePayload>(`/community/activities/${id}/image`), ...imageQueryOptions });

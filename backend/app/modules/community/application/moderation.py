@@ -43,6 +43,13 @@ def _enabled():
     return str(value).strip().lower() not in ('false', '0', 'no', 'off')
 
 
+def check_text_local(text):
+    """(allowed, reason) with the local filter only: private messages never go to the AI provider."""
+    if _BLOCKLIST.search(text or ''):
+        return False, 'A mensagem tem termos ofensivos. Revise e tente novamente.'
+    return True, None
+
+
 def check_text(text):
     """(allowed, reason)."""
     if not _enabled():

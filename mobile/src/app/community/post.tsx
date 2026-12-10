@@ -6,6 +6,7 @@ import { Camera, Globe, Images, Lock, Send, Users, X, type LucideIcon } from 'lu
 import { useState } from 'react';
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 
+import { WorkoutOverlay, type PostWorkout } from '@/components/community';
 import { BackBar, GroupTitle, SCREEN_COLUMN } from '@/components/grouped';
 import { Avatar, Button, Chip, IconButton, Input, Page, Row, Text } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
@@ -30,7 +31,10 @@ const AUDIENCES: { value: Audience; icon: LucideIcon; title: string; caption: st
 export default function PostScreen() {
   const Colors = useColors();
   const window = useWindowDimensions();
-  const { groupId } = useLocalSearchParams<{ groupId?: string }>();
+  const { groupId, workout: workoutParam } = useLocalSearchParams<{ groupId?: string; workout?: string }>();
+  const [workout] = useState<PostWorkout | null>(() => {
+    try { const w = workoutParam ? JSON.parse(workoutParam) : null; return w && typeof w.title === 'string' ? w : null; } catch { return null; }
+  });
   const profile = useProfile();
   const groups = useGroups();
   const create = useCreatePost();
@@ -45,7 +49,7 @@ export default function PostScreen() {
   const myGroups = groups.data ?? [];
   const gid = group || myGroups[0]?.id;
   const noGroups = audience === 'group' && !groups.isLoading && myGroups.length === 0;
-  const canPublish = (!!text.trim() || !!image) && !(audience === 'group' && !gid);
+  const canPublish = (!!text.trim() || !!image || !!workout) && !(audience === 'group' && !gid);
   const picked = AUDIENCES.find((a) => a.value === audience)!;
   const audienceName = audience === 'group' ? (myGroups.find((g) => g.id === gid)?.name ?? 'clube') : picked.title.toLowerCase();
 
@@ -85,7 +89,7 @@ export default function PostScreen() {
 
   const publish = () =>
     create.mutate(
-      { text: text.trim(), audience, groupId: audience === 'group' ? gid : undefined, imageUri: image, ratio },
+      { text: text.trim() || (workout && !image ? `Treino concluído: ${workout.title} 💪` : ''), audience, groupId: audience === 'group' ? gid : undefined, imageUri: image, ratio, workout },
       {
         onSuccess: () => {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -112,7 +116,7 @@ export default function PostScreen() {
           <Button size="lg" icon={Send} title="Publicar" disabled={!canPublish} loading={create.isPending} onPress={publish} />
         </>
       }>
-      <Text accessibilityRole="header" font="display" style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', textTransform: 'uppercase', paddingHorizontal: Spacing.two }}>Nova publicação</Text>
+      <Text accessibilityRole="header" font="display" style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', textTransform: 'uppercase', paddingHorizontal: Spacing.two }}>{workout ? 'Compartilhar treino' : 'Nova publicação'}</Text>
       {/* Author */}
       <Row style={{ gap: Spacing.three }}>
         <Avatar name={profile.data?.name} uri={profile.data?.profile_picture} size={44} />
@@ -130,6 +134,7 @@ export default function PostScreen() {
         <View style={{ gap: Spacing.three, alignItems: 'center' }}>
           <View style={{ width: previewWidth, aspectRatio: aspect, borderRadius: Radius.md, overflow: 'hidden', backgroundColor: Colors.surfaceChip }}>
             <Image source={{ uri: image }} contentFit="cover" style={{ width: '100%', height: '100%' }} accessibilityLabel="Foto selecionada" />
+            {workout && <WorkoutOverlay workout={workout} overlay />}
             <Row style={{ position: 'absolute', top: Spacing.three, right: Spacing.three, gap: Spacing.two }}>
               <IconButton icon={Camera} label="Trocar foto" variant="surface" onPress={choosePhoto} loading={picking} />
               <IconButton icon={X} label="Remover foto" variant="surface" onPress={() => setImage(null)} />
@@ -169,6 +174,8 @@ export default function PostScreen() {
           </Row>
         </View>
       )}
+
+      {workout && !image && <WorkoutOverlay workout={workout} />}
 
       {/* Caption */}
       <View style={{ gap: Spacing.two }}>

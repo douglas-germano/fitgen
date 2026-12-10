@@ -24,10 +24,10 @@ export default function GroupSettingsScreen() {
   if (query.isLoading) return <PageSkeleton title="Grupo" back />;
   if (query.error || !query.data) return <QueryError title="Grupo" back error={query.error} onRetry={query.refetch} />;
   const g = query.data;
-  if (g.my_role !== 'admin') return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN}>
+  if (g.my_role !== 'admin') return <Page clearBar topBar={<BackBar />} contentStyle={SCREEN_COLUMN}>
     <Group><GroupRow icon={ShieldCheck} title="Somente administradores podem gerenciar este clube" /></Group>
   </Page>;
-  return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={refreshing} onRefresh={refresh}>
+  return <Page clearBar topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={refreshing} onRefresh={refresh}>
     <Text accessibilityRole="header" font="display" style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', textTransform: 'uppercase', paddingHorizontal: Spacing.two }}>Opções do clube</Text>
     <GroupPhotoPicker group={g} name={g.name} busy={image.isPending}
       onPick={uri => image.mutate(uri, { onError: error })}

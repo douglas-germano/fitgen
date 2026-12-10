@@ -13,7 +13,7 @@ export default function PeopleScreen() {
   const [search, setSearch] = useState(''); const results = useUserSearch(search);
   const error = (e: unknown) => AppAlert.alert('Não foi possível concluir', errorMessage(e));
   const searching = search.trim().length >= 2;
-  return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={friends.isRefetching} onRefresh={friends.refetch}>
+  return <Page clearBar topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={friends.isRefetching} onRefresh={friends.refetch}>
     <Text accessibilityRole="header" font="display" style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', textTransform: 'uppercase', paddingHorizontal: Spacing.two }}>Pessoas</Text>
     <Input placeholder="Buscar pessoas por nome" accessibilityLabel="Buscar pessoas por nome" value={search} onChangeText={setSearch} maxLength={80} right={<Search size={18} />} />
     <Text muted style={{ fontSize: 13, paddingHorizontal: Spacing.two }}>A busca mostra quem permite ser encontrado e as pessoas dos seus clubes. Ao seguir, a pessoa recebe uma solicitação para aceitar.</Text>

@@ -20,6 +20,7 @@ import type {
   GroupPreview,
   ImageRatio,
   ReactionKind,
+  SuggestedUser,
   UserSearchResult,
 } from '@/types/api';
 
@@ -144,15 +145,17 @@ export function useDeleteActivity() {
   });
 }
 
-export type NewPost = { text: string; audience: Audience; groupId?: string; imageUri?: string | null; ratio?: ImageRatio };
+export type WorkoutCard = { title: string; minutes?: number; kcal?: number; sets?: number };
+export type NewPost = { text: string; audience: Audience; groupId?: string; imageUri?: string | null; ratio?: ImageRatio; workout?: WorkoutCard | null };
 
 export function useCreatePost() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ text, audience, groupId, imageUri, ratio }: NewPost) => {
+    mutationFn: async ({ text, audience, groupId, imageUri, ratio, workout }: NewPost) => {
       const form = new FormData();
       form.append('text', text);
       form.append('audience', audience);
+      if (workout) form.append('workout', JSON.stringify(workout));
       if (groupId) form.append('group_id', groupId);
       if (imageUri) {
         const format = ratio ?? '4:5';
@@ -168,10 +171,14 @@ export function useCreatePost() {
 
 export function useReport() {
   return useMutation({
-    mutationFn: (body: { target_type: 'activity' | 'comment' | 'user'; target_id: string; reason?: string }) =>
+    mutationFn: (body: { target_type: 'activity' | 'comment' | 'user' | 'message'; target_id: string; reason?: string }) =>
       api(`${C}/reports`, { method: 'POST', body }),
   });
 }
+
+/** People to follow: club mates first, then active public posters. */
+export const useSuggestedUsers = (enabled = true) =>
+  useQuery({ queryKey: ['community', 'suggested'], queryFn: () => api<SuggestedUser[]>(`${C}/users/suggested`), enabled, staleTime: 5 * 60_000 });
 
 // ---------- Groups ----------
 

@@ -137,6 +137,6 @@ struct MainTabView: View {
 enum AppTab: Hashable {
     case summary, workout, community, diet, progress
 
-    /// Community is off while it is reworked on its own branch; its tab and deep links are hidden.
-    static let communityEnabled = false
+    /// Community tab and its deep links (feed, clubs, challenges, people).
+    static let communityEnabled = true
 }

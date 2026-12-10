@@ -16,7 +16,7 @@ export default function GroupMembersScreen() {
   if (query.isLoading) return <PageSkeleton title="Membros e ranking" back />;
   if (query.error || !query.data) return <QueryError title="Membros e ranking" back error={query.error} onRetry={query.refetch} />;
   const g = query.data;
-  return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={refreshing} onRefresh={refresh}>
+  return <Page clearBar topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={refreshing} onRefresh={refresh}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.two }}>
       <GroupAvatar group={g} size={52} />
       <View style={{ flex: 1, gap: 2 }}>

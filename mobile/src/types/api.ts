@@ -423,21 +423,42 @@ export interface CommunitySettings {
   discoverable: boolean;
 }
 
+export interface MessageReaction {
+  emoji: string;
+  count: number;
+  mine: boolean;
+}
+
 export interface DirectMessage {
   id: string;
   thread_id: string;
   sender_id: string;
-  text: string;
+  sender?: CommunityUser;
+  text: string | null;
+  has_image: boolean;
   created_at: string;
+  reactions: MessageReaction[];
+  my_reaction: string | null;
   /** Local-only: still being sent. */
   pending?: boolean;
+  /** Local-only: photo picked for a message still being sent. */
+  local_image?: string;
 }
 
 export interface DirectThread {
   id: string;
-  user: CommunityUser;
+  kind: 'direct' | 'group';
+  user: CommunityUser | null;
+  group: { id: string; name: string; profile_picture: string | null; member_count: number } | null;
   last_message: DirectMessage | null;
   last_message_at: string | null;
   unread: number;
   can_send: boolean;
+  /** Direct chats: when the other person last read it ("Visto"). */
+  other_read_at: string | null;
+}
+
+export interface SuggestedUser extends CommunityUser {
+  reason: string;
+  follow_state: string;
 }

@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { useKeepAwake } from 'expo-keep-awake';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, ChevronDown, ChevronUp, Dumbbell, Flag, Play, Plus, Timer } from 'lucide-react-native';
+import { Camera, Check, ChevronDown, ChevronUp, Dumbbell, Flag, Play, Plus, Timer } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -565,8 +565,11 @@ function WorkoutDone({
       </ScrollView>
 
       <View style={{ paddingHorizontal: Spacing.five, gap: Spacing.three }}>
+        <Button size="lg" icon={Camera} title="Compartilhar na comunidade" onPress={() => router.push({ pathname: '/community/post', params: {
+          workout: JSON.stringify({ title: workoutTitle(day), minutes: Math.max(1, Math.round(stats.duration / 60)), kcal: stats.calories, sets: done }),
+        } })} />
         <Button size="lg" variant="outline" title="Ver histórico" onPress={() => router.replace('/workout/history')} />
-        <Button size="lg" title="Concluir" onPress={() => router.dismissTo('/')} />
+        <Button size="lg" variant="soft" title="Concluir" onPress={() => router.dismissTo('/')} />
       </View>
       <Confetti />
     </View>

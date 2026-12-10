@@ -6,7 +6,7 @@ import { Pressable, View } from 'react-native';
 import { ActionMenu } from '@/components/action-menu';
 import { CommunityFeed } from '@/components/community-feed';
 import { BackBar, GROUP_RADIUS, GroupTitle, SCREEN_COLUMN, Tile, TileColors, TileRow } from '@/components/grouped';
-import { Avatar, Badge, Button, Card, IconButton, Page, PageSkeleton, QueryError, Row, Text } from '@/components/ui';
+import { Avatar, Badge, Button, Card, HeaderButton, Page, PageSkeleton, QueryError, Row, Text } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useBlockUser, useCommunityProfile, useFollowUser, useReport, useRespondFriendRequest } from '@/hooks/community';
 import { useCommunityRefresh } from '@/hooks/use-community-refresh';
@@ -52,7 +52,7 @@ export default function UserScreen() {
 
   return <>
     <Page clearBar
-      topBar={<BackBar>{isSelf ? null : <IconButton icon={MoreHorizontal} label="Mais opções" onPress={() => setMenuOpen(true)} />}</BackBar>}
+      topBar={<BackBar>{isSelf ? null : <HeaderButton icon={MoreHorizontal} label="Mais opções" onPress={() => setMenuOpen(true)} />}</BackBar>}
       refreshing={refreshing} onRefresh={refresh} contentStyle={SCREEN_COLUMN}>
 
       <View style={{ alignItems: 'center', gap: Spacing.three }}>

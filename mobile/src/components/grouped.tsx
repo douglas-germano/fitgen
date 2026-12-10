@@ -36,6 +36,16 @@ export function BackBar({ children }: { children?: ReactNode }) {
   );
 }
 
+/** Big uppercase page title under a floating BackBar (pushed screens), with an optional muted line. */
+export function ScreenTitle({ title, subtitle }: { title: string; subtitle?: string | null }) {
+  return (
+    <View style={{ gap: 2, paddingHorizontal: Spacing.two }}>
+      <Text accessibilityRole="header" font="display" style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', textTransform: 'uppercase' }}>{title}</Text>
+      {subtitle ? <Text muted style={{ fontSize: 13 }}>{subtitle}</Text> : null}
+    </View>
+  );
+}
+
 /** Bold section title that sits outside a group or card. */
 export function GroupTitle({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
   const colors = useColors();

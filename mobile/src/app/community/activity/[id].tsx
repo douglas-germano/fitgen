@@ -2,7 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityCard, openProfile } from '@/components/community';
 import { Pressable, View } from 'react-native';
-import { BackBar, GroupTitle, SCREEN_COLUMN } from '@/components/grouped';
+import { BackBar, GroupTitle, SCREEN_COLUMN, ScreenTitle } from '@/components/grouped';
 import { Avatar, Button, Input, Page, PageSkeleton, QueryError, Row, Text } from '@/components/ui';
 import { timeAgo } from '@/lib/community';
 import { useActivity, useAddComment, useComments, useDeleteComment, useReport } from '@/hooks/community';
@@ -13,7 +13,8 @@ export default function ActivityScreen() {
   const error = (e: unknown) => AppAlert.alert('Não foi possível concluir', errorMessage(e));
   if (query.isLoading) return <PageSkeleton title="Publicação" back />;
   if (query.error || !query.data) return <QueryError title="Publicação" back error={query.error} onRetry={query.refetch} />;
-  return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={query.isRefetching} onRefresh={() => { query.refetch(); comments.refetch(); }}>
+  return <Page clearBar topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={query.isRefetching} onRefresh={() => { query.refetch(); comments.refetch(); }}>
+    <ScreenTitle title="Publicação" />
     <ActivityCard activity={query.data} detail />
     <GroupTitle title="Comentários" />
     {comments.isLoading && <Text>Carregando comentários…</Text>}

@@ -65,3 +65,29 @@ def feed_photo(data, ratio):
     # No exif/icc passed: the output carries no metadata.
     image.save(out, 'JPEG', quality=JPEG_QUALITY, optimize=True, progressive=True)
     return out.getvalue()
+
+
+def chat_photo(data, max_side=1280):
+    """JPEG bytes for a chat photo: original aspect, longest side ≤ max_side, no metadata.
+    Returns (bytes, width, height)."""
+    try:
+        image = Image.open(io.BytesIO(data))
+        if image.width * image.height > MAX_PIXELS:
+            raise ImageError('A foto tem resolução alta demais.')
+        image.load()
+    except ImageError:
+        raise
+    except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise ImageError('Não foi possível ler a foto. Tente outra imagem.') from exc
+    image = ImageOps.exif_transpose(image)
+    if image.mode in ('RGBA', 'LA') or (image.mode == 'P' and 'transparency' in image.info):
+        rgba = image.convert('RGBA')
+        flat = Image.new('RGB', rgba.size, (255, 255, 255))
+        flat.paste(rgba, mask=rgba.getchannel('A'))
+        image = flat
+    else:
+        image = image.convert('RGB')
+    image.thumbnail((max_side, max_side), Image.LANCZOS)
+    out = io.BytesIO()
+    image.save(out, 'JPEG', quality=JPEG_QUALITY, optimize=True, progressive=True)
+    return out.getvalue(), image.width, image.height

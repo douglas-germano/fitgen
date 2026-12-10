@@ -8,12 +8,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionMenu, MessagesButton, OTTO_CLEARANCE } from '@/components/action-menu';
 import { GroupAvatar } from '@/components/group-photo';
 import { CommunityFeed } from '@/components/community-feed';
+import { SuggestedPeople, WeeklyRankCard } from '@/components/community-discovery';
 import { ChallengeSection, openProfile } from '@/components/community';
 import { Group, GroupRow, MediaRow, SCREEN_COLUMN } from '@/components/grouped';
 import { Avatar, Button, HeaderButton, Page, Row, Segmented, Text, TopBar } from '@/components/ui';
 import { tabBarClearance, Spacing } from '@/constants/theme';
 import { useUnreadMessages } from '@/hooks/messages';
-import { useChallenges, useGroups, useJoinGroup, usePublicGroups } from '@/hooks/community';
+import { useChallenges, useFriends, useGroups, useJoinGroup, usePublicGroups } from '@/hooks/community';
 import { usePremium } from '@/hooks/use-premium';
 import { useProfile } from '@/hooks/queries';
 import { openPremiumSheet } from '@/lib/premium-sheet';
@@ -37,6 +38,7 @@ export default function SocialScreen() {
   const [tab, setTab] = useState<FeedTab>('feed');
   const [feedKind, setFeedKind] = useState<FeedKind>('public');
   const groups = useGroups();
+  const friends = useFriends();
   const publicGroups = usePublicGroups();
   const { refreshing, refresh } = useCommunityRefresh();
   const bottom = tabBarClearance(insets.bottom) + Spacing.five;
@@ -55,6 +57,8 @@ export default function SocialScreen() {
       contentStyle={{ ...SCREEN_COLUMN, paddingBottom: OTTO_CLEARANCE }}>
       <Segmented options={TABS} value={tab} onChange={setTab} />
 
+      {tab === 'feed' && <WeeklyRankCard />}
+      {tab === 'feed' && (feedKind === 'home' || friends.data?.friends.length === 0) && <SuggestedPeople />}
       {tab === 'feed' && <CommunityFeed key={feedKind} scope={{ scope: feedKind }} />}
       {tab === 'clubs' && <>
         {groups.isLoading && <View style={{ paddingVertical: 40 }}><Text muted style={{ textAlign: 'center' }}>Carregando seus clubes…</Text></View>}

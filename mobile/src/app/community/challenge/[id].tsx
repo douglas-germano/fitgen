@@ -22,7 +22,7 @@ export default function ChallengeScreen() {
     const run = () => join.mutate({ id, join: !c.joined }, { onError: error });
     if (c.joined) AppAlert.alert('Sair do desafio?', undefined, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Sair', style: 'destructive', onPress: run }]); else run();
   };
-  return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={query.isRefetching} onRefresh={query.refetch}
+  return <Page clearBar topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={query.isRefetching} onRefresh={query.refetch}
     footer={canToggle ? <Button size="lg" title={c.joined ? 'Sair do desafio' : 'Participar'} variant={c.joined ? 'soft' : 'primary'} loading={join.isPending} onPress={toggle} /> : undefined}>
     <ChallengeCard challenge={c} largeCover onPress={() => {}} />
     {c.description ? <Text style={{ paddingHorizontal: Spacing.two }}>{c.description}</Text> : null}

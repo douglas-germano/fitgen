@@ -128,6 +128,29 @@ def _save_image(upload):
     return data, ext, None
 
 
+def _workout_card(raw):
+    """Optional finished-workout card shown over the post photo: {title, minutes, kcal, sets}. Bad input is ignored."""
+    import json
+    if not raw:
+        return None
+    try:
+        data = json.loads(raw) if isinstance(raw, str) else raw
+    except ValueError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    title = str(data.get('title') or '').strip()[:80]
+    card = {'title': title} if title else {}
+    for key, top in (('minutes', 600), ('kcal', 5000), ('sets', 200)):
+        try:
+            value = int(data.get(key))
+        except (TypeError, ValueError):
+            continue
+        if 0 <= value <= top:
+            card[key] = value
+    return card if title else None
+
+
 @feed_bp.route('/posts', methods=['POST'])
 @jwt_required()
 @limiter.limit('20 per hour')
@@ -154,6 +177,7 @@ def create_post():
         if error:
             return fail(error)
         image = (data, ext)
+    workout = _workout_card(form.get('workout'))
     if not text and not image:
         return fail('Escreva algo ou escolha uma foto.')
     ratio = form.get('ratio') or '4:5'
@@ -178,7 +202,10 @@ def create_post():
         except storage.StorageError as exc:
             return fail(str(exc), 503)
 
-    activity = Activity(user_id=uid, type='post', audience=audience, group_id=group_id, payload={'ratio': ratio} if image_path else {}, text=text, image_path=image_path)
+    payload = {'ratio': ratio} if image_path else {}
+    if workout:
+        payload['workout'] = workout
+    activity = Activity(user_id=uid, type='post', audience=audience, group_id=group_id, payload=payload, text=text, image_path=image_path)
     db.session.add(activity)
     db.session.commit()
     return jsonify(serializers.activities([activity], uid, _groups_for([activity]))[0]), 201
