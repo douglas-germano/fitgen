@@ -86,7 +86,7 @@ export default function DietPlanScreen() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.two }}>
         {currentWeek().map((d) => {
           const key = DAY_KEYS[d.getDay()];
-          return <Chip key={key} label={WEEKDAY_SHORT[d.getDay()]} selected={key === day} onPress={() => { setDay(key); setOpenMeals([]); }} />;
+          return <Chip key={key} width={72} label={WEEKDAY_SHORT[d.getDay()]} selected={key === day} onPress={() => { setDay(key); setOpenMeals([]); }} />;
         })}
       </ScrollView>
 

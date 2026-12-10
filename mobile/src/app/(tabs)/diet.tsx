@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { MetricRow, Panel, TrendBadge, WeekChart } from '@/components/cinematic';
+import { MetricRow, Panel, WeekChart } from '@/components/cinematic';
 import { Group, GroupRow, GroupTitle, HeaderCard, SCREEN_COLUMN } from '@/components/grouped';
 import { MEAL_ICONS, MEAL_TYPES, MealLogger } from '@/components/meal-logger';
 import { OttoAvatar } from '@/components/otto';
@@ -37,6 +37,7 @@ const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSt
 
 /** Today's calories, % of the goal, Mon–Sun bars and the week's average (iPhone "CaloriesCard"). */
 function CaloriesPanel({ calories, goal, hasGoal }: { calories: number; goal: number; hasGoal: boolean }) {
+  const Colors = useColors();
   const [start] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
@@ -50,23 +51,21 @@ function CaloriesPanel({ calories, goal, hasGoal }: { calories: number; goal: nu
   const byDay = new Map((week.data?.data ?? []).map((r) => [r.date.slice(0, 10), r.calories]));
   const values = days.map((key) => (key === today ? calories : key > today ? 0 : byDay.get(key) ?? 0));
   const logged = days.filter((key) => key <= today).map((key, i) => values[i]).filter((v) => v > 0);
-  const percent = goal > 0 ? Math.round((calories / goal) * 100) : 0;
 
   return (
     <Panel>
       <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <Text muted style={{ fontSize: 12 }}>Calorias de hoje</Text>
-        {hasGoal && <TrendBadge text={`${percent}% da meta`} />}
+        {/* Over the goal is shown neutrally, never in alarm red. */}
+        {hasGoal && <Text style={{ fontSize: 13, fontWeight: '600' }} color={Colors.volt}>
+          {calories <= goal ? `Restam ${formatInt(goal - calories)} kcal` : `${formatInt(calories - goal)} kcal acima da meta`}
+        </Text>}
       </Row>
       <Row style={{ alignItems: 'baseline', gap: 4 }}>
         <Text font="display" style={{ fontSize: 40, lineHeight: 48, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{formatInt(calories)}</Text>
-        <Text font="display" muted style={{ fontSize: 15, fontWeight: '500' }}>{hasGoal ? `kcal de ${formatInt(goal)}` : 'kcal'}</Text>
+        <Text font="display" muted style={{ fontSize: 15, fontWeight: '500' }}>kcal</Text>
       </Row>
-      {/* Over the goal is shown neutrally, never in alarm red. */}
-      <Text muted style={{ fontSize: 12 }}>
-        {!hasGoal ? 'Complete peso, altura e idade no perfil ou peça um plano ao Otto para ter uma meta.'
-          : calories <= goal ? `Restam ${formatInt(goal - calories)} kcal` : `${formatInt(calories - goal)} kcal acima da meta`}
-      </Text>
+      {!hasGoal && <Text muted style={{ fontSize: 12 }}>Complete peso, altura e idade no perfil ou peça um plano ao Otto para ter uma meta.</Text>}
       <View style={{ paddingTop: Spacing.two, gap: Spacing.two }}>
         <WeekChart values={values} selected={days.indexOf(today)} height={90} />
         {logged.length > 0 && <Text muted style={{ fontSize: 11, fontWeight: '500' }}>Média da semana: {formatInt(logged.reduce((a, b) => a + b, 0) / logged.length)} kcal</Text>}
@@ -88,7 +87,7 @@ function WaterCard() {
         <ProgressBar value={goal ? (total / goal) * 100 : 0} trackColor={colors.voltSoft} />
         <Row style={{ gap: Spacing.two }}>
           {[200, 300, 500].map((ml) => (
-            <Button key={ml} size="sm" variant="soft" title={`+${ml} ml`} style={{ flex: 1, borderRadius: 999 }} disabled={log.isPending}
+            <Button key={ml} size="sm" title={`+${ml} ml`} style={{ flex: 1, borderRadius: 999 }} disabled={log.isPending}
               onPress={() => log.mutate(ml, {
                 onSuccess: () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
                 onError: (e) => AppAlert.alert('Não foi possível registrar a água', errorMessage(e)),

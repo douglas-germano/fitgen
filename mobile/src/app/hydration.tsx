@@ -1,6 +1,6 @@
 import { AppAlert } from '@/lib/feedback';
 import { QueryError, Button, Dialog, Input, Page, PageSkeleton, ProgressBar, Row, Text, TopBar } from '@/components/ui';
-import { Eyebrow, Panel, QuickCard, Ring, Section, TrendBadge } from '@/components/cinematic';
+import { Eyebrow, Panel, QuickCard, Ring, Section } from '@/components/cinematic';
 import { useColors } from '@/providers/theme';
 import * as Haptics from 'expo-haptics';
 import { CupSoda, Droplet, Droplets, GlassWater, Plus, Target } from 'lucide-react-native';
@@ -69,11 +69,7 @@ export default function HydrationScreen() {
             <Eyebrow text="Hoje" />
             <Row style={{ alignItems: 'baseline', gap: 4 }}>
               <Text font="display" style={{ fontSize: 44, lineHeight: 52, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{formatLiters(total, false)}</Text>
-              <Text font="display" muted style={{ fontSize: 20, fontWeight: '500' }}>L</Text>
-            </Row>
-            <Row style={{ gap: Spacing.two, flexWrap: 'wrap' }}>
-              <TrendBadge text={`${percentage}% da meta`} />
-              <Text muted style={{ fontSize: 12 }}>de {formatLiters(goal)}</Text>
+              <Text font="display" muted style={{ fontSize: 20, fontWeight: '500' }}>de {formatLiters(goal)}</Text>
             </Row>
           </View>
           <Ring progress={total / goal}><Droplet size={26} color={Colors.volt} /></Ring>

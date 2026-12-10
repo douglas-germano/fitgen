@@ -221,7 +221,8 @@ export function Panel({ children, style }: { children: ReactNode; style?: StyleP
 export type CMetric = { value: string; unit?: string; label: string; onPress?: () => void };
 
 /** Three columns of Oswald numbers with a muted unit and label, split by hairlines, lines above and below. */
-export function MetricRow({ items }: { items: CMetric[] }) {
+/** Each value and label is centered in its column (all screens; `center={false}` aligns left). */
+export function MetricRow({ items, center = true }: { items: CMetric[]; center?: boolean }) {
   const colors = useColors();
   return (
     <View style={{ flexDirection: 'row', paddingVertical: Spacing.four, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line }}>
@@ -230,12 +231,12 @@ export function MetricRow({ items }: { items: CMetric[] }) {
           {index > 0 && <View style={{ width: 1, marginVertical: 2, backgroundColor: colors.line }} />}
           <Pressable onPress={item.onPress} disabled={!item.onPress} accessibilityRole={item.onPress ? 'button' : undefined}
             accessibilityLabel={`${item.label}: ${item.value}${item.unit ? ` ${item.unit}` : ''}`}
-            style={({ pressed }) => ({ flex: 1, minWidth: 0, gap: 4, paddingLeft: index === 0 ? 0 : Spacing.three, opacity: pressed ? 0.6 : 1 })}>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 3 }}>
+            style={({ pressed }) => ({ flex: 1, minWidth: 0, gap: 4, paddingLeft: center || index === 0 ? 0 : Spacing.three, paddingHorizontal: center ? Spacing.one : undefined, alignItems: center ? 'center' : undefined, opacity: pressed ? 0.6 : 1 })}>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 3, justifyContent: center ? 'center' : undefined }}>
               <Text font="display" style={{ fontSize: 26, lineHeight: 32, fontWeight: '600', fontVariant: ['tabular-nums'], flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit>{item.value}</Text>
               {item.unit ? <Text font="display" muted style={{ fontSize: 13, lineHeight: 17, fontWeight: '500' }} numberOfLines={1}>{item.unit}</Text> : null}
             </View>
-            <Text muted style={{ fontSize: 11, lineHeight: 14, fontWeight: '500' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{item.label}</Text>
+            <Text muted style={{ fontSize: 11, lineHeight: 14, fontWeight: '500', textAlign: center ? 'center' : undefined }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{item.label}</Text>
           </Pressable>
         </Fragment>
       ))}
@@ -342,10 +343,12 @@ export function QuickCard({ icon: Icon, title, caption, onPress }: { icon: Lucid
   const colors = useColors();
   return (
     <Pressable onPress={onPress} disabled={!onPress} accessibilityRole="button" accessibilityLabel={[title, caption].filter(Boolean).join(', ')}
-      style={({ pressed }) => ({ flex: 1, minWidth: 0, gap: 6, padding: Spacing.three, borderRadius: Radius.md, borderCurve: 'continuous', borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surfaceSunken, opacity: onPress ? 1 : 0.5, transform: [{ scale: pressed ? 0.96 : 1 }] })}>
-      <Icon size={20} color={colors.volt} strokeWidth={1.8} />
-      <Text font="display" style={{ fontSize: 16, lineHeight: 21, fontWeight: '600', textTransform: 'uppercase' }} numberOfLines={1}>{title}</Text>
-      {caption ? <Text muted style={{ fontSize: 11, lineHeight: 14 }} numberOfLines={1}>{caption}</Text> : null}
+      style={({ pressed }) => ({ flex: 1, minWidth: 0, gap: 4, padding: Spacing.three, borderRadius: Radius.md, borderCurve: 'continuous', backgroundColor: pressed ? colors.voltStrong : colors.volt, opacity: onPress ? 1 : 0.5, transform: [{ scale: pressed ? 0.96 : 1 }] })}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Icon size={18} color={colors.onVolt} strokeWidth={2.2} />
+        <Text font="display" color={colors.onVolt} style={{ flexShrink: 1, fontSize: 16, lineHeight: 21, fontWeight: '600', textTransform: 'uppercase' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{title}</Text>
+      </View>
+      {caption ? <Text color={colors.onVolt} style={{ fontSize: 11, lineHeight: 14, opacity: 0.75 }} numberOfLines={1}>{caption}</Text> : null}
     </Pressable>
   );
 }

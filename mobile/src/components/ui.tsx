@@ -571,7 +571,8 @@ export function MoreButton({ onPress, size = 'md' }: { onPress?: () => void; siz
   return <IconButton icon={MoreHorizontal} label="Mais opções" size={size} onPress={onPress} />;
 }
 
-export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress?: () => void }) {
+/** `width`: fixed width so every chip in a row has the same size. */
+export function Chip({ label, selected, onPress, width }: { label: string; selected?: boolean; onPress?: () => void; width?: number }) {
   const Colors = useColors();
   return (
     <Pressable
@@ -580,7 +581,8 @@ export function Chip({ label, selected, onPress }: { label: string; selected?: b
       accessibilityState={{ selected: !!selected }}
       style={({ pressed }) => ({
         height: 36,
-        paddingHorizontal: Spacing.four,
+        paddingHorizontal: width ? 0 : Spacing.four,
+        width,
         borderRadius: Radius.full,
         alignItems: 'center',
         justifyContent: 'center',

@@ -106,13 +106,13 @@ export default function MetricsScreen() {
         </TileRow>
       </View>
 
-      <GoalCard start={histories.weight[0]?.value ?? currentWeight} current={currentWeight} target={profile.data?.target_weight_kg ?? undefined} />
       <ChartCard metric={metric} points={histories[metric]} loading={metric !== 'weight' && [fat, muscle, waist][['fat', 'muscle', 'waist'].indexOf(metric)]?.isLoading} />
+      <GoalCard start={histories.weight[0]?.value ?? currentWeight} current={currentWeight} target={profile.data?.target_weight_kg ?? undefined} />
       <PhotosGroup />
       <TrainingGroup volume={day.dashboard.data?.workout_volume ?? undefined} />
       <IndicatorsGroup weight={currentWeight} heightCm={profile.data?.height_cm ?? undefined} bmr={profile.data?.bmr} tdee={profile.data?.tdee} />
       <RecordsGroup entries={entries.data ?? []} onNew={() => setSheet({ mode: 'new' })} onEdit={(entry) => setSheet({ mode: 'edit', entry })} />
-      <Button size="lg" variant="outline" title="Registrar medidas" onPress={() => setSheet({ mode: 'new' })} />
+      <Button size="lg" icon={Scale} title="Registrar medidas" onPress={() => setSheet({ mode: 'new' })} />
 
       {sheet && <MetricsSheet sheet={sheet} latestWeight={currentWeight} onClose={() => setSheet(null)} />}
     </Page>
