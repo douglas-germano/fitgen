@@ -4,21 +4,21 @@ import { useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { useKeepAwake } from 'expo-keep-awake';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, ChevronRight, Dumbbell, Play, Plus, Timer } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronUp, Dumbbell, Flag, Play, Plus, Timer } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Platform, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, AppState, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Confetti } from '@/components/confetti';
 import { coverFor, Eyebrow, Hero, MetricRow, Photo, StatusBadge } from '@/components/cinematic';
 import { ExerciseFormSheet } from '@/components/exercise-form-sheet';
-import { ExerciseThumbnail } from '@/components/exercise-thumbnail';
+import { ExerciseThumbnailImage } from '@/components/exercise-thumbnail';
 import {
   Button,
   EmptyState,
-  IconButton,
+  HeaderButton,
   ListItem,
   MoreButton,
   ProgressBar,
@@ -26,7 +26,7 @@ import {
   Text,
   TopBar,
 } from '@/components/ui';
-import { clock, defaultSets, RestCard, SetsSheet, volumeOf, type SetEntry } from '@/components/workout-session';
+import { clock, defaultSets, InlineSets, RestCard, usePreviousSets, volumeOf, type SetEntry } from '@/components/workout-session';
 import { Radius, Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
 import { Motion } from '@/constants/motion';
@@ -121,7 +121,14 @@ export default function WorkoutScreen() {
   }, [finished, sessionId, restEnd]);
 
   const exercises = day?.exercises ?? NO_EXERCISES;
-  const setsFor = (ex: Exercise) => logs[ex.id] ?? defaultSets(ex);
+  const previous = usePreviousSets(exercises);
+  // Untouched sets start from the last session's load and reps, like the iPhone.
+  const setsFor = (ex: Exercise) => logs[ex.id] ?? defaultSets(ex).map((set, i) => {
+    const last = previous[ex.id];
+    if (!last) return set;
+    const p = last[i + 1] ?? last[Math.max(...Object.keys(last).map(Number))];
+    return p ? { ...set, weight: p.weight_kg && p.weight_kg > 0 ? String(p.weight_kg).replace('.', ',') : set.weight, reps: p.reps > 0 ? String(p.reps) : set.reps } : set;
+  });
   const started = !!sessionId;
   const allSets = exercises.flatMap(setsFor);
   const doneCount = allSets.filter((s) => s.done).length;
@@ -376,7 +383,7 @@ export default function WorkoutScreen() {
   };
 
   const allDone = started && allSets.length > 0 && doneCount === allSets.length;
-  const showRest = started && restLeft > 0 && !selected;
+  const showRest = started && restLeft > 0;
 
   return (
     <View style={{ flex: 1, backgroundColor: Colors.surface, paddingTop: insets.top + Spacing.three }}>
@@ -384,17 +391,15 @@ export default function WorkoutScreen() {
       <View style={{ paddingHorizontal: Spacing.five }}>
         <TopBar
           title="Treino"
-          back={!started}
-          onBack={started ? confirmLeave : undefined}
-          actionWidth={started ? 92 : undefined}
-          action={
-            started ? (
-              <Button size="sm" variant="soft" title="Finalizar" onPress={confirmFinish} disabled={finishing} />
-            ) : (
-              // The list is only editable before starting: set counts are fixed once a session is open.
-              <IconButton icon={Plus} label="Adicionar exercício" variant="volt" onPress={() => picker.open(day.id)} />
-            )
+          showTitle={false}
+          leading={
+            <Pressable onPress={started ? confirmLeave : () => router.back()} accessibilityRole="button" hitSlop={8}
+              style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 22, justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth * 2, borderColor: 'rgba(255,255,255,0.16)', backgroundColor: 'rgba(36,32,28,0.62)' }}>
+              <Text style={{ fontSize: 15, fontWeight: '600' }}>Fechar</Text>
+            </Pressable>
           }
+          actionWidth={88}
+          action={!started ? <HeaderButton icon={Plus} label="Adicionar exercício" onPress={() => picker.open(day.id)} /> : undefined}
         />
       </View>
 
@@ -444,43 +449,47 @@ export default function WorkoutScreen() {
               <View
                 key={ex.id}
                 style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
                   gap: Spacing.three,
-                  padding: Spacing.three,
-                  paddingRight: Spacing.four,
+                  padding: Spacing.four,
                   borderRadius: Radius.md,
                   borderCurve: 'continuous',
                   borderWidth: 1,
-                  borderColor: Colors.line,
+                  borderColor: selectedId === ex.id ? Colors.lineStrong : Colors.line,
                   backgroundColor: Colors.surfaceSunken,
                 }}>
-                <View>
-                  <ExerciseThumbnail exercise={ex} />
-                  {complete && (
-                    <View style={{ position: 'absolute', right: -5, bottom: -5, width: 20, height: 20, borderRadius: 10, backgroundColor: Colors.volt, alignItems: 'center', justifyContent: 'center' }}>
-                      <Check size={12} strokeWidth={3.5} color={Colors.onVolt} />
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three }}>
+                  <Pressable
+                    onPress={() => { setEditing(null); setSelectedId(selectedId === ex.id ? null : ex.id); }}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: selectedId === ex.id }}
+                    accessibilityLabel={`${ex.name}, ${exerciseLine(ex)}${started ? `, ${done} de ${sets.length} séries feitas` : ''}`}
+                    style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.three, opacity: pressed ? 0.65 : 1 })}>
+                    <View>
+                      <ExerciseThumbnailImage url={ex.animation_url} size={52} />
+                      {complete && (
+                        <View style={{ position: 'absolute', right: -5, bottom: -5, width: 20, height: 20, borderRadius: 10, backgroundColor: Colors.volt, alignItems: 'center', justifyContent: 'center' }}>
+                          <Check size={12} strokeWidth={3.5} color={Colors.onVolt} />
+                        </View>
+                      )}
                     </View>
-                  )}
+                    <View style={{ flex: 1, gap: 3 }}>
+                      <Text font="display" style={{ fontSize: 17, lineHeight: 22, fontWeight: '600' }} numberOfLines={2}>{ex.name}</Text>
+                      <Text variant="caption" style={{ fontSize: 12 }} color={complete ? Colors.volt : Colors.inkMuted} numberOfLines={1}>
+                        {done}/{sets.length} séries · {exerciseLine(ex)}
+                      </Text>
+                    </View>
+                    {selectedId === ex.id ? <ChevronUp size={16} color={Colors.inkMuted} /> : <ChevronDown size={16} color={Colors.inkMuted} />}
+                  </Pressable>
+                  {!started && <MoreButton size="sm" onPress={() => exerciseMenu(ex)} />}
                 </View>
-                <Pressable
-                  onPress={() => { setEditing(null); setSelectedId(ex.id); }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${ex.name}, ${exerciseLine(ex)}${started ? `, ${done} de ${sets.length} séries feitas` : ''}`}
-                  accessibilityHint="Abre as séries do exercício"
-                  style={({ pressed }) => ({
-                    flex: 1, minHeight: 52, flexDirection: 'row', alignItems: 'center',
-                    gap: Spacing.two, opacity: pressed ? 0.65 : 1,
-                  })}>
-                  <View style={{ flex: 1, gap: 3 }}>
-                    <Text font="display" style={{ fontSize: 17, lineHeight: 22, fontWeight: '600' }} numberOfLines={2}>{ex.name}</Text>
-                    <Text variant="caption" style={{ fontSize: 12 }} color={complete ? Colors.volt : Colors.inkMuted} numberOfLines={1}>
-                      {started ? `${done}/${sets.length} séries · ` : ''}{exerciseLine(ex)}
-                    </Text>
-                  </View>
-                  <ChevronRight size={18} color={Colors.inkMuted} />
-                </Pressable>
-                {!started && <MoreButton size="sm" onPress={() => exerciseMenu(ex)} />}
+                {selectedId === ex.id && (
+                  <InlineSets exercise={ex} sets={sets} previous={previous[ex.id]} started={started} editing={editing} saving={saving}
+                    onChange={(i, patch) => updateSet(ex, i, patch)} onEdit={setEditing}
+                    onCompleteSet={async () => {
+                      await completeSet(ex);
+                    }}
+                    onSaveEdit={() => saveEdit(ex)} />
+                )}
               </View>
             );
           })}
@@ -488,37 +497,15 @@ export default function WorkoutScreen() {
         </View>
       </ScrollView>
 
-      {(!started || showRest || allDone) && (
-        <View style={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.three, paddingBottom: insets.bottom + Spacing.three, gap: Spacing.three }}>
-          {!started && (
-            <Button size="lg" icon={Play} title="Iniciar Treino" onPress={start} loading={starting}
-              disabled={starting || !!other || !exercises.length} />
-          )}
-          {showRest && <RestCard restLeft={restLeft} restTotal={restTotal} onAdjust={adjustRest} onSkip={skipRest} />}
-          {allDone && <Button size="lg" title="Finalizar Treino" onPress={finish} loading={finishing} />}
-        </View>
-      )}
+      <View style={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.three, paddingBottom: insets.bottom + Spacing.three, gap: 10 }}>
+        {showRest && <RestCard restLeft={restLeft} restTotal={restTotal} onAdjust={adjustRest} onSkip={skipRest} />}
+        {started ? (
+          <Button size="lg" icon={Flag} title="Finalizar treino" onPress={allDone ? finish : confirmFinish} loading={finishing} disabled={finishing} />
+        ) : (
+          <Button size="lg" icon={Play} title="Começar treino" onPress={start} loading={starting} disabled={starting || !!other || !exercises.length} />
+        )}
+      </View>
 
-      {selected && (
-        <SetsSheet
-          exercise={selected}
-          sets={setsFor(selected)}
-          started={started}
-          editing={editing}
-          saving={saving}
-          starting={starting}
-          restLeft={restLeft}
-          restTotal={restTotal}
-          onChange={(i, patch) => updateSet(selected, i, patch)}
-          onEdit={setEditing}
-          onCompleteSet={() => completeSet(selected)}
-          onSaveEdit={() => saveEdit(selected)}
-          onStart={start}
-          onAdjustRest={adjustRest}
-          onSkipRest={skipRest}
-          onClose={() => { setSelectedId(null); setEditing(null); }}
-        />
-      )}
 
       {(formFor || addition) && (
         <ExerciseFormSheet

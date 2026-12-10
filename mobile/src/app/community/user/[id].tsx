@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Ban, Check, Clock, Flame, Flag, MoreHorizontal, Timer, UserCheck, UserPlus, Users, Dumbbell, type LucideIcon } from 'lucide-react-native';
+import { Ban, Check, Clock, Flame, Flag, MessageCircle, MoreHorizontal, Timer, UserCheck, UserPlus, Users, Dumbbell, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -10,6 +10,7 @@ import { Avatar, Badge, Button, Card, IconButton, Page, PageSkeleton, QueryError
 import { Radius, Spacing } from '@/constants/theme';
 import { useBlockUser, useCommunityProfile, useFollowUser, useReport, useRespondFriendRequest } from '@/hooks/community';
 import { useCommunityRefresh } from '@/hooks/use-community-refresh';
+import { useOpenThread } from '@/hooks/messages';
 import { errorMessage } from '@/lib/api';
 import { AppAlert } from '@/lib/feedback';
 import { useColors } from '@/providers/theme';
@@ -23,6 +24,7 @@ export default function UserScreen() {
   const block = useBlockUser();
   const report = useReport();
   const follow = useFollowUser();
+  const openChat = useOpenThread();
   const { refreshing, refresh } = useCommunityRefresh();
   const [menuOpen, setMenuOpen] = useState(false);
   const error = (e: unknown) => AppAlert.alert('Não foi possível concluir', errorMessage(e));
@@ -49,7 +51,7 @@ export default function UserScreen() {
   const followIcon = p.follow_state === 'accepted' ? UserCheck : p.follow_state === 'pending' ? Clock : UserPlus;
 
   return <>
-    <Page
+    <Page clearBar
       topBar={<BackBar>{isSelf ? null : <IconButton icon={MoreHorizontal} label="Mais opções" onPress={() => setMenuOpen(true)} />}</BackBar>}
       refreshing={refreshing} onRefresh={refresh} contentStyle={SCREEN_COLUMN}>
 
@@ -86,12 +88,17 @@ export default function UserScreen() {
 
       {isSelf
         ? <Button title="Editar meu perfil" variant="soft" onPress={() => router.push('/profile-edit')} />
-        : !p.blocked_by_me && <Button
-          title={followTitle} icon={followIcon} size="lg"
-          variant={p.follow_state === 'none' ? 'primary' : 'soft'}
-          loading={follow.isPending}
-          onPress={() => follow.mutate({ id, follow: p.follow_state === 'none' }, { onError: error })}
-          accessibilityLabel={p.follow_state === 'accepted' ? `Deixar de seguir ${p.name}` : p.follow_state === 'pending' ? `Cancelar solicitação para ${p.name}` : `Seguir ${p.name}`} />}
+        : !p.blocked_by_me && <Row style={{ gap: Spacing.three }}>
+          <Button
+            title={followTitle} icon={followIcon} size="lg" style={{ flex: 1 }}
+            variant={p.follow_state === 'none' ? 'primary' : 'soft'}
+            loading={follow.isPending}
+            onPress={() => follow.mutate({ id, follow: p.follow_state === 'none' }, { onError: error })}
+            accessibilityLabel={p.follow_state === 'accepted' ? `Deixar de seguir ${p.name}` : p.follow_state === 'pending' ? `Cancelar solicitação para ${p.name}` : `Seguir ${p.name}`} />
+          <Button title="Mensagem" icon={MessageCircle} size="lg" variant="soft" style={{ flex: 1 }} loading={openChat.isPending}
+            accessibilityLabel={`Enviar mensagem para ${p.name}`}
+            onPress={() => openChat.mutate(id, { onSuccess: (t) => router.push(`/community/chat/${t.id}`), onError: error })} />
+        </Row>}
       {p.follow_state === 'pending' && <Text variant="caption" style={{ textAlign: 'center', marginTop: -Spacing.two }}>Aguardando {firstName} aceitar. Toque para cancelar.</Text>}
 
       {p.blocked_by_me && <Card style={{ alignItems: 'center' }}>

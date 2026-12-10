@@ -168,6 +168,7 @@ def create_app(config_name='default'):
     from app.modules.community.interface.routes_groups import groups_bp as community_groups_bp
     from app.modules.community.interface.routes_challenges import challenges_bp as community_challenges_bp
     from app.modules.community.interface.routes_people import people_bp as community_people_bp
+    from app.modules.community.interface.routes_messages import messages_bp as community_messages_bp
     
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
     app.register_blueprint(referrals_bp, url_prefix='/api/referrals')
@@ -191,7 +192,7 @@ def create_app(config_name='default'):
     app.register_blueprint(progress_bp, url_prefix='/api/progress')
     app.register_blueprint(webhooks_bp, url_prefix='/api/webhooks')
     app.register_blueprint(chat_bp, url_prefix='/api/chat')
-    for community_bp in (community_feed_bp, community_groups_bp, community_challenges_bp, community_people_bp):
+    for community_bp in (community_feed_bp, community_groups_bp, community_challenges_bp, community_people_bp, community_messages_bp):
         app.register_blueprint(community_bp, url_prefix='/api/community')
     from app.modules.community.interface.routes_admin import clubs_admin_bp
     app.register_blueprint(clubs_admin_bp, url_prefix='/api/admin/clubs')

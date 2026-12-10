@@ -19,7 +19,7 @@ import { useAuth } from '@/providers/auth';
 import { useColors } from '@/providers/theme';
 
 /** "ou continue com" divider + Apple / Google buttons. Renders nothing when neither provider is available. */
-export function SocialSignIn({ referralCode }: { referralCode?: string }) {
+export function SocialSignIn({ referralCode, divider = true }: { referralCode?: string; divider?: boolean }) {
   const Colors = useColors();
   const { signInWithProvider } = useAuth();
   const [appleAvailable, setAppleAvailable] = useState(false);
@@ -53,11 +53,11 @@ export function SocialSignIn({ referralCode }: { referralCode?: string }) {
 
   return (
     <View style={{ gap: Spacing.three }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three }}>
+      {divider && <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three }}>
         <View style={{ flex: 1, height: 1, backgroundColor: Colors.line }} />
         <Text muted variant="caption">ou continue com</Text>
         <View style={{ flex: 1, height: 1, backgroundColor: Colors.line }} />
-      </View>
+      </View>}
       {appleAvailable && (
         <ProviderButton
           title="Continuar com a Apple"

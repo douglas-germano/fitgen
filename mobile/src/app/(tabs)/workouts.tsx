@@ -1,11 +1,11 @@
 import { AppAlert } from '@/lib/feedback';
-import { QueryError, Button, Dialog, IconButton, ListItem, Page, PageSkeleton, TopBar, type DialogHandle } from '@/components/ui';
+import { QueryError, Button, Dialog, HeaderButton, ListItem, Page, PageSkeleton, TopBar, type DialogHandle } from '@/components/ui';
 import { router, useFocusEffect } from 'expo-router';
-import { BookOpen, ClipboardList, Dumbbell, History, Map as MapIcon, Moon, Play, Route, Sparkles } from 'lucide-react-native';
+import { BookOpen, Dumbbell, History, Map as MapIcon, Moon, Play, Route, SlidersHorizontal, Sparkles } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import { ActionMenu, FAB_CLEARANCE, FloatingAddButton } from '@/components/action-menu';
+import { OTTO_CLEARANCE, OttoButton } from '@/components/action-menu';
 import { coverFor, MetricRow, PhotoCard } from '@/components/cinematic';
 import { RecordsCard } from '@/components/workout-cards';
 import { Group, GroupRow, GroupTitle, SCREEN_COLUMN } from '@/components/grouped';
@@ -20,7 +20,6 @@ import {
   sortedDays,
   todaysWorkout,
   weekCells,
-  weeksSince,
   workoutMinutes,
   workoutTitle,
   DAY_LABELS,
@@ -35,8 +34,7 @@ export default function WorkoutsScreen() {
   const recent = useRecentRecords();
   const streak = useStreaks().data?.workout_streak ?? 0;
   const generate = useGenerateWorkout();
-  const { locked, requirePremium } = usePremium();
-  const [actionsOpen, setActionsOpen] = useState(false);
+  const { requirePremium } = usePremium();
   const [pickerOpen, setPickerOpen] = useState(false);
 
   // A session left open elsewhere (or just finished) must show up when the tab regains focus.
@@ -76,12 +74,6 @@ export default function WorkoutsScreen() {
   };
   const resume = () => activeSession && router.push(`/workout/${activeSession.plan_id}/play/${activeSession.workout_day_id}`);
 
-  const lastOutdoor = sessions
-    .filter((s) => s.outdoor_type)
-    .sort((a, b) => b.started_at.localeCompare(a.started_at))[0];
-
-  // Elapsed time is known; the API does not define a fixed plan duration.
-  const weeks = weeksSince(plan?.created_at);
   const cells = weekCells(plan, sessions.filter((session) => !session.outdoor_type));
 
   // The session is re-fetched whenever the tab regains focus, so the snapshot is fresh enough.
@@ -99,9 +91,10 @@ export default function WorkoutsScreen() {
     <View style={{ flex: 1 }}>
     <Page
       tab
-      topBar={<TopBar title="Treino" action={<IconButton icon={History} label="Histórico" onPress={() => router.push('/workout/history')} />} />}
-      // Room for the floating "+" so it never covers the last group.
-      contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.five, paddingBottom: FAB_CLEARANCE }}
+      clearBar
+      topBar={<TopBar title="Treino" showTitle={false} action={<HeaderButton icon={History} label="Histórico" onPress={() => router.push('/workout/history')} />} />}
+      // Room for the floating Otto button so it never covers the last group.
+      contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.five, paddingBottom: OTTO_CLEARANCE }}
       refreshing={history.isRefetching}
       onRefresh={() => {
         refetch();
@@ -173,65 +166,15 @@ export default function WorkoutsScreen() {
 
       <Group title="Mais">
         <GroupRow icon={Route} title="Gravar atividade ao ar livre" caption="Corrida, caminhada e pedal com GPS" onPress={() => router.push('/outdoor')} />
-        {lastOutdoor ? <GroupRow icon={MapIcon} title="Última atividade ao ar livre" caption={`${Math.max(1, Math.round(lastOutdoor.duration_seconds / 60))} min · ${formatDayMonth(lastOutdoor.started_at, false)}`}
-          onPress={() => router.push({ pathname: '/outdoor/[id]', params: { id: lastOutdoor.id } })} /> : null}
+        <GroupRow icon={MapIcon} title="Histórico ao ar livre" caption="Percursos, distância e ritmo" onPress={() => router.push('/outdoor/history')} />
         <GroupRow icon={BookOpen} title="Biblioteca de exercícios" caption="Como fazer, dicas e erros comuns" onPress={() => router.push('/exercises')} />
-        {plan ? (
-          <GroupRow icon={ClipboardList} title="Plano de treino" caption={plan.name} captionLines={1}
-            value={weeks === null ? `${plan.days?.length ?? 0}× por semana` : `${weeks + 1}ª semana`}
-            onPress={() => router.push(`/workout/${plan.id}`)} />
-        ) : null}
+        {plan ? <GroupRow icon={SlidersHorizontal} title="Editar plano" caption="Renomear e ajustar exercícios" onPress={() => router.push(`/workout/${plan.id}`)} /> : null}
       </Group>
 
       {plan && <Button size="lg" variant="outline" icon={Sparkles} title={generate.isPending ? 'Gerando novo plano…' : 'Gerar novo plano com IA'}
         loading={generate.isPending} onPress={confirmGenerate} />}
     </Page>
-    <FloatingAddButton
-      tone="neutral"
-      label="Ações de treino"
-      hint="Abre as opções de treino"
-      busy={generate.isPending}
-      onPress={() => setActionsOpen(true)}
-    />
-    <ActionMenu
-      visible={actionsOpen}
-      title="Ações de treino"
-      compact
-      onClose={() => setActionsOpen(false)}
-      items={[
-        ...(activeSession ? [{
-          key: 'resume', icon: Play, tone: 'volt' as const,
-          title: 'Retomar treino em andamento',
-          caption: activeMinutes < 1 ? 'Iniciado agora' : `Iniciado há ${activeMinutes} min`,
-          onPress: resume,
-        }] : plan && today && !todaySession ? [{
-          key: 'start', icon: Play, tone: 'volt' as const,
-          title: 'Abrir treino de hoje',
-          caption: `${workoutTitle(today)} · ${today.exercises.length} exercícios`,
-          onPress: () => start(today),
-        }] : []),
-        {
-          key: 'outdoor', icon: Route,
-          title: 'Atividade ao ar livre',
-          caption: 'Corrida, caminhada e pedal com GPS',
-          onPress: () => router.push('/outdoor'),
-        },
-        ...(plan ? [{
-          key: 'plan', icon: ClipboardList,
-          title: 'Ver plano de treino',
-          caption: [plan.name, `${plan.days?.length ?? 0}× por semana`, weeks === null ? null : `${weeks + 1}ª semana`].filter(Boolean).join(' · '),
-          onPress: () => router.push(`/workout/${plan.id}`),
-        }] : []),
-        {
-          key: 'generate', icon: Sparkles, tone: plan ? 'chip' : 'volt',
-          title: plan ? 'Gerar novo treino com IA' : 'Gerar plano de treino com IA',
-          caption: plan ? (locked('workout_plan') ? 'Premium · substitui o plano atual' : 'Substitui o plano atual') : 'Um plano personalizado para você',
-          onPress: confirmGenerate,
-        },
-        { key: 'library', icon: BookOpen, title: 'Biblioteca de exercícios', caption: 'Como fazer, dicas e erros comuns', onPress: () => router.push('/exercises') },
-        { key: 'history', icon: History, title: 'Histórico de treinos', caption: 'Sessões e tempo de treino', onPress: () => router.push('/workout/history') },
-      ]}
-    />
+    <OttoButton />
     {plan && pickerOpen && (
       <WorkoutPicker plan={plan} disabled={!!activeSession} onClose={() => setPickerOpen(false)} onPick={start} />
     )}

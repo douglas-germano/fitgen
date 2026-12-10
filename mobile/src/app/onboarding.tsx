@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { ArrowLeft, ArrowRight, Check, ChevronRight, LogOut, Pencil } from 'lucide-react-native';
+import { ArrowRight, Check, ChevronRight, Pencil, X, Zap } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { track } from '@/lib/analytics';
 import { OnboardingWorkoutReview } from '@/components/onboarding-workout-review';
 import { OttoArrival, OttoAvatar, OTTO_GREETING_DELAY } from '@/components/otto';
-import { Avatar, Button, Card, IconButton, Input, ProgressBar, Row, Text, PageSkeleton, QueryError } from '@/components/ui';
+import { Avatar, Button, Card, HeaderButton, Input, Row, Text, TopBar, PageSkeleton, QueryError } from '@/components/ui';
 import { Eyebrow, Hero } from '@/components/cinematic';
 import { useProfile } from '@/hooks/queries';
 import { api, errorMessage } from '@/lib/api';
@@ -196,14 +196,15 @@ export default function OnboardingScreen() {
 
   if (profile.error) return <QueryError title="Seu começo no FitGen" error={profile.error} onRetry={profile.refetch} />;
   if (!ready) return <PageSkeleton title="Preparando sua conversa" back={false} tab={false} />;
-  const progress = saved ? 1 : index / onboardingSteps.length;
-  const header = <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 16, gap: 16, backgroundColor: Colors.surface }}>
-    <Row style={{ gap: 12 }}>
-      <IconButton icon={index > 0 && !saved ? ArrowLeft : LogOut} label={index > 0 && !saved ? 'Pergunta anterior' : 'Continuar depois'} onPress={() => index > 0 && !saved ? goTo(index - 1) : leave()} disabled={busy || !!generating} />
-      <OttoAvatar size={42} />
-      <View style={{ flex: 1, gap: 2 }}><Text variant="titleMd">Seu começo no FitGen</Text><Text variant="caption">{saved ? 'Tudo pronto para começar' : reviewing ? 'Confira suas respostas' : `${step.section} · ${index + 1} de ${onboardingSteps.length}`}</Text></View>
-    </Row>
-    <ProgressBar value={progress * 100} />
+  // iPhone header: centered title, close on the left, "Voltar" (previous question) on the right.
+  const header = <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 12, backgroundColor: Colors.surface }}>
+    <TopBar title="Seu começo no FitGen" actionWidth={72}
+      leading={<HeaderButton icon={X} label="Continuar depois" onPress={busy || generating ? undefined : leave} />}
+      action={index > 0 && !saved && !reviewing ? (
+        <Pressable onPress={() => goTo(index - 1)} disabled={busy || !!generating} accessibilityRole="button" hitSlop={8}>
+          <Text style={{ fontSize: 15, fontWeight: '600' }} color={Colors.volt}>Voltar</Text>
+        </Pressable>
+      ) : undefined} />
   </View>;
 
   if (showWelcome) return <View style={{ flex: 1, backgroundColor: Colors.surface }}>
@@ -253,9 +254,9 @@ export default function OnboardingScreen() {
     {header}
     <KeyboardAvoidingView style={{ flex: 1, minHeight: 0 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       {reviewing ? <Animated.View key="review" entering={reducedMotion ? undefined : FadeIn.duration(240)} style={{ flex: 1 }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 16 }}>
-        <Text variant="titleLg">Tudo do seu jeito?</Text>
-        <Text muted>Confira as respostas. Toque em qualquer uma para ajustar antes de salvar.</Text>
-        {onboardingSteps.map((s, i) => <Pressable key={s.key} accessibilityRole="button" accessibilityLabel={`Editar: ${s.question}`} onPress={() => edit(i)} disabled={busy} style={{ padding: 16, gap: 8, borderRadius: 20, backgroundColor: Colors.surfaceSunken }}>
+        <Text variant="display" style={{ fontSize: 30, lineHeight: 34 }}>Tudo do seu jeito?</Text>
+        <Text muted style={{ fontSize: 13 }}>Confira as respostas. Toque em qualquer uma para ajustar antes de salvar.</Text>
+        {onboardingSteps.map((s, i) => <Pressable key={s.key} accessibilityRole="button" accessibilityLabel={`Editar: ${s.question}`} onPress={() => edit(i)} disabled={busy} style={{ padding: 16, gap: 8, borderRadius: 16, borderWidth: 1, borderColor: Colors.line, backgroundColor: Colors.surfaceSunken }}>
           <Text variant="caption">{s.question}</Text><Row><Text style={{ flex: 1 }}>{displayAnswer(s, answers[s.key])}</Text><Pencil size={16} color={Colors.inkMuted} /></Row>
         </Pressable>)}
       </ScrollView></Animated.View> : <FlatList ref={list} inverted keyExtractor={item => item.id}
@@ -265,12 +266,12 @@ export default function OnboardingScreen() {
         style={{ flex: 1, minHeight: 0 }}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentInsetAdjustmentBehavior="never" automaticallyAdjustKeyboardInsets={false}
         initialNumToRender={onboardingSteps.length * 2} contentContainerStyle={{ padding: 20, gap: 16 }}
-        ListFooterComponent={<View style={{ paddingBottom: 12, gap: 8 }}><Text variant="titleLg">Vamos montar sua rotina.</Text><Text muted>Uma pergunta por vez. Você pode revisar tudo antes de salvar.</Text></View>}
+        ListFooterComponent={<View style={{ paddingBottom: 12, gap: 6 }}><Text variant="display" style={{ fontSize: 30, lineHeight: 34 }}>Vamos montar sua rotina.</Text><Text muted style={{ fontSize: 13 }}>Uma pergunta por vez. Você pode revisar tudo antes de salvar.</Text></View>}
         renderItem={({ item }) => {
           const mine = item.role === 'user';
           const fresh = !mine && item.index === index, sent = mine && item.index === index - 1;
           return <Animated.View entering={reducedMotion ? undefined : fresh ? riseQuestion : sent ? riseAnswer : undefined} style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: mine ? 'flex-end' : 'flex-start', gap: 8 }}>
-            {!mine && <OttoAvatar />}
+            {!mine && <View accessible={false} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: Colors.volt, alignItems: 'center', justifyContent: 'center' }}><Zap size={14} color={Colors.onVolt} fill={Colors.onVolt} /></View>}
             <Pressable disabled={!mine} accessibilityRole={mine ? 'button' : undefined} accessibilityLabel={mine ? `Editar: ${item.step.question} ${item.text}` : undefined} onPress={() => edit(item.index)} style={{ flexShrink: 1, maxWidth: '86%', padding: 16, gap: 8, borderRadius: 22, borderBottomLeftRadius: mine ? 22 : 6, borderBottomRightRadius: mine ? 6 : 22, backgroundColor: mine ? Colors.volt : Colors.surfaceSunken, borderWidth: mine ? 0 : 1, borderColor: Colors.line }}>
               <Row style={{ alignItems: 'center' }}><Text color={mine ? Colors.onVolt : Colors.ink} style={{ flexShrink: 1 }}>{item.text}</Text>{mine && <Pencil size={12} color={Colors.onVolt} />}</Row>
               {!mine && item.step.hint && <Text muted>{item.step.hint}</Text>}

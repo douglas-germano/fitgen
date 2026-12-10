@@ -35,7 +35,7 @@ export default function PostScreen() {
   const groups = useGroups();
   const create = useCreatePost();
 
-  const [audience, setAudience] = useState<Audience>(groupId ? 'group' : 'network');
+  const [audience, setAudience] = useState<Audience>(groupId ? 'group' : 'public');
   const [group, setGroup] = useState(groupId ?? '');
   const [text, setText] = useState('');
   const [image, setImage] = useState<string | null>(null);

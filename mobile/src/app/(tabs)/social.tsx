@@ -1,32 +1,33 @@
 import { useCommunityRefresh } from '@/hooks/use-community-refresh';
 import { router } from 'expo-router';
-import { Crown, Search, Settings, Sparkles, SquarePen, Trophy, UserPlus, UserRound, Users } from 'lucide-react-native';
-import { useState } from 'react';
-import { useWindowDimensions, View } from 'react-native';
+import { Check, ChevronDown, Crown, MessageCircle, Plus, Search, ShieldCheck, Sparkles, SquarePen, Trophy, UserPlus, UserRound, Users } from 'lucide-react-native';
+import { useRef, useState } from 'react';
+import { Modal, Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ActionMenu, FAB_CLEARANCE, FloatingAddButton } from '@/components/action-menu';
+import { ActionMenu, MessagesButton, OTTO_CLEARANCE } from '@/components/action-menu';
 import { GroupAvatar } from '@/components/group-photo';
 import { CommunityFeed } from '@/components/community-feed';
-import { ChallengeSection } from '@/components/community';
+import { ChallengeSection, openProfile } from '@/components/community';
 import { Group, GroupRow, MediaRow, SCREEN_COLUMN } from '@/components/grouped';
-import { BellButton, Button, Chips, Page, Row, Text, TopBar } from '@/components/ui';
+import { Avatar, Button, HeaderButton, Page, Row, Segmented, Text, TopBar } from '@/components/ui';
 import { tabBarClearance, Spacing } from '@/constants/theme';
+import { useUnreadMessages } from '@/hooks/messages';
 import { useChallenges, useGroups, useJoinGroup, usePublicGroups } from '@/hooks/community';
 import { usePremium } from '@/hooks/use-premium';
+import { useProfile } from '@/hooks/queries';
 import { openPremiumSheet } from '@/lib/premium-sheet';
 import { AppAlert } from '@/lib/feedback';
-import { useUnreadNotifications } from '@/hooks/queries';
 import { errorMessage, isPremiumRequired } from '@/lib/api';
 import { discoverClubs } from '@/lib/community';
 import { useColors } from '@/providers/theme';
 
-type FeedTab = 'feed' | 'clubs' | 'challenges' | 'following';
+type FeedTab = 'feed' | 'clubs' | 'challenges';
+type FeedKind = 'public' | 'home';
 const TABS: { value: FeedTab; label: string }[] = [
   { value: 'feed', label: 'Feed' },
   { value: 'clubs', label: 'Clubes' },
   { value: 'challenges', label: 'Desafios' },
-  { value: 'following', label: 'Seguindo' },
 ];
 
 export default function SocialScreen() {
@@ -34,22 +35,27 @@ export default function SocialScreen() {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const [tab, setTab] = useState<FeedTab>('feed');
+  const [feedKind, setFeedKind] = useState<FeedKind>('public');
   const groups = useGroups();
   const publicGroups = usePublicGroups();
-  const unread = useUnreadNotifications();
   const { refreshing, refresh } = useCommunityRefresh();
   const bottom = tabBarClearance(insets.bottom) + Spacing.five;
   const [actionsOpen, setActionsOpen] = useState(false);
+  const me = useProfile();
+  const { data: unreadDms } = useUnreadMessages();
 
   return <View style={{ flex: 1, backgroundColor: Colors.surface }}>
-    <Page tab topBar={<TopBar title="Comunidade" action={<BellButton size="lg" unread={unread.data?.length ?? 0} />} />}
+    <Page tab clearBar topBar={<TopBar title="Comunidade" showTitle={false}
+        center={tab === 'feed' ? <FeedPicker value={feedKind} onChange={setFeedKind} /> : undefined}
+        leading={<HeaderButton label="Meu perfil na comunidade" hint="Abre seu perfil público" onPress={() => me.data && openProfile(me.data.id)}>
+          <Avatar name={me.data?.name} uri={me.data?.profile_picture} size={36} />
+        </HeaderButton>}
+        action={<HeaderButton icon={Plus} label="Adicionar à comunidade" hint="Abre as ações da comunidade" onPress={() => setActionsOpen(true)} />} />}
       refreshing={refreshing} onRefresh={refresh}
-      contentStyle={{ ...SCREEN_COLUMN, paddingBottom: FAB_CLEARANCE }}>
-      <View accessibilityRole="tablist">
-        <Chips options={TABS} value={tab} onChange={setTab} />
-      </View>
+      contentStyle={{ ...SCREEN_COLUMN, paddingBottom: OTTO_CLEARANCE }}>
+      <Segmented options={TABS} value={tab} onChange={setTab} />
 
-      {tab === 'feed' && <CommunityFeed scope={{ scope: 'public' }} />}
+      {tab === 'feed' && <CommunityFeed key={feedKind} scope={{ scope: feedKind }} />}
       {tab === 'clubs' && <>
         {groups.isLoading && <View style={{ paddingVertical: 40 }}><Text muted style={{ textAlign: 'center' }}>Carregando seus clubes…</Text></View>}
         {groups.error && <View style={{ paddingVertical: 40, gap: 16 }}><Text muted>{errorMessage(groups.error)}</Text><Button title="Tentar novamente" onPress={() => groups.refetch()} /></View>}
@@ -74,18 +80,58 @@ export default function SocialScreen() {
       {(!!groups.data?.length || !!publicGroups.data?.length || publicGroups.isLoading || publicGroups.error) && <PublicClubs query={publicGroups} />}
       </>}
       {tab === 'challenges' && <ChallengesList />}
-      {tab === 'following' && <CommunityFeed scope={{ scope: 'home' }} />}
     </Page>
-    <FloatingAddButton label="Adicionar à comunidade" hint="Abre as ações da comunidade" onPress={() => setActionsOpen(true)} />
+    <MessagesButton unread={unreadDms ?? 0} />
     <ActionMenu visible={actionsOpen} title="O que você quer fazer?" onClose={() => setActionsOpen(false)} items={[
       { key: 'post', icon: SquarePen, tone: 'chip', title: 'Nova publicação', caption: 'Compartilhe um momento com sua turma', onPress: () => router.push('/community/post') },
+      { key: 'messages', icon: MessageCircle, title: 'Mensagens', caption: 'Converse em particular com outras pessoas', onPress: () => router.push('/community/messages') },
       { key: 'search', icon: Search, tone: 'volt', title: 'Buscar pessoas', caption: 'Encontre amigos pelo nome e siga', onPress: () => router.push('/community/people') },
       { key: 'create', icon: Users, title: 'Criar clube', caption: 'Reúna sua turma para treinar', onPress: () => router.push('/community/create-group') },
       { key: 'join', icon: UserPlus, title: 'Entrar com código', caption: 'Use o convite de um clube', onPress: () => router.push('/community/join') },
       { key: 'challenge', icon: Trophy, title: 'Novo desafio', caption: 'Defina uma meta para seu clube', onPress: () => router.push('/community/create-challenge') },
-      { key: 'settings', icon: Settings, title: 'Configurações', caption: 'Conta, pessoas e privacidade', onPress: () => router.push('/profile') },
+      { key: 'settings', icon: ShieldCheck, title: 'Privacidade da comunidade', caption: 'Quem vê seus treinos e publicações', onPress: () => router.push('/community/settings') },
     ]} />
   </View>;
+}
+
+const FEED_KINDS: { value: FeedKind; label: string; caption: string }[] = [
+  { value: 'public', label: 'Para você', caption: 'Publicações de toda a comunidade' },
+  { value: 'home', label: 'Seguindo', caption: 'Só de quem você segue' },
+];
+
+/** Header dropdown that switches the feed between "Para você" and "Seguindo". */
+function FeedPicker({ value, onChange }: { value: FeedKind; onChange: (v: FeedKind) => void }) {
+  const Colors = useColors();
+  const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState({ x: 0, y: 0, w: 0 });
+  const ref = useRef<React.ComponentRef<typeof View>>(null);
+  const current = FEED_KINDS.find(k => k.value === value)!;
+  const show = () => ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => { setAnchor({ x: x + w / 2, y: y + h + 8, w }); setOpen(true); });
+  const MENU = 260;
+  return <>
+    <Pressable ref={ref} onPress={show} accessibilityRole="button" accessibilityLabel={`Feed: ${current.label}`} accessibilityHint="Escolhe entre Para você e Seguindo" hitSlop={8}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 16, borderRadius: 20, backgroundColor: Colors.surfaceSunken, borderWidth: 1, borderColor: Colors.lineStrong, opacity: pressed ? 0.8 : 1 })}>
+      <Text style={{ fontSize: 15, fontWeight: '700' }}>{current.label}</Text>
+      <ChevronDown size={16} color={Colors.inkMuted} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
+    </Pressable>
+    <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)} statusBarTranslucent>
+      <Pressable style={{ flex: 1 }} onPress={() => setOpen(false)} accessibilityLabel="Fechar">
+        <View style={{ position: 'absolute', top: anchor.y, left: anchor.x - MENU / 2, width: MENU, borderRadius: 18, backgroundColor: Colors.surfaceSunken, borderWidth: 1, borderColor: Colors.lineStrong, padding: 6, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 12 }}>
+          {FEED_KINDS.map(k => {
+            const selected = k.value === value;
+            return <Pressable key={k.value} onPress={() => { onChange(k.value); setOpen(false); }} accessibilityRole="menuitem" accessibilityState={{ selected }}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 12, backgroundColor: pressed ? Colors.surfaceChip : 'transparent' })}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ fontSize: 15, fontWeight: '700' }} color={selected ? Colors.voltInk : Colors.ink}>{k.label}</Text>
+                <Text muted style={{ fontSize: 12 }}>{k.caption}</Text>
+              </View>
+              {selected && <Check size={18} color={Colors.voltInk} />}
+            </Pressable>;
+          })}
+        </View>
+      </Pressable>
+    </Modal>
+  </>;
 }
 
 /** Decorative podium: no fabricated members or standings. */

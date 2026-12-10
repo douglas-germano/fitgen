@@ -1,9 +1,8 @@
 import { router } from 'expo-router';
-import { Pressable } from 'react-native';
 
 import { DashboardOverview, useDayDashboard } from '@/components/dashboard-sections';
-import { Avatar, BellButton, Page, QueryError, TopBar } from '@/components/ui';
-import { Control, Spacing } from '@/constants/theme';
+import { Avatar, BellButton, HeaderButton, Page, QueryError, TopBar } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { useUnreadNotifications } from '@/hooks/queries';
 
 /** Início: the day summary ("Resumo"), the same layout as the iPhone app. The public feed lives on Comunidade. */
@@ -16,12 +15,14 @@ export default function HomeScreen() {
   return (
     <Page
       tab
+      clearBar
       topBar={<TopBar
         title="FitGen"
-        leading={<Pressable onPress={() => router.push('/profile')} accessibilityRole="button" accessibilityLabel="Perfil" hitSlop={6}>
-          <Avatar name={day.profile.data?.name} uri={day.profile.data?.profile_picture} size={Control.lg} />
-        </Pressable>}
-        action={<BellButton size="lg" unread={unread?.length ?? 0} />} />}
+        showTitle={false}
+        leading={<HeaderButton label="Perfil" onPress={() => router.push('/profile')}>
+          <Avatar name={day.profile.data?.name} uri={day.profile.data?.profile_picture} size={36} />
+        </HeaderButton>}
+        action={<BellButton unread={unread?.length ?? 0} />} />}
       refreshing={day.isRefetching}
       onRefresh={day.refetch}
       contentStyle={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: Spacing.six }}>

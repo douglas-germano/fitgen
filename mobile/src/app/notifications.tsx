@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Bell, CheckCheck, ChevronLeft, Flame, Heart, LayoutGrid, Settings, Users, Utensils, type LucideIcon } from 'lucide-react-native';
 import { ScreenHeader } from '@/components/cinematic';
 import { Group, GroupRow } from '@/components/grouped';
-import { Button, Chips, IconButton, Page, PageSkeleton, QueryError, Row, Text } from '@/components/ui';
+import { Button, HeaderButton, Page, PageSkeleton, QueryError, Row, Text } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useFriends, useRespondFriendRequest } from '@/hooks/community';
 import { useMarkNotificationRead, useNotifications } from '@/hooks/queries';
@@ -12,39 +12,23 @@ import { errorMessage } from '@/lib/api';
 import { communityNotificationPath } from '@/lib/community';
 import { AppAlert } from '@/lib/feedback';
 import type { AppNotification } from '@/types/api';
+import { useColors } from '@/providers/theme';
 
-type Filter = 'all' | 'goals' | 'achievements' | 'notices';
-const FILTERS: { value: Filter; label: string }[] = [
-  { value: 'all', label: 'Todas' }, { value: 'goals', label: 'Metas' },
-  { value: 'achievements', label: 'Conquistas' }, { value: 'notices', label: 'Avisos' },
-];
-const GOAL_TYPES = ['hydration', 'nutrition', 'workout', 'goal', 'reminder'];
 const ICONS: Record<string, LucideIcon> = { achievement: Flame, hydration: Heart, workout: LayoutGrid, nutrition: Utensils, social: Users };
-function matches(n: AppNotification, filter: Filter) {
-  if (filter === 'all') return true;
-  if (filter === 'achievements') return n.type === 'achievement';
-  if (filter === 'goals') return GOAL_TYPES.includes(n.type);
-  return n.type !== 'achievement' && !GOAL_TYPES.includes(n.type);
-}
-function groupLabel(iso: string) {
-  const d = new Date(iso); const today = new Date(); const yesterday = new Date(); yesterday.setDate(today.getDate() - 1);
-  if (d.toDateString() === today.toDateString()) return 'Hoje';
-  if (d.toDateString() === yesterday.toDateString()) return 'Ontem';
-  return d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long' });
-}
 export default function NotificationsScreen() {
   const query = useNotifications(); const requests = useFriends(); const respond = useRespondFriendRequest();
-  const markRead = useMarkNotificationRead(); const [filter, setFilter] = useState<Filter>('all'); const [markingAll, setMarkingAll] = useState(false);
+  const markRead = useMarkNotificationRead(); const [markingAll, setMarkingAll] = useState(false);
   const error = (e: unknown) => AppAlert.alert('Não foi possível concluir', errorMessage(e));
   if (query.isLoading) return <PageSkeleton title="Notificações" back />;
   if (query.error) return <QueryError title="Notificações" back error={query.error} onRetry={query.refetch} />;
   const data = query.data ?? [];
-  const list = data.filter(n => matches(n, filter)).sort((a, b) => b.created_at.localeCompare(a.created_at));
-  const groups = list.reduce<{ label: string; items: AppNotification[] }[]>((acc, n) => {
-    const label = groupLabel(n.created_at); const group = acc.find(g => g.label === label);
-    if (group) group.items.push(n); else acc.push({ label, items: [n] });
-    return acc;
-  }, []);
+  const list = [...data].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  // iPhone: two sections, "Hoje" and "Anteriores".
+  const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
+  const groups = [
+    { label: 'Hoje', items: list.filter(n => isToday(n.created_at)) },
+    { label: 'Anteriores', items: list.filter(n => !isToday(n.created_at)) },
+  ].filter(g => g.items.length);
   const unread = data.filter(n => !n.is_read);
   const refresh = () => { void query.refetch(); void requests.refetch(); };
   const markAll = async () => {
@@ -52,23 +36,22 @@ export default function NotificationsScreen() {
     try { await Promise.all(unread.map(n => markRead.mutateAsync(n.id))); } catch (e) { error(e); }
     finally { setMarkingAll(false); }
   };
-  return <Page topBar={
+  return <Page clearBar topBar={
     <Row style={{ width: '100%', maxWidth: 480, alignSelf: 'center', justifyContent: 'space-between' }}>
-      <IconButton icon={ChevronLeft} label="Voltar" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
+      <HeaderButton icon={ChevronLeft} label="Voltar" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
       <Row style={{ gap: Spacing.two }}>
-        {unread.length > 0 && <IconButton icon={CheckCheck} label="Marcar todas como lidas" onPress={markingAll ? undefined : markAll} />}
-        <IconButton icon={Settings} label="Configurações de notificações" onPress={() => router.push('/otto-notifications')} />
+        {unread.length > 0 && <HeaderButton icon={CheckCheck} label="Marcar todas como lidas" onPress={markingAll ? undefined : markAll} />}
+        <HeaderButton icon={Settings} label="Configurações de notificações" onPress={() => router.push('/otto-notifications')} />
       </Row>
     </Row>
   } refreshing={query.isRefetching} onRefresh={refresh}
     contentStyle={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: Spacing.four }}>
-    <ScreenHeader title="Notificações" eyebrow={unread.length ? `${unread.length} não ${unread.length === 1 ? 'lida' : 'lidas'}` : undefined} />
-    <Chips options={FILTERS} value={filter} onChange={setFilter} />
+    <ScreenHeader title="Notificações" />
     {requests.error && <Group>
       <GroupRow icon={Users} title="Não foi possível carregar as solicitações" caption="Toque para tentar novamente" onPress={() => requests.refetch()} />
     </Group>}
     {list.length === 0 && <Group>
-      <GroupRow icon={Bell} title="Nenhuma notificação por enquanto" caption={filter === 'all' ? 'Avisos sobre metas, conquistas e a comunidade aparecem aqui.' : 'Nada nesta categoria.'} />
+      <GroupRow icon={Bell} title="Nenhuma notificação por enquanto" caption="Avisos sobre metas, conquistas e a comunidade aparecem aqui." />
     </Group>}
     {groups.map(g => <Group key={g.label} title={g.label}>
       {g.items.map(n => {
@@ -82,9 +65,7 @@ export default function NotificationsScreen() {
         };
         const time = new Date(n.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
         return <View key={n.id}>
-          <GroupRow icon={ICONS[n.type] ?? Bell} title={n.title} caption={n.message} captionLines={4} value={time} dot={!n.is_read}
-            accessibilityLabel={`${n.is_read ? '' : 'Não lida. '}${n.title}. ${n.message}`}
-            onPress={path || !n.is_read ? open : undefined} />
+          <NotificationRow notification={n} time={time} onPress={path || !n.is_read ? open : undefined} />
           {isRequest && request && <Row style={{ gap: Spacing.two, paddingLeft: 56, paddingRight: Spacing.four, paddingBottom: Spacing.three }}>
             <Button size="sm" title="Aceitar" style={{ flex: 1 }} loading={busy && respond.variables?.id === request.id && respond.variables.accept} disabled={busy} onPress={() => respond.mutate({ id: request.id, accept: true }, { onError: error })} />
             <Button size="sm" title="Recusar" variant="soft" style={{ flex: 1 }} disabled={busy} onPress={() => respond.mutate({ id: request.id, accept: false }, { onError: error })} />
@@ -94,4 +75,25 @@ export default function NotificationsScreen() {
       })}
     </Group>)}
   </Page>;
+}
+
+/** iPhone notification row: outlined icon, title, message, time and an amber unread dot. */
+function NotificationRow({ notification: n, time, onPress }: { notification: AppNotification; time: string; onPress?: () => void }) {
+  const Colors = useColors();
+  const Icon = ICONS[n.type] ?? Bell;
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={`${n.is_read ? '' : 'Não lida. '}${n.title}. ${n.message}`}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14, backgroundColor: pressed ? Colors.surfaceChip : 'transparent' })}>
+      <View style={{ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: Colors.lineStrong, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon size={16} color={Colors.volt} />
+      </View>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text style={{ fontSize: 13, fontWeight: '600' }}>{n.title}</Text>
+        {!!n.message && <Text muted style={{ fontSize: 12 }}>{n.message}</Text>}
+        <Text muted style={{ fontSize: 11 }}>{time}</Text>
+      </View>
+      {!n.is_read && <View style={{ width: 9, height: 9, borderRadius: 5, marginTop: 6, backgroundColor: Colors.volt }} />}
+    </Pressable>
+  );
 }

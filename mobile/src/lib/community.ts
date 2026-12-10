@@ -137,7 +137,7 @@ export const normalizeCode = (value: string) => value.toUpperCase().replace(/[^A
 export function communityNotificationPath(type: unknown, id: unknown): string | null {
   if (type === 'community_friends' || type === 'community_follow_request') return '/notifications';
   if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/i.test(id)) return null;
-  const routes: Record<string, string> = { community_activity: 'activity', community_group: 'group', community_challenge: 'challenge', community_user: 'user' };
+  const routes: Record<string, string> = { community_activity: 'activity', community_group: 'group', community_challenge: 'challenge', community_user: 'user', community_chat: 'chat' };
   return typeof type === 'string' && routes[type] ? `/community/${routes[type]}/${id}` : null;
 }
 

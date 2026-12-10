@@ -153,3 +153,74 @@ export function WeekChart({
     </View>
   );
 }
+
+/**
+ * iPhone "ChartCard" plot: every record as a dim dot, a smoothed trend line (EMA α = 0.25, like trend-weight
+ * apps) and a bold end point; dashed grid with labels on the right and a few dates below.
+ */
+export function TrendDotsChart({ points, color, height = 190, formatValue }: {
+  points: { timestamp: number; value: number }[];
+  color: string;
+  height?: number;
+  formatValue: (value: number) => string;
+}) {
+  const Colors = useColors();
+  const [width, setWidth] = useState(0);
+  if (!points.length) return null;
+  const trend = emaTrend(points);
+  const values = [...points.map((p) => p.value), ...trend.map((p) => p.value)];
+  let low = Math.min(...values);
+  let high = Math.max(...values);
+  if (high - low < 1) { low -= 0.5; high += 0.5; }
+  const pad = (high - low) * 0.12;
+  low -= pad; high += pad;
+  const axis = 44;
+  const plot = Math.max(0, width - axis);
+  const t0 = points[0].timestamp;
+  const span = Math.max(1, points.at(-1)!.timestamp - t0);
+  const x = (t: number) => 6 + ((t - t0) / span) * Math.max(0, plot - 12);
+  const y = (v: number) => 6 + ((high - v) / (high - low)) * (height - 12);
+  const ticks = [0, 1, 2, 3].map((i) => high - ((high - low) * (i + 0.5)) / 4);
+  const dateTicks = points.length > 1 ? [0, 1, 2, 3].map((i) => t0 + (span * i) / 3) : [t0];
+  const end = trend.at(-1)!;
+  return (
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} accessible accessibilityRole="image"
+      accessibilityLabel={`Gráfico com ${points.length} registros. Tendência atual ${formatValue(end.value)}`}>
+      {width > 0 && (
+        <>
+          <View style={{ flexDirection: 'row' }}>
+            <Svg width={plot} height={height}>
+              {ticks.map((t) => <Line key={t} x1={0} x2={plot} y1={y(t)} y2={y(t)} stroke={Colors.line} strokeDasharray="3 4" />)}
+              {points.map((p, i) => <Circle key={i} cx={x(p.timestamp)} cy={y(p.value)} r={3} fill={color} opacity={0.35} />)}
+              {trend.length > 1 && (
+                <Polyline points={trend.map((p) => `${x(p.timestamp)},${y(p.value)}`).join(' ')} fill="none" stroke={color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+              )}
+              <Circle cx={x(end.timestamp)} cy={y(end.value)} r={5.5} fill={color} />
+            </Svg>
+            <View style={{ width: axis, height }}>
+              {ticks.map((t) => (
+                <Text key={t} variant="caption" style={{ position: 'absolute', top: y(t) - 8, right: 0, fontVariant: ['tabular-nums'] }}>{formatValue(t)}</Text>
+              ))}
+            </View>
+          </View>
+          <View style={{ height: 16, marginTop: 4, width: plot }}>
+            {dateTicks.map((t, i) => (
+              <Text key={i} variant="caption" numberOfLines={1} style={{ position: 'absolute', left: Math.min(Math.max(0, x(t) - 32), plot - 64), width: 64, textAlign: 'center' }}>
+                {new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '').replace(' de ', ' ')}
+              </Text>
+            ))}
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
+/** Exponentially weighted moving average (α = 0.25). */
+export function emaTrend(points: { timestamp: number; value: number }[]) {
+  let current: number | undefined;
+  return points.map((p) => {
+    current = current === undefined ? p.value : current + 0.25 * (p.value - current);
+    return { timestamp: p.timestamp, value: current };
+  });
+}

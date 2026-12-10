@@ -37,8 +37,8 @@ async function ensureSdk() {
   void Linking.openURL(PLAY_STORE).catch(() => undefined);
   throw new Error(
     status === SdkAvailabilityStatus.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED
-      ? 'Atualize o Health Connect na Play Store e tente de novo.'
-      : 'Instale o Health Connect na Play Store e tente de novo.',
+      ? 'Atualize o app Conexão Saúde na Play Store e tente de novo.'
+      : 'Instale o app Conexão Saúde na Play Store e tente de novo.',
   );
 }
 
@@ -172,7 +172,7 @@ const EXERCISE_NAMES: Record<number, string> = {
 export async function readImports(): Promise<HealthImportSample[]> {
   await init();
   if (!(await granted('ExerciseSession')) && !(await granted('Weight'))) {
-    throw new Error('Permita a leitura de treinos e peso no Health Connect.');
+    throw new Error('Permita a leitura de treinos e peso no Conexão Saúde.');
   }
   const end = new Date();
   const start = new Date(end);
@@ -194,7 +194,7 @@ export async function readImports(): Promise<HealthImportSample[]> {
     samples.push({
       sample_id: s.metadata.id, kind: 'workout', source: s.metadata.dataOrigin ?? 'Health Connect',
       started_at: s.startTime, ended_at: s.endTime, duration_seconds: duration,
-      workout_name: s.title || EXERCISE_NAMES[s.exerciseType] || 'Treino do Health Connect',
+      workout_name: s.title || EXERCISE_NAMES[s.exerciseType] || 'Treino do Conexão Saúde',
       calories: energy?.ACTIVE_CALORIES_TOTAL?.inKilocalories ?? 0,
     });
   }

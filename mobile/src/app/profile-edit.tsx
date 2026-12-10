@@ -2,9 +2,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 
-import { ChoiceField } from '@/components/choice-field';
-import { Button, Card, Input, Page, PageSkeleton, QueryError, Row, Text, TopBar } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { TextInput, View } from 'react-native';
+
+import { FieldRow, Group, SectionLabel } from '@/components/grouped';
+import { Button, Chip, Page, PageSkeleton, QueryError, Text, TopBar } from '@/components/ui';
+import { fontFor, Spacing } from '@/constants/theme';
+import { useColors } from '@/providers/theme';
 import { useProfile } from '@/hooks/queries';
 import { api, errorMessage } from '@/lib/api';
 import { decimal } from '@/lib/forms';
@@ -18,12 +21,13 @@ const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'
 
 export default function ProfileEditScreen() {
   const profile = useProfile();
-  if (profile.isLoading) return <PageSkeleton title="Meu objetivo" back tab={false} />;
-  if (profile.error || !profile.data) return <QueryError title="Meu objetivo" back error={profile.error} onRetry={profile.refetch} />;
+  if (profile.isLoading) return <PageSkeleton title="Objetivos e dados" back tab={false} />;
+  if (profile.error || !profile.data) return <QueryError title="Objetivos e dados" back error={profile.error} onRetry={profile.refetch} />;
   return <ProfileForm key={profile.data.id} profile={profile.data} />;
 }
 
 function ProfileForm({ profile }: { profile: Profile }) {
+  const Colors = useColors();
   const qc = useQueryClient();
   const onboarding = !profile.onboarding_completed;
   const [form, setForm] = useState({ age: String(profile.age ?? ''), height: String(profile.height_cm ?? ''), weight: String(profile.current_weight_kg ?? ''), target: String(profile.target_weight_kg ?? ''), gender: profile.gender ?? 'male', activity: profile.activity_level ?? 'moderate', goal: profile.fitness_goal ?? 'improve_health', duration: String(profile.workout_duration_minutes ?? 60), injuries: profile.injuries_limitations ?? '', diet: profile.dietary_restrictions ?? '' });
@@ -47,22 +51,51 @@ function ProfileForm({ profile }: { profile: Profile }) {
     } catch (error) { setError(errorMessage(error)); }
     finally { setBusy(false); }
   };
-  const field = (key: keyof typeof form, label: string) => <Input containerStyle={{ flex: 1 }} label={label} value={form[key]} keyboardType="decimal-pad" onChangeText={(v) => change(key, v)} />;
+  const chips = (options: { value: string; label: string }[], selected: (v: string) => boolean, onPick: (v: string) => void) => (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, padding: Spacing.four }}>
+      {options.map((o) => <Chip key={o.value} label={o.label} selected={selected(o.value)} onPress={() => onPick(o.value)} />)}
+    </View>
+  );
+  const area = (key: 'injuries' | 'diet', placeholder: string) => (
+    <TextInput value={form[key]} onChangeText={(v) => change(key, v)} placeholder={placeholder} placeholderTextColor={Colors.inkMuted} multiline
+      selectionColor={Colors.volt} cursorColor={Colors.volt}
+      style={{ minHeight: 64, padding: Spacing.four, color: Colors.ink, fontSize: 15, fontFamily: fontFor(400), textAlignVertical: 'top' }} />
+  );
   return (
-    <Page topBar={<TopBar title={onboarding ? 'Configure seu perfil' : 'Meu objetivo'} back />}>
-      <Card><Text variant="titleLg">Seu ponto de partida.</Text><Text muted>Essas informações orientam o plano e as metas. Atualize quando sua rotina mudar.</Text></Card>
-      <Row style={{ gap: Spacing.three }}>{field('age', 'Idade')}{field('height', 'Altura (cm)')}</Row>
-      <Row style={{ gap: Spacing.three }}>{field('weight', 'Peso atual (kg)')}{field('target', 'Peso desejado (kg)')}</Row>
-      <ChoiceField label="Sexo para cálculo metabólico" value={form.gender} options={[{ value: 'male', label: 'Masculino' }, { value: 'female', label: 'Feminino' }]} onChange={(v) => change('gender', v)} />
-      <ChoiceField label="Objetivo" value={form.goal} options={GOALS} onChange={(v) => change('goal', v)} />
-      <ChoiceField label="Nível de atividade" value={form.activity} options={[{ value: 'sedentary', label: 'Sedentário' }, { value: 'light', label: 'Leve' }, { value: 'moderate', label: 'Moderado' }, { value: 'active', label: 'Intenso' }, { value: 'very_active', label: 'Muito intenso' }]} onChange={(v) => change('activity', v)} />
-      <ChoiceField label="Dias disponíveis" value={days} options={DAYS} onChange={(v) => setDays(toggle(days, v))} />
-      {field('duration', 'Tempo por treino (min)')}
-      <ChoiceField label="Equipamentos disponíveis" value={equipment} options={[{ value: 'bodyweight', label: 'Peso corporal' }, { value: 'dumbbells', label: 'Halteres' }, { value: 'barbell', label: 'Barra' }, { value: 'machines', label: 'Máquinas' }, { value: 'bands', label: 'Elásticos' }]} onChange={(v) => setEquipment(toggle(equipment, v))} />
-      <Input label="Lesões e limitações (opcional)" multiline value={form.injuries} onChangeText={(v) => change('injuries', v)} />
-      <Input label="Restrições alimentares (opcional)" multiline value={form.diet} onChangeText={(v) => change('diet', v)} />
-      {!!error && <Text accessibilityRole="alert">{error}</Text>}
-      <Button size="lg" title="Salvar e continuar" onPress={save} loading={busy} />
+    // "Objetivos e dados" (iPhone ProfileEditView): grouped sections with small uppercase headers.
+    <Page topBar={<TopBar title={onboarding ? 'Configure seu perfil' : 'Objetivos e dados'} back />} contentStyle={{ gap: Spacing.five }}>
+      <SectionLabel text="Dados físicos" />
+      <Group>
+        <FieldRow label="Idade" value={form.age} onChangeText={(v) => change('age', v)} unit="anos" decimal={false} />
+        <FieldRow label="Altura" value={form.height} onChangeText={(v) => change('height', v)} unit="cm" />
+        <FieldRow label="Peso atual" value={form.weight} onChangeText={(v) => change('weight', v)} unit="kg" />
+        <FieldRow label="Peso desejado" value={form.target} onChangeText={(v) => change('target', v)} unit="kg" />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.four, minHeight: 56 }}>
+          <Text style={{ flex: 1, fontSize: 15, fontWeight: '500' }}>Sexo (cálculo metabólico)</Text>
+          <Chip label="Masculino" selected={form.gender === 'male'} onPress={() => change('gender', 'male')} />
+          <Chip label="Feminino" selected={form.gender === 'female'} onPress={() => change('gender', 'female')} />
+        </View>
+      </Group>
+      <SectionLabel text="Objetivo" />
+      <Group>
+        {chips(GOALS, (v) => form.goal === v, (v) => change('goal', v))}
+        {chips([{ value: 'sedentary', label: 'Sedentário' }, { value: 'light', label: 'Leve' }, { value: 'moderate', label: 'Moderado' }, { value: 'active', label: 'Intenso' }, { value: 'very_active', label: 'Muito intenso' }], (v) => form.activity === v, (v) => change('activity', v))}
+      </Group>
+      <SectionLabel text="Dias disponíveis" />
+      <Group>
+        {chips(DAYS, (v) => days.includes(v), (v) => setDays(toggle(days, v)))}
+        <FieldRow label="Tempo por treino" value={form.duration} onChangeText={(v) => change('duration', v)} unit="min" decimal={false} />
+      </Group>
+      <SectionLabel text="Equipamentos disponíveis" />
+      <Group>
+        {chips([{ value: 'bodyweight', label: 'Peso corporal' }, { value: 'dumbbells', label: 'Halteres' }, { value: 'barbell', label: 'Barra' }, { value: 'machines', label: 'Máquinas' }, { value: 'bands', label: 'Elásticos' }], (v) => equipment.includes(v), (v) => setEquipment(toggle(equipment, v)))}
+      </Group>
+      <SectionLabel text="Lesões e limitações (opcional)" />
+      <Group>{area('injuries', 'Ex.: dor no joelho')}</Group>
+      <SectionLabel text="Restrições alimentares (opcional)" />
+      <Group>{area('diet', 'Ex.: sem lactose')}</Group>
+      {!!error && <Text accessibilityRole="alert" color={Colors.danger}>{error}</Text>}
+      <Button size="lg" title="Salvar" onPress={save} loading={busy} />
     </Page>
   );
 }

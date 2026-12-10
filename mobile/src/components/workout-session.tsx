@@ -1,12 +1,15 @@
-import { Check, Play, Timer } from 'lucide-react-native';
+import { useQueries } from '@tanstack/react-query';
+import { Image } from 'expo-image';
+import { Check, Lightbulb, Play, Timer } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 
 import { KeyboardDoneBar, Stepper } from '@/components/stepper';
 import { Badge, Button, Dialog, IconButton, LinkText, ProgressBar, Row, Text, type DialogHandle } from '@/components/ui';
 import { ExerciseGuide } from '@/components/exercise-guide';
-import { Radius, Spacing } from '@/constants/theme';
+import { displayFontFor, Radius, Spacing } from '@/constants/theme';
+import { api } from '@/lib/api';
 import { useExerciseLibrary } from '@/hooks/queries';
 import { useColors } from '@/providers/theme';
 import { repsLabel } from '@/lib/workout';
@@ -213,5 +216,103 @@ export function SetsSheet({
       )}
       <KeyboardDoneBar />
     </Dialog>
+  );
+}
+
+export type PreviousSet = { reps: number; weight_kg: number | null };
+
+/** "Anterior": the sets of each exercise's last session, keyed by plan exercise id then set number. */
+export function usePreviousSets(exercises: Exercise[]) {
+  const results = useQueries({
+    queries: exercises.map((ex) => ({
+      queryKey: ['exercise-last-sets', ex.exercise_library_id],
+      enabled: !!ex.exercise_library_id,
+      staleTime: 5 * 60_000,
+      retry: false,
+      queryFn: async () => {
+        const page = await api<{ sessions: { sets: { set_number: number; reps: number; weight_kg: number | null }[] }[] }>(`/exercises/library/${ex.exercise_library_id}/history?page=1`);
+        const last = page.sessions.find((s) => s.sets.length);
+        return Object.fromEntries((last?.sets ?? []).map((s) => [s.set_number, { reps: s.reps, weight_kg: s.weight_kg }])) as Record<number, PreviousSet>;
+      },
+    })),
+  });
+  const map: Record<string, Record<number, PreviousSet>> = {};
+  exercises.forEach((ex, i) => { if (results[i]?.data) map[ex.id] = results[i].data!; });
+  return map;
+}
+
+export const previousLabel = (p?: PreviousSet) =>
+  !p ? '—' : p.weight_kg && p.weight_kg > 0 ? `${p.weight_kg.toLocaleString('pt-BR')} × ${p.reps}` : `${p.reps} reps`;
+
+/**
+ * Sets of an expanded exercise card (iPhone player): SÉRIE · ANTERIOR · KG · REPS · ✓. The next set has an amber
+ * outline, done sets are filled; tapping a done set opens it for correction.
+ */
+export function InlineSets({ exercise, sets, previous, started, editing, saving, onChange, onEdit, onCompleteSet, onSaveEdit }: {
+  exercise: Exercise;
+  sets: SetEntry[];
+  previous?: Record<number, PreviousSet>;
+  started: boolean;
+  editing: number | null;
+  saving: boolean;
+  onChange: (setIndex: number, patch: Partial<SetEntry>) => void;
+  onEdit: (setIndex: number | null) => void;
+  onCompleteSet: () => void;
+  onSaveEdit: () => void;
+}) {
+  const Colors = useColors();
+  const next = sets.findIndex((s) => !s.done);
+  const field = { height: 40, borderRadius: Radius.sm, borderWidth: 1, borderColor: Colors.lineStrong, backgroundColor: Colors.surface, color: Colors.ink, textAlign: 'center' as const, fontSize: 17, fontFamily: displayFontFor(500), padding: 0 };
+  const head = { fontSize: 10, lineHeight: 13, fontWeight: '600' as const, letterSpacing: 1.5 };
+  const fallback = previous ? previous[Math.max(...Object.keys(previous).map(Number))] : undefined;
+  return (
+    <View style={{ gap: Spacing.two }}>
+      {exercise.animation_url ? (
+        <View style={{ height: 220, borderRadius: Radius.sm + 4, overflow: 'hidden', backgroundColor: '#fff' }}>
+          <Image source={exercise.animation_url} contentFit="contain" style={{ width: '100%', height: '100%' }} />
+        </View>
+      ) : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: 4 }}>
+        <Text muted style={[head, { width: 36 }]}>SÉRIE</Text>
+        <Text muted style={[head, { flex: 1 }]}>ANTERIOR</Text>
+        <Text muted style={[head, { width: 70, textAlign: 'center' }]}>KG</Text>
+        <Text muted style={[head, { width: 56, textAlign: 'center' }]}>REPS</Text>
+        <View style={{ width: 50 }} />
+      </View>
+      {sets.map((s, i) => {
+        const isNext = started && i === next;
+        const isEditing = editing === i;
+        const locked = s.done && !isEditing;
+        const prev = previous?.[i + 1] ?? fallback;
+        return (
+          <Pressable key={i} disabled={!locked} onPress={() => onEdit(i)} accessibilityHint={locked ? 'Toque para corrigir' : undefined}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: 3, paddingHorizontal: 4, borderRadius: Radius.md - 4, backgroundColor: locked ? `${Colors.voltSoft}99` : 'transparent' }}>
+            <Text font="display" style={{ width: 36, fontSize: 17, fontWeight: '600' }} color={isNext ? Colors.volt : Colors.ink}>{i + 1}</Text>
+            <Text muted style={{ flex: 1, fontSize: 13 }} numberOfLines={1}>{previousLabel(prev)}</Text>
+            <TextInput value={s.weight} onChangeText={(weight) => onChange(i, { weight })} editable={!locked} keyboardType="decimal-pad" placeholder="—"
+              placeholderTextColor={Colors.inkMuted} selectionColor={Colors.volt} accessibilityLabel={`Carga da série ${i + 1}, em quilos`} style={[field, { width: 70 }]} />
+            <TextInput value={s.reps} onChangeText={(reps) => onChange(i, { reps })} editable={!locked} keyboardType="number-pad" placeholder="0"
+              placeholderTextColor={Colors.inkMuted} selectionColor={Colors.volt} accessibilityLabel={`Repetições da série ${i + 1}`} style={[field, { width: 56 }]} />
+            <Pressable
+              disabled={saving || !started || (!isEditing && !s.done && !isNext)}
+              onPress={() => (isEditing ? onSaveEdit() : s.done ? onEdit(i) : onCompleteSet())}
+              accessibilityRole="button"
+              accessibilityLabel={isEditing ? `Salvar série ${i + 1}` : s.done ? `Série ${i + 1} concluída` : `Concluir série ${i + 1}`}
+              style={{ width: 50, height: 40, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center',
+                backgroundColor: s.done || isEditing ? Colors.volt : Colors.surface,
+                borderWidth: s.done || isEditing ? 0 : isNext ? 1.5 : 1, borderColor: isNext ? Colors.volt : Colors.lineStrong }}>
+              {isEditing ? <Text style={{ fontSize: 12, fontWeight: '600' }} color={Colors.onVolt}>Salvar</Text>
+                : <Check size={16} strokeWidth={3.4} color={s.done ? Colors.onVolt : isNext ? Colors.volt : Colors.inkMuted} />}
+            </Pressable>
+          </Pressable>
+        );
+      })}
+      {exercise.notes ? (
+        <Row style={{ alignItems: 'flex-start', gap: 8, paddingTop: 2 }}>
+          <Lightbulb size={14} color={Colors.volt} />
+          <Text style={{ flex: 1, fontSize: 12 }} color={Colors.inkBody}>{exercise.notes}</Text>
+        </Row>
+      ) : null}
+    </View>
   );
 }

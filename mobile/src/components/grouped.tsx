@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { Children, Fragment, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View, type ViewStyle } from 'react-native';
 
-import { IconButton, Text } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { HeaderButton, Text } from '@/components/ui';
+import { displayFontFor, Radius, Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
 
 /**
@@ -30,7 +30,7 @@ export const SCREEN_COLUMN: ViewStyle = { width: '100%', maxWidth: 480, alignSel
 export function BackBar({ children }: { children?: ReactNode }) {
   return (
     <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two }}>
-      <IconButton icon={ChevronLeft} label="Voltar" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
+      <HeaderButton icon={ChevronLeft} label="Voltar" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
       {children ? <View style={{ flexDirection: 'row', gap: Spacing.two }}>{children}</View> : null}
     </View>
   );
@@ -47,6 +47,34 @@ export function GroupTitle({ title, action, onAction }: { title: string; action?
           <Text style={{ fontSize: 12, fontWeight: '500' }} color={colors.voltInk}>{action}</Text>
         </Pressable>
       ) : null}
+    </View>
+  );
+}
+
+/** Small uppercase label over a group (iPhone grouped-list section header). */
+export function SectionLabel({ text }: { text: string }) {
+  return (
+    <Text muted style={{ fontSize: 11, lineHeight: 14, fontWeight: '600', letterSpacing: 1.5, textTransform: 'uppercase', paddingHorizontal: Spacing.four, marginBottom: -Spacing.two }}>{text}</Text>
+  );
+}
+
+/** Group row with a label on the left and a right-aligned number field with its unit (iPhone form rows). */
+export function FieldRow({ label, value, onChangeText, unit, decimal = true, placeholder = '—' }: {
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  unit?: string;
+  decimal?: boolean;
+  placeholder?: string;
+}) {
+  const colors = useColors();
+  return (
+    <View style={[styles.row, { minHeight: 52 }]}>
+      <Text style={{ flex: 1, fontSize: 15, fontWeight: '500' }}>{label}</Text>
+      <TextInput value={value} onChangeText={onChangeText} keyboardType={decimal ? 'decimal-pad' : 'number-pad'} placeholder={placeholder}
+        placeholderTextColor={colors.inkMuted} selectionColor={colors.volt} cursorColor={colors.volt} accessibilityLabel={label}
+        style={{ minWidth: 70, textAlign: 'right', color: colors.ink, fontSize: 20, fontFamily: displayFontFor(600), padding: 0 }} />
+      {unit ? <Text font="display" muted style={{ width: 36, fontSize: 14, fontWeight: '500' }}>{unit}</Text> : null}
     </View>
   );
 }

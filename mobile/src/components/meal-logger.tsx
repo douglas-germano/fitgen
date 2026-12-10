@@ -2,21 +2,21 @@ import { AppAlert } from '@/lib/feedback';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { Apple, Camera, Coffee, ImagePlus, Soup, Sparkles, Utensils, X, type LucideIcon } from 'lucide-react-native';
+import { Apple, Camera, Coffee, History, ImagePlus, Info, Lock, MessageSquareText, Minus, Plus, Scale, Soup, SquarePen, Sparkles, Utensils, X, type LucideIcon } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Keyboard, Pressable, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
-import { Group, GroupRow, HeaderCard, Tile, TileColors, TileRow } from '@/components/grouped';
-import { OttoAvatar } from '@/components/otto';
-import { Button, Dialog, Input, Row, Text, type DialogHandle } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { Panel, Ring, Section } from '@/components/cinematic';
+import { GroupTitle, Tile, TileColors, TileRow } from '@/components/grouped';
+import { Button, Chip, Dialog, Row, Text, type DialogHandle } from '@/components/ui';
+import { displayFontFor, fontFor, Radius, Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
-import { useEstimateMeal, useLogMeal } from '@/hooks/queries';
+import { useDailyNutrition, useDeleteMeal, useEstimateMeal, useLogMeal, useUpdateMeal } from '@/hooks/queries';
 import { errorMessage, isPremiumRequired } from '@/lib/api';
-import type { MealEstimate, MealType } from '@/types/api';
+import type { LoggedMeal, MealEstimate, MealType } from '@/types/api';
 import { usePremium } from '@/hooks/use-premium';
-import { decimal } from '@/lib/forms';
 import { openPremiumSheet } from '@/lib/premium-sheet';
+import { formatInt } from '@/lib/workout';
 
 export const MEAL_TYPES: { value: MealType; label: string; short: string }[] = [
   { value: 'breakfast', label: 'Café da Manhã', short: 'Café' },
@@ -53,200 +53,316 @@ function defaultMealType(): MealType {
   return h < 10 ? 'breakfast' : h < 15 ? 'lunch' : h < 19 ? 'snack' : 'dinner';
 }
 
-/** "Registrar Refeição" bottom sheet — describe and/or photograph a meal, let the AI estimate, save. */
-export function MealLogger({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+const EMPTY: MealEstimate = { name: '', calories: 0, protein: 0, carbs: 0, fats: 0 };
+type Stage = 'start' | 'describe' | 'photo' | 'review';
+
+/**
+ * "Registrar refeição" (iPhone `MealLoggerSheet` + `MealReviewView`): Foto / Descrever / Manual, recent meals and
+ * tips, then a review step with the calorie ring, macros, portion and meal type. With `meal` it opens straight
+ * on the review to edit or delete a logged meal.
+ */
+export function MealLogger({ visible, onClose, meal, manual: startManual = false }: {
+  visible: boolean;
+  onClose: () => void;
+  meal?: LoggedMeal | null;
+  /** Open on an empty review (manual entry). */
+  manual?: boolean;
+}) {
   const Colors = useColors();
-  const [description, setDescription] = useState('');
-  const [photos, setPhotos] = useState<string[]>([]);
-  const [estimate, setEstimate] = useState<MealEstimate | null>(null);
-  const [mealType, setMealType] = useState<MealType>(defaultMealType);
   const sheet = useRef<DialogHandle>(null);
+  const daily = useDailyNutrition();
   const estimateMeal = useEstimateMeal();
-  const { locked } = usePremium();
-  // Freemium: free users log meals manually; the AI estimate is Premium.
-  const manual = locked('meal_estimate');
-  const [macros, setMacros] = useState({ calories: '', protein: '', carbs: '', fats: '' });
-  const upsell = useRef(false);
   const logMeal = useLogMeal();
+  const updateMeal = useUpdateMeal();
+  const deleteMeal = useDeleteMeal();
+  const { locked } = usePremium();
+  const editing = !!meal;
+  const [stage, setStage] = useState<Stage>(meal || startManual ? 'review' : 'start');
+  const [text, setText] = useState('');
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [premiumBlocked, setPremiumBlocked] = useState(false);
+  const [error, setError] = useState('');
+  const [loggingId, setLoggingId] = useState<string | null>(null);
+  const [fromOtto, setFromOtto] = useState(false);
+  const [base, setBase] = useState<MealEstimate>(meal ? { name: meal.name, calories: meal.calories, protein: meal.protein, carbs: meal.carbs, fats: meal.fats } : EMPTY);
+  const [portion, setPortion] = useState(1);
+  const [type, setType] = useState<MealType>((meal?.meal_type as MealType) ?? defaultMealType());
+  const upsell = useRef(false);
 
   const close = () => sheet.current?.dismiss();
-  const afterClose = () => {
-    setDescription('');
-    setPhotos([]);
-    setEstimate(null);
-    setMacros({ calories: '', protein: '', carbs: '', fats: '' });
-    setMealType(defaultMealType());
-    onClose();
-  };
-  // iOS shows one modal at a time: open the purchase card once this sheet is fully gone.
   const afterDismiss = () => {
     if (!upsell.current) return;
     upsell.current = false;
     openPremiumSheet('meal_estimate');
   };
-  const unlockAi = () => {
-    upsell.current = true;
-    close();
-  };
+
+  // Today's distinct meals, newest first.
+  const seen = new Set<string>();
+  const recent = [...(daily.data?.meals ?? [])].reverse().filter((m) => {
+    const key = m.name.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).slice(0, 6);
 
   const pick = async (source: 'camera' | 'library') => {
-    const perm =
-      source === 'camera'
-        ? await ImagePicker.requestCameraPermissionsAsync()
-        : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      AppAlert.alert('Permissão necessária', 'Autorize o acesso nas configurações do aparelho.');
-      return;
-    }
-    const opts: ImagePicker.ImagePickerOptions = {
-      mediaTypes: ['images'],
-      quality: 0.6,
-      allowsMultipleSelection: source === 'library',
-      selectionLimit: 3,
-    };
+    const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) { AppAlert.alert('Permissão necessária', 'Autorize o acesso nas configurações do aparelho.'); return; }
+    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.6 };
     const res = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
-    if (!res.canceled) setPhotos((p) => [...p, ...res.assets.map((a) => a.uri)].slice(0, 3));
+    if (!res.canceled && res.assets[0]) { setPhoto(res.assets[0].uri); setStage('photo'); setError(''); setPremiumBlocked(false); }
   };
 
-  const analyze = async () => {
-    if ((!description.trim() && !photos.length) || estimateMeal.isPending || logMeal.isPending) return;
-    if (manual) { unlockAi(); return; }
+  const estimate = async () => {
+    if (estimateMeal.isPending) return;
     Keyboard.dismiss();
+    setError(''); setPremiumBlocked(false);
+    if (locked('meal_estimate')) { setPremiumBlocked(true); return; }
+    const description = text.trim();
     try {
-      setEstimate(await estimateMeal.mutateAsync({ description: description.trim(), photos }));
+      const result = await estimateMeal.mutateAsync({ description, photos: photo ? [photo] : [] });
+      setBase({ ...result, name: result.name?.trim() || description });
+      setPortion(1);
+      setFromOtto(true);
+      setStage('review');
     } catch (e) {
-      if (!isPremiumRequired(e)) AppAlert.alert('Erro ao analisar refeição.', errorMessage(e));
+      if (isPremiumRequired(e)) setPremiumBlocked(true);
+      else setError(errorMessage(e));
     }
   };
+
+  const manual = () => { setBase({ ...EMPTY, name: text.trim() }); setPortion(1); setFromOtto(false); setStage('review'); };
+
+  const logRecent = async (m: LoggedMeal) => {
+    setLoggingId(m.id); setError('');
+    try {
+      await logMeal.mutateAsync({ name: m.name, calories: m.calories, protein: m.protein, carbs: m.carbs, fats: m.fats, meal_type: defaultMealType() });
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      close();
+    } catch (e) { setError(errorMessage(e)); }
+    finally { setLoggingId(null); }
+  };
+
+  const scaled = (k: keyof Omit<MealEstimate, 'name' | 'portion_size'>) => (base[k] as number) * portion;
+  const setScaled = (k: keyof Omit<MealEstimate, 'name' | 'portion_size'>, value: number) => setBase((b) => ({ ...b, [k]: Math.max(0, value) / portion }));
+  const saving = logMeal.isPending || updateMeal.isPending || deleteMeal.isPending;
+  const canSave = !saving && !!base.name.trim();
 
   const save = async () => {
-    if (!estimate || logMeal.isPending) return;
+    if (!canSave) return;
+    const entry = {
+      name: base.name.trim(), calories: Math.round(scaled('calories')), protein: Math.round(scaled('protein')),
+      carbs: Math.round(scaled('carbs')), fats: Math.round(scaled('fats')), meal_type: type,
+    };
     try {
-      await logMeal.mutateAsync({ ...estimate, meal_type: mealType });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      if (meal) await updateMeal.mutateAsync({ id: meal.id, data: entry });
+      else await logMeal.mutateAsync(entry);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       close();
-    } catch (e) {
-      AppAlert.alert('Erro ao registrar refeição.', errorMessage(e));
-    }
+    } catch (e) { setError(errorMessage(e)); }
   };
 
-  const canAnalyze = !!description.trim() || photos.length > 0;
-  const manualCalories = decimal(macros.calories);
-  const canSaveManual = !!description.trim() && manualCalories !== undefined && manualCalories > 0;
-  const saveManual = async () => {
-    if (!canSaveManual || logMeal.isPending) return;
-    try {
-      await logMeal.mutateAsync({
-        name: description.trim(), meal_type: mealType, calories: manualCalories!,
-        protein: decimal(macros.protein) ?? 0, carbs: decimal(macros.carbs) ?? 0, fats: decimal(macros.fats) ?? 0,
-      });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      close();
-    } catch (e) {
-      AppAlert.alert('Erro ao registrar refeição.', errorMessage(e));
-    }
-  };
-  const macro = (key: keyof typeof macros) => (t: string) => setMacros((m) => ({ ...m, [key]: t }));
+  const remove = () => meal && AppAlert.alert(`Excluir "${base.name}"?`, undefined, [
+    { text: 'Cancelar', style: 'cancel' },
+    { text: 'Excluir', style: 'destructive', onPress: async () => {
+      try { await deleteMeal.mutateAsync(meal.id); void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); close(); }
+      catch (e) { setError(errorMessage(e)); }
+    } },
+  ]);
+
+  const title = stage === 'review' ? (editing ? 'Editar refeição' : 'Revisar refeição') : 'Registrar refeição';
+  const ottoButton = (enabled: boolean) => (
+    <Button size="lg" icon={Sparkles} title={estimateMeal.isPending ? 'Analisando…' : 'Estimar com o Otto'} onPress={estimate}
+      loading={estimateMeal.isPending} disabled={!enabled || estimateMeal.isPending} />
+  );
 
   return (
-    <Dialog ref={sheet} sheet sheetSize="registration" scrollable={manual} visible={visible} onClose={afterClose} onDismissed={afterDismiss} title="Registrar refeição"
-      footer={manual ? (
-        <Button size="lg" title="Salvar refeição" onPress={saveManual} loading={logMeal.isPending} disabled={!canSaveManual} />
-      ) : estimate ? (
-        <Row style={{ gap: Spacing.three }}>
-          <Button variant="soft" size="lg" title="Editar refeição" onPress={() => setEstimate(null)} disabled={logMeal.isPending} style={{ flex: 1 }} />
-          <Button size="lg" title="Salvar refeição" onPress={save} loading={logMeal.isPending} style={{ flex: 1 }} />
-        </Row>
-      ) : (
-        <Button size="lg" icon={Sparkles} title="Analisar com o Otto" onPress={analyze} loading={estimateMeal.isPending} disabled={!canAnalyze} />
-      )}>
-      {!estimate && <>
-      <MealTypePicker value={mealType} onChange={setMealType} />
-
-      <Input
-        label="O que você comeu?"
-        placeholder="Ex: Arroz, feijão, 1 filé de frango grelhado e salada"
-        value={description}
-        onChangeText={(t) => {
-          setDescription(t);
-          if (estimate) setEstimate(null);
-        }}
-        multiline
-      />
-
-      {photos.length > 0 && (
-        <Row style={{ gap: Spacing.two }}>
-          {photos.map((uri) => (
-            <View key={uri}>
-              <Image source={{ uri }} style={{ width: 48, height: 48, borderRadius: Radius.sm }} />
-              <Pressable
-                onPress={() => setPhotos((p) => p.filter((x) => x !== uri))}
-                accessibilityLabel="Remover foto"
-                hitSlop={6}
-                style={{ position: 'absolute', top: -6, right: -6, backgroundColor: Colors.surfaceInverse, borderRadius: 10, padding: 3 }}>
-                <X size={12} color={Colors.onInverse} />
-              </Pressable>
-            </View>
-          ))}
-        </Row>
-      )}
-
-      {manual ? (
+    <Dialog ref={sheet} sheet sheetSize="registration" visible={visible} onClose={onClose} onDismissed={afterDismiss} title={title}
+      footer={stage === 'review' ? <Button size="lg" title={saving ? 'Salvando…' : editing ? 'Salvar' : 'Salvar refeição'} onPress={save} loading={saving} disabled={!canSave} /> : undefined}>
+      {stage === 'start' && (
         <>
           <Row style={{ gap: Spacing.three }}>
-            <Input label="Calorias (kcal)" placeholder="Ex: 550" keyboardType="decimal-pad" value={macros.calories} onChangeText={macro('calories')} containerStyle={{ flex: 1 }} />
-            <Input label="Proteína (g)" placeholder="Opcional" keyboardType="decimal-pad" value={macros.protein} onChangeText={macro('protein')} containerStyle={{ flex: 1 }} />
+            <StartTile icon={Camera} label="Foto" onPress={() => void pick('camera')} />
+            <StartTile icon={MessageSquareText} label="Descrever" onPress={() => setStage('describe')} />
+            <StartTile icon={SquarePen} label="Manual" onPress={manual} />
           </Row>
-          <Row style={{ gap: Spacing.three }}>
-            <Input label="Carboidratos (g)" placeholder="Opcional" keyboardType="decimal-pad" value={macros.carbs} onChangeText={macro('carbs')} containerStyle={{ flex: 1 }} />
-            <Input label="Gordura (g)" placeholder="Opcional" keyboardType="decimal-pad" value={macros.fats} onChangeText={macro('fats')} containerStyle={{ flex: 1 }} />
-          </Row>
-          <Group>
-            <GroupRow leading={<OttoAvatar size={24} />} title="Calcular com o Otto" caption="Premium · foto ou descrição viram calorias e macros" onPress={unlockAi} />
-          </Group>
+          <Pressable onPress={() => void pick('library')} accessibilityRole="button" style={{ flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'center', minHeight: 36 }}>
+            <ImagePlus size={16} color={Colors.volt} />
+            <Text style={{ fontSize: 13, fontWeight: '500' }} color={Colors.volt}>Escolher da galeria</Text>
+          </Pressable>
         </>
-      ) : (
-        <Group>
-          <GroupRow icon={Camera} title="Tirar foto" caption={photos.length >= 3 ? 'Máximo de 3 fotos' : 'O Otto estima pela imagem'}
-            onPress={photos.length >= 3 ? undefined : () => { void pick('camera'); }} />
-          <GroupRow icon={ImagePlus} title="Escolher da galeria" caption={`${photos.length} de 3 fotos`}
-            onPress={photos.length >= 3 ? undefined : () => { void pick('library'); }} />
-        </Group>
       )}
-      </>}
 
-      {estimate && (
-        <HeaderCard title="Análise do Otto" value="Valores estimados">
-          <View style={{ gap: Spacing.three, paddingHorizontal: Spacing.four, paddingBottom: Spacing.four }}>
-            {estimate.name ? (
-              <Text muted style={{ fontSize: 13, marginTop: -Spacing.two }}>
-                {estimate.name}
-                {estimate.portion_size ? ` · ${estimate.portion_size}` : ''}
-              </Text>
-            ) : null}
-            <Row style={{ alignItems: 'flex-start' }}>
-              <Macro value={`${Math.round(estimate.calories)}`} label="kcal" />
-              <Macro value={`${Math.round(estimate.protein)} g`} label="Proteína" />
-              <Macro value={`${Math.round(estimate.carbs)} g`} label="Carbos" />
-              <Macro value={`${Math.round(estimate.fats)} g`} label="Gorduras" />
-            </Row>
+      {stage === 'describe' && (
+        <Section title="Descreva a refeição">
+          <TextInput value={text} onChangeText={setText} placeholder="Ex: arroz, feijão, bife e salada" placeholderTextColor={Colors.inkMuted}
+            multiline autoFocus selectionColor={Colors.volt} cursorColor={Colors.volt}
+            style={{ minHeight: 84, padding: 12, borderRadius: Radius.md - 4, borderWidth: 1, borderColor: Colors.lineStrong, backgroundColor: Colors.surface, color: Colors.ink, fontSize: 15, fontFamily: fontFor(400), textAlignVertical: 'top' }} />
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Pressable onPress={() => void pick('library')} accessibilityRole="button" style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+              <ImagePlus size={16} color={Colors.volt} /><Text style={{ fontSize: 13, fontWeight: '500' }} color={Colors.volt}>Adicionar foto</Text>
+            </Pressable>
+            <Pressable onPress={() => setStage('start')} accessibilityRole="button" hitSlop={8}><Text muted style={{ fontSize: 13 }}>Voltar</Text></Pressable>
+          </Row>
+          {ottoButton(!!text.trim())}
+        </Section>
+      )}
+
+      {stage === 'photo' && photo && (
+        <View style={{ gap: 14 }}>
+          <View style={{ height: 340, borderRadius: Radius.md, overflow: 'hidden', borderWidth: 1, borderColor: Colors.line }}>
+            <Image source={photo} contentFit="cover" style={StyleSheet.absoluteFill} />
+            {estimateMeal.isPending ? (
+              <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', gap: 12 }]}>
+                <ActivityIndicator size="large" color={Colors.volt} />
+                <Text font="display" style={{ fontSize: 18, fontWeight: '600', textTransform: 'uppercase' }}>O Otto está analisando…</Text>
+              </View>
+            ) : (
+              <Pressable onPress={() => { setPhoto(null); setStage('start'); }} accessibilityRole="button" accessibilityLabel="Remover foto"
+                style={{ position: 'absolute', top: 10, right: 10, width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' }}>
+                <X size={14} color="#fff" strokeWidth={3} />
+              </Pressable>
+            )}
           </View>
-        </HeaderCard>
+          <TextInput value={text} onChangeText={setText} placeholder="Detalhes (opcional)" placeholderTextColor={Colors.inkMuted} editable={!estimateMeal.isPending}
+            selectionColor={Colors.volt} cursorColor={Colors.volt}
+            style={{ minHeight: 50, paddingHorizontal: 14, borderRadius: Radius.md - 2, borderWidth: 1, borderColor: Colors.lineStrong, backgroundColor: Colors.surfaceSunken, color: Colors.ink, fontSize: 15, fontFamily: fontFor(400) }} />
+          {ottoButton(true)}
+        </View>
       )}
 
+      {premiumBlocked && (
+        <Panel>
+          <Row style={{ gap: Spacing.two, alignItems: 'flex-start' }}>
+            <Lock size={16} color={Colors.ink} />
+            <Text style={{ flex: 1 }}>A estimativa com o Otto faz parte do FitGen Premium.</Text>
+          </Row>
+          <Button variant="outline" title="Registrar manualmente" onPress={manual} />
+          <Button title="Conhecer o Premium" onPress={() => { upsell.current = true; close(); }} />
+        </Panel>
+      )}
+      {!!error && stage !== 'review' && <Text color={Colors.danger} style={{ fontSize: 12 }}>{error}</Text>}
+
+      {stage !== 'review' && stage !== 'photo' && !estimateMeal.isPending && recent.length > 0 && (
+        <View style={{ gap: 10 }}>
+          <GroupTitle title="Recentes" />
+          <View style={{ paddingHorizontal: Spacing.four, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.line, backgroundColor: Colors.surfaceSunken }}>
+            {recent.map((m, i) => (
+              <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderColor: Colors.line }}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={{ fontSize: 15, fontWeight: '500' }} numberOfLines={1}>{m.name}</Text>
+                  <Text muted style={{ fontSize: 11 }}>{formatInt(m.calories)} kcal · P {formatInt(m.protein)} g</Text>
+                </View>
+                <Pressable onPress={() => void logRecent(m)} disabled={!!loggingId} accessibilityRole="button" accessibilityLabel={`Registrar ${m.name}`}
+                  style={{ width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: Colors.volt, alignItems: 'center', justifyContent: 'center' }}>
+                  {loggingId === m.id ? <ActivityIndicator size="small" color={Colors.volt} /> : <Plus size={15} color={Colors.volt} strokeWidth={2.8} />}
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
+      {stage === 'start' && recent.length === 0 && (
+        <Section title="Para o Otto acertar">
+          {([
+            [Camera, 'Fotografe o prato de cima, com boa luz.'],
+            [MessageSquareText, 'Conte o que a foto não mostra: óleo, molho, açúcar.'],
+            [Scale, 'Revise as porções antes de salvar.'],
+            [History, 'Depois, repita refeições com um toque em Recentes.'],
+          ] as const).map(([Icon, tip]) => (
+            <Row key={tip} style={{ gap: 12, alignItems: 'flex-start' }}><Icon size={18} color={Colors.volt} /><Text style={{ flex: 1, fontSize: 13 }} color={Colors.inkBody}>{tip}</Text></Row>
+          ))}
+        </Section>
+      )}
+
+      {stage === 'review' && (
+        <View style={{ gap: Spacing.five }}>
+          {photo && <Image source={photo} contentFit="cover" style={{ height: 220, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.line }} />}
+          <TextInput value={base.name} onChangeText={(name) => setBase((b) => ({ ...b, name }))} placeholder="O que você comeu?" placeholderTextColor={Colors.inkMuted}
+            selectionColor={Colors.volt} cursorColor={Colors.volt}
+            style={{ textAlign: 'center', fontSize: 28, fontFamily: displayFontFor(700), color: Colors.ink, paddingHorizontal: 8 }} />
+          <Panel style={{ alignItems: 'center' }}>
+            <Ring progress={scaled('calories') / 800} size={190} width={12}>
+              <NumberField value={scaled('calories')} onChange={(v) => setScaled('calories', v)} size={48} center />
+              <Text muted style={{ fontSize: 11, fontWeight: '600', letterSpacing: 1.5 }}>KCAL</Text>
+            </Ring>
+          </Panel>
+          <Row style={{ gap: 10, alignItems: 'stretch' }}>
+            {([['Proteína', 'protein', 50], ['Carbos', 'carbs', 100], ['Gorduras', 'fats', 40]] as const).map(([label, key, ref]) => (
+              <View key={key} style={{ flex: 1, gap: 8, padding: 14, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.line, backgroundColor: Colors.surfaceSunken }}>
+                <Text muted style={{ fontSize: 10, fontWeight: '600', letterSpacing: 1.2, textTransform: 'uppercase' }}>{label}</Text>
+                <Row style={{ alignItems: 'baseline', gap: 2 }}>
+                  <NumberField value={scaled(key)} onChange={(v) => setScaled(key, v)} size={24} />
+                  <Text font="display" muted style={{ fontSize: 13, fontWeight: '500' }}>g</Text>
+                </Row>
+                <View style={{ height: 6, borderRadius: 3, backgroundColor: Colors.voltSoft, overflow: 'hidden' }}>
+                  <View style={{ width: `${Math.min(100, (scaled(key) / ref) * 100)}%`, height: '100%', backgroundColor: Colors.volt }} />
+                </View>
+              </View>
+            ))}
+          </Row>
+          <Row style={{ padding: 16, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.line, backgroundColor: Colors.surfaceSunken }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text font="display" style={{ fontSize: 18, fontWeight: '600' }}>PORÇÃO</Text>
+              {!!base.portion_size && <Text muted style={{ fontSize: 11 }} numberOfLines={1}>{base.portion_size}</Text>}
+            </View>
+            <StepButton icon={Minus} label="Diminuir porção" enabled={portion > 0.5} onPress={() => setPortion((p) => Math.max(0.5, p - 0.5))} />
+            <Text variant="metric" style={{ fontSize: 22, minWidth: 56, textAlign: 'center' }}>{portion.toLocaleString('pt-BR')}x</Text>
+            <StepButton icon={Plus} label="Aumentar porção" enabled={portion < 3} onPress={() => setPortion((p) => Math.min(3, p + 0.5))} />
+          </Row>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.two }}>
+            {MEAL_TYPES.map((t) => <Chip key={t.value} label={t.label} selected={type === t.value} onPress={() => setType(t.value)} />)}
+          </ScrollView>
+          {fromOtto && (
+            <Row style={{ gap: 6 }}><Info size={14} color={Colors.inkMuted} /><Text muted style={{ fontSize: 12 }}>Inclua óleo, manteiga e molhos</Text></Row>
+          )}
+          {!!error && <Text color={Colors.danger} style={{ fontSize: 12 }}>{error}</Text>}
+          {editing && (
+            <Pressable onPress={remove} accessibilityRole="button" style={{ alignSelf: 'center', minHeight: 36, justifyContent: 'center' }}>
+              <Text style={{ fontSize: 13, fontWeight: '600' }} color={Colors.danger}>Excluir refeição</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
     </Dialog>
   );
 }
 
-function Macro({ value, label }: { value: string; label: string }) {
+function StartTile({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
+  const Colors = useColors();
   return (
-    <View style={{ flex: 1, gap: 2 }}>
-      <Text style={{ fontSize: 18, lineHeight: 23, fontWeight: '700', fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>
-        {value}
-      </Text>
-      <Text variant="caption" style={{ fontSize: 12 }}>
-        {label}
-      </Text>
-    </View>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
+      style={({ pressed }) => ({ flex: 1, height: 112, gap: 12, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.line, backgroundColor: pressed ? Colors.surfaceChip : Colors.surfaceSunken })}>
+      <Icon size={28} color={Colors.volt} strokeWidth={1.6} />
+      <Text font="display" style={{ fontSize: 15, fontWeight: '600', letterSpacing: 1, textTransform: 'uppercase' }} numberOfLines={1}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function StepButton({ icon: Icon, label, enabled, onPress }: { icon: LucideIcon; label: string; enabled: boolean; onPress: () => void }) {
+  const Colors = useColors();
+  return (
+    <Pressable onPress={onPress} disabled={!enabled} accessibilityRole="button" accessibilityLabel={label}
+      style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: enabled ? Colors.volt : Colors.lineStrong, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon size={16} color={enabled ? Colors.volt : Colors.inkMuted} strokeWidth={2.8} />
+    </Pressable>
+  );
+}
+
+/** Big Oswald number that turns into a field on tap (the iPhone review's editable values). */
+function NumberField({ value, onChange, size, center }: { value: number; onChange: (v: number) => void; size: number; center?: boolean }) {
+  const Colors = useColors();
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <TextInput
+      value={draft ?? String(Math.round(value))}
+      onFocus={() => setDraft(String(Math.round(value)))}
+      onChangeText={setDraft}
+      onBlur={() => { const n = Number((draft ?? '').replace(',', '.')); if (draft !== null && Number.isFinite(n)) onChange(n); setDraft(null); }}
+      keyboardType="number-pad"
+      selectionColor={Colors.volt}
+      cursorColor={Colors.volt}
+      style={{ fontFamily: displayFontFor(size >= 30 ? 700 : 600), fontSize: size, color: Colors.ink, padding: 0, minWidth: 24, textAlign: center ? 'center' : 'left', fontVariant: ['tabular-nums'] }}
+    />
   );
 }

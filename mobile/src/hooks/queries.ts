@@ -256,12 +256,13 @@ export function useSetWaterGoal() {
 
 // ---------- Body metrics ----------
 
-export type MetricType = 'weight' | 'fat' | 'muscle';
+export type MetricType = 'weight' | 'fat' | 'muscle' | 'waist';
 
+/** Up to a year of points, so the Progresso chart can show 1M/3M/6M/1A/Tudo. */
 export const useMetricHistory = (type: MetricType) =>
   useQuery({
     queryKey: ['metric-history', type],
-    queryFn: () => api<HistoryPoint[]>(`/metrics/history?type=${type}&limit=30`),
+    queryFn: () => api<HistoryPoint[]>(`/metrics/history?type=${type}&limit=365`),
   });
 
 export type MetricsEntry = {

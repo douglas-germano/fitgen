@@ -1,29 +1,24 @@
 import { AppAlert } from '@/lib/feedback';
-import { QueryError, Button, Dialog, Input, Page, PageSkeleton, ProgressBar, Row, Text, TopBar, type DialogHandle } from '@/components/ui';
+import { QueryError, Button, HeaderButton, Page, PageSkeleton, ProgressBar, Row, Text, TopBar } from '@/components/ui';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Camera, CirclePlus, History, PencilLine, ShoppingBasket, Utensils } from 'lucide-react-native';
+import { Camera, CirclePlus, History, Plus, ShoppingBasket, Utensils } from 'lucide-react-native';
 import { useQuery } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 
-import { ActionMenu, FAB_CLEARANCE, FloatingAddButton } from '@/components/action-menu';
 import { MetricRow, Panel, TrendBadge, WeekChart } from '@/components/cinematic';
 import { Group, GroupRow, GroupTitle, HeaderCard, SCREEN_COLUMN } from '@/components/grouped';
-import { MEAL_ICONS, MEAL_TYPES, MealLogger, MealTypePicker } from '@/components/meal-logger';
+import { MEAL_ICONS, MEAL_TYPES, MealLogger } from '@/components/meal-logger';
 import { OttoAvatar } from '@/components/otto';
 import { Spacing } from '@/constants/theme';
 import {
   useDailyNutrition,
-  useDeleteMeal,
   useDietPlan,
   useHydration,
-  useLogMeal,
   useLogWater,
-  useUpdateMeal,
 } from '@/hooks/queries';
 import { api, errorMessage } from '@/lib/api';
-import { decimal } from '@/lib/forms';
 import { formatInt, formatLiters } from '@/lib/workout';
 import { useColors } from '@/providers/theme';
 import type { LoggedMeal, MealType } from '@/types/api';
@@ -109,8 +104,7 @@ export default function DietScreen() {
   const daily = useDailyNutrition();
   const plan = useDietPlan();
   const [loggerOpen, setLoggerOpen] = useState(false);
-  const [editing, setEditing] = useState<LoggedMeal | 'new' | null>(null);
-  const [actionsOpen, setActionsOpen] = useState(false);
+  const [editing, setEditing] = useState<LoggedMeal | null>(null);
 
   if (daily.isLoading || plan.isLoading) return <PageSkeleton title="Dieta" />;
 
@@ -127,9 +121,10 @@ export default function DietScreen() {
     <View style={{ flex: 1 }}>
     <Page
       tab
-      topBar={<TopBar title="Dieta" />}
+      clearBar
+      topBar={<TopBar title="Dieta" showTitle={false} action={<HeaderButton icon={Plus} label="Registrar refeição" onPress={() => setLoggerOpen(true)} />} />}
       // Room for the floating "+" so it never covers the last meal.
-      contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.six, paddingBottom: FAB_CLEARANCE }}
+      contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.six, paddingBottom: Spacing.four }}
       refreshing={daily.isRefetching}
       onRefresh={() => {
         daily.refetch();
@@ -177,140 +172,8 @@ export default function DietScreen() {
       <Button size="lg" icon={Camera} title="Registrar refeição" onPress={() => setLoggerOpen(true)} />
 
       <MealLogger visible={loggerOpen} onClose={() => setLoggerOpen(false)} />
-      {editing && <MealDialog meal={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && <MealLogger visible meal={editing} onClose={() => setEditing(null)} />}
     </Page>
-    <FloatingAddButton label="Adicionar" hint="Abre as opções de refeição e plano alimentar" onPress={() => setActionsOpen(true)} />
-    <ActionMenu
-      visible={actionsOpen}
-      title="O que você quer fazer?"
-      onClose={() => setActionsOpen(false)}
-      items={[
-        {
-          key: 'ai',
-          leading: <OttoAvatar size={34} />,
-          title: 'Conte ao Otto o que você comeu',
-          caption: 'Tire uma foto ou descreva a refeição',
-          onPress: () => setLoggerOpen(true),
-        },
-        { key: 'manual', icon: PencilLine, title: 'Adicionar refeição manualmente', caption: 'Informe calorias e macros', onPress: () => setEditing('new') },
-        {
-          key: 'plan',
-          leading: <OttoAvatar size={34} />,
-          title: plan.data ? 'Ver o plano alimentar do Otto' : 'Peça um plano alimentar ao Otto',
-          caption: plan.data ? 'Refeições e metas da semana' : 'O Otto monta o cardápio com base nas suas preferências',
-          onPress: () => router.push(plan.data ? '/diet-plan' : '/diet-preferences'),
-        },
-      ]}
-    />
     </View>
-  );
-}
-
-/** Manual add / edit of a logged meal. */
-function MealDialog({ meal, onClose }: { meal: LoggedMeal | null; onClose: () => void }) {
-  const update = useUpdateMeal();
-  const create = useLogMeal();
-  const remove = useDeleteMeal();
-  const sheet = useRef<DialogHandle>(null);
-  // Slide the sheet down before unmounting, like the AI logger.
-  const close = () => sheet.current?.dismiss();
-  const [mealType, setMealType] = useState<MealType>((meal?.meal_type as MealType) ?? 'lunch');
-  const [form, setForm] = useState({
-    name: meal?.name ?? '',
-    calories: meal ? String(Math.round(meal.calories)) : '',
-    protein: meal ? String(Math.round(meal.protein)) : '',
-    carbs: meal ? String(Math.round(meal.carbs)) : '',
-    fats: meal ? String(Math.round(meal.fats)) : '',
-  });
-  const num = (v: string) => decimal(v) ?? 0;
-
-  const save = async () => {
-    if (update.isPending || create.isPending) return;
-    if (!form.name.trim()) {
-      AppAlert.alert('Informe o nome da refeição.');
-      return;
-    }
-    if ([form.calories, form.protein, form.carbs, form.fats].some((v) => v.trim() && decimal(v) === undefined)) {
-      AppAlert.alert('Valores inválidos', 'Informe calorias e nutrientes com números positivos ou zero.'); return;
-    }
-    try {
-      if (meal) {
-        await update.mutateAsync({
-          id: meal.id,
-          data: { name: form.name.trim(), calories: num(form.calories), protein: num(form.protein), carbs: num(form.carbs), fats: num(form.fats), meal_type: mealType },
-        });
-      } else {
-        await create.mutateAsync({
-          name: form.name.trim(),
-          calories: num(form.calories),
-          protein: num(form.protein),
-          carbs: num(form.carbs),
-          fats: num(form.fats),
-          meal_type: mealType,
-        });
-      }
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      close();
-    } catch (e) {
-      AppAlert.alert('Erro ao salvar refeição.', errorMessage(e));
-    }
-  };
-
-  const confirmDelete = () =>
-    meal &&
-    AppAlert.alert('Excluir refeição?', `"${meal.name}" será removida do seu diário.`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Excluir',
-        style: 'destructive',
-        onPress: () =>
-          remove.mutate(meal.id, {
-            onSuccess: close,
-            onError: (e) => AppAlert.alert('Erro ao excluir refeição.', errorMessage(e)),
-          }),
-      },
-    ]);
-
-  const field = (key: keyof typeof form, label: string, placeholder: string) => (
-    <Input
-      containerStyle={{ flex: 1 }}
-      label={label}
-      placeholder={placeholder}
-      keyboardType="decimal-pad"
-      value={form[key]}
-      onChangeText={(v) => setForm({ ...form, [key]: v })}
-    />
-  );
-
-  const saving = update.isPending || create.isPending;
-
-  // Same bottom sheet as "Registrar Refeição" (AI): handle, large title, pinned footer.
-  return (
-    <Dialog
-      ref={sheet}
-      sheet
-      sheetSize="registration"
-      visible
-      onClose={onClose}
-      title={meal ? 'Editar refeição' : 'Adicionar refeição'}
-      footer={meal ? (
-        <Row style={{ gap: Spacing.three }}>
-          <Button variant="soft" size="lg" title="Excluir" onPress={confirmDelete} loading={remove.isPending} disabled={saving} style={{ flex: 1 }} />
-          <Button size="lg" title="Salvar" onPress={save} loading={saving} disabled={remove.isPending} style={{ flex: 1 }} />
-        </Row>
-      ) : (
-        <Button size="lg" title="Salvar refeição" onPress={save} loading={saving} />
-      )}>
-      <MealTypePicker value={mealType} onChange={setMealType} />
-      <Input label="O que você comeu?" placeholder="Ex: Arroz, feijão e frango" value={form.name} onChangeText={(name) => setForm({ ...form, name })} />
-      <Row style={{ gap: Spacing.three }}>
-        {field('calories', 'Calorias (kcal)', '0')}
-        {field('protein', 'Proteína (g)', '0')}
-      </Row>
-      <Row style={{ gap: Spacing.three }}>
-        {field('carbs', 'Carbos (g)', '0')}
-        {field('fats', 'Gorduras (g)', '0')}
-      </Row>
-    </Dialog>
   );
 }

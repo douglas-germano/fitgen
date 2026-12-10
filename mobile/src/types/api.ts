@@ -420,3 +420,22 @@ export interface CommunitySettings {
   share_hydration: boolean;
   discoverable: boolean;
 }
+
+export interface DirectMessage {
+  id: string;
+  thread_id: string;
+  sender_id: string;
+  text: string;
+  created_at: string;
+  /** Local-only: still being sent. */
+  pending?: boolean;
+}
+
+export interface DirectThread {
+  id: string;
+  user: CommunityUser;
+  last_message: DirectMessage | null;
+  last_message_at: string | null;
+  unread: number;
+  can_send: boolean;
+}

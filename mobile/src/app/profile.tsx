@@ -3,22 +3,23 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { Award, BadgeCheck, Bell, Camera, CircleHelp, Dumbbell, FileText, HeartPulse, History, Info, KeyRound, Mail, MessagesSquare, Ruler, ShieldCheck, Target, User, Users, Utensils } from 'lucide-react-native';
+import { Award, BadgeCheck, Bell, Camera, CircleHelp, Dumbbell, Footprints, HeartPulse, Image as ImageIcon, KeyRound, Mail, MessagesSquare, ShieldCheck, Target, Trash2, User, Users } from 'lucide-react-native';
 import { useState } from 'react';
-import { Linking, Platform, Pressable, View } from 'react-native';
+import { Linking, Platform, Pressable, TextInput, View } from 'react-native';
 
-import { Avatar, Button, Dialog, Input, LinkText, ListItem, Page, PageSkeleton, QueryError, Row, Text, TopBar } from '@/components/ui';
+import { Avatar, Button, Dialog, Input, ListItem, Page, PageSkeleton, QueryError, Row, Text, TopBar } from '@/components/ui';
 import { Tag } from '@/components/cinematic';
-import { Radius, Spacing } from '@/constants/theme';
+import { fontFor, Radius, Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
 import { uploadableFile } from '@/lib/upload';
 import type { Profile } from '@/types/api';
-import { useConnectHealth, useGamificationProgress, useHealthEnabled, useProfile, useStreaks } from '@/hooks/queries';
+import { useConnectHealth, useGamificationProgress, useHealthEnabled, useProfile } from '@/hooks/queries';
 import { healthProviderName, healthUnavailableReason, isHealthAvailable } from '@/lib/health';
 import { useHealthSync } from '@/hooks/use-health-sync';
 import { api, errorMessage } from '@/lib/api';
 import { passwordError } from '@/lib/forms';
-import { ProfileGroup, ProfileMedals, ProfileRow, ProfileTiles } from '@/components/profile-overview';
+import { ProfileGroup, ProfileRow } from '@/components/profile-overview';
+import { Group, SectionLabel } from '@/components/grouped';
 import { useAuth } from '@/providers/auth';
 import { planSummary } from '@/lib/plan';
 
@@ -29,22 +30,23 @@ export default function ProfileScreen() {
   const plan = planSummary(profile);
   const qc = useQueryClient();
   const progress = useGamificationProgress();
-  const streaks = useStreaks();
   const [nameOpen, setNameOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
   const web = Platform.OS === 'web';
   const native = Platform.OS === 'ios' || Platform.OS === 'android';
 
   if (isLoading) return <PageSkeleton title="Perfil" back tab={false} />;
   if (error) return <QueryError title="Perfil" back error={error} onRetry={refetch} />;
 
-  const changePhoto = async () => {
+  const changePhoto = async (source: 'camera' | 'library' = 'library') => {
     if (uploading) return;
     setUploading(true);
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({
+      if (source === 'camera' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) return;
+      const result = await (source === 'camera' ? ImagePicker.launchCameraAsync : ImagePicker.launchImageLibraryAsync)({
         mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.7,
         // iOS: hand over a JPEG instead of the original HEIC.
         preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
@@ -62,7 +64,6 @@ export default function ProfileScreen() {
   };
 
   const level = progress.data?.level ?? profile?.level;
-  const streak = streaks.data?.workout_streak ?? 0;
 
   const confirmSignOut = () =>
     AppAlert.alert('Sair da Conta', 'Deseja encerrar sua sessão atual?', [
@@ -72,12 +73,17 @@ export default function ProfileScreen() {
   const contactSupport = () =>
     Linking.openURL('mailto:suporte@fitgen.com').catch(() => AppAlert.alert('Contato', 'Envie sua mensagem para suporte@fitgen.com.'));
 
+  const label = (text: string) => <SectionLabel text={text} />;
+  const close = () => router.canGoBack() ? router.back() : router.replace('/');
+
   return (
-    <Page tab={false} topBar={<TopBar title="Perfil" back onBack={() => router.canGoBack() ? router.back() : router.replace('/')} />} refreshing={isRefetching} onRefresh={refetch}
-      contentStyle={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: Spacing.four }}>
-      {/* Centered avatar with an amber ring, name in Oswald and tags (iPhone profile header). */}
+    // "Conta" (iPhone ProfileView): header, name/goals, health, account, activities, others, sign out.
+    <Page tab={false} clearBar topBar={<TopBar title="Conta" showTitle={false}
+      action={<Pressable onPress={close} accessibilityRole="button" hitSlop={8}><Text style={{ fontSize: 16, fontWeight: '700' }} color={Colors.volt}>OK</Text></Pressable>} />}
+      refreshing={isRefetching} onRefresh={refetch}
+      contentStyle={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: Spacing.five }}>
       <View style={{ alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Editar perfil" onPress={() => setEditOpen(true)}
+        <Pressable accessibilityRole="button" accessibilityLabel="Alterar foto" onPress={uploading ? undefined : () => setPhotoOpen(true)}
           style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
           <View style={{ padding: 4, borderRadius: 60, borderWidth: 2, borderColor: Colors.volt }}>
             <Avatar name={profile?.name} uri={profile?.profile_picture} size={92} />
@@ -93,52 +99,58 @@ export default function ProfileScreen() {
         <Row style={{ gap: Spacing.two, flexWrap: 'wrap', justifyContent: 'center' }}>
           {level ? <Tag text={`Nível ${level}`} accent /> : null}
           <Tag text={plan.premium ? 'Premium' : 'Gratuito'} />
-          {streak ? <Tag text={`${streak} ${streak === 1 ? 'dia seguido' : 'dias seguidos'}`} /> : null}
         </Row>
       </View>
 
-      <ProfileTiles planTitle={plan.premium ? 'Premium' : 'Assinatura'} planCaption={plan.premium ? plan.caption : plan.title} />
-      <ProfileMedals />
-
-      <ProfileGroup title="Seus dados">
-        <ProfileRow icon={Award} title="Minhas conquistas" onPress={() => router.push('/achievements')} />
-        <ProfileRow icon={History} title="Minhas atividades" onPress={() => router.push('/workout/history')} />
-        <ProfileRow icon={Dumbbell} title="Meus treinos" onPress={() => router.push('/(tabs)/workouts')} />
-        <ProfileRow icon={Utensils} title="Plano alimentar" onPress={() => router.push('/diet-plan')} />
-        <ProfileRow icon={Ruler} title="Medidas" onPress={() => router.push('/(tabs)/metrics')} />
+      <ProfileGroup>
+        <ProfileRow icon={User} title="Alterar nome" onPress={() => setNameOpen(true)} />
         {!web && <ProfileRow icon={Target} title="Objetivos e dados físicos" onPress={() => router.push('/profile-edit')} />}
-        {native && <HealthRow />}
       </ProfileGroup>
 
-      <ProfileGroup title="Conta e preferências" nativeID="profile-settings">
+      {native && <ProfileGroup><HealthRow /></ProfileGroup>}
+
+      {label('Conta e preferências')}
+      <ProfileGroup nativeID="profile-settings">
         <ProfileRow icon={Mail} title="Email" value={profile?.email} />
         <ProfileRow icon={KeyRound} title="Senha" onPress={() => setPasswordOpen(true)} />
         <ProfileRow icon={Bell} title="Notificações" onPress={() => router.push('/notifications')} />
-        <ProfileRow icon={BadgeCheck} title="Assinatura" value={plan.premium ? 'Premium' : plan.title} onPress={() => router.push('/paywall')} />
-        <ProfileRow icon={Users} title="Indique e Ganhe" onPress={() => router.push('./referrals')} />
+        <ProfileRow icon={BadgeCheck} title="Assinatura" value={plan.premium ? 'Premium' : 'Gratuito'} onPress={() => router.push('/paywall')} />
+        <ProfileRow icon={Users} title="Indique e ganhe" onPress={() => router.push('./referrals')} />
       </ProfileGroup>
 
-      <ProfileGroup title="Outros">
+      {label('Atividades')}
+      <ProfileGroup>
+        <ProfileRow icon={Award} title="Minhas conquistas" onPress={() => router.push('/achievements')} />
+        <ProfileRow icon={Dumbbell} title="Minhas atividades" onPress={() => router.push('/workout/history')} />
+        <ProfileRow icon={Footprints} title="Atividades ao ar livre" onPress={() => router.push('/outdoor/history')} />
+      </ProfileGroup>
+
+      {label('Outros')}
+      <ProfileGroup>
         <ProfileRow icon={MessagesSquare} title="Configuração inicial" onPress={() => router.push('/onboarding')} />
-        <ProfileRow icon={Users} title="Pessoas" onPress={() => router.push('/community/people')} />
-        <ProfileRow icon={ShieldCheck} title="Gerenciamento de privacidade" onPress={() => router.push('/community/settings')} />
-        <ProfileRow icon={FileText} title="Política de privacidade" onPress={() => router.push('/privacy')} />
+        <ProfileRow icon={ShieldCheck} title="Política de privacidade" onPress={() => router.push('/privacy')} />
         <ProfileRow icon={CircleHelp} title="Ajuda" onPress={contactSupport} />
-        <ProfileRow icon={Info} title="Sobre" value={`Versão: ${Constants.expoConfig?.version ?? '—'}`} />
+        <ProfileRow icon={Trash2} title="Excluir minha conta" onPress={() => router.push('/delete-account')} />
       </ProfileGroup>
 
-      <View style={{ gap: Spacing.four, alignItems: 'center', paddingTop: Spacing.two }}>
+      <View style={{ gap: Spacing.three, alignItems: 'center' }}>
         <Pressable accessibilityRole="button" onPress={confirmSignOut}
           style={({ pressed }) => ({
             alignSelf: 'stretch', minHeight: 52, alignItems: 'center', justifyContent: 'center',
-            borderRadius: Radius.control, borderCurve: 'continuous', borderWidth: 1, borderColor: Colors.danger,
-            backgroundColor: pressed ? Colors.dangerSoft : 'transparent',
+            borderRadius: Radius.md, borderCurve: 'continuous', borderWidth: 1, borderColor: Colors.line,
+            backgroundColor: pressed ? Colors.surfaceChip : Colors.surfaceSunken,
           })}>
-          <Text style={{ fontSize: 16, fontWeight: '600' }} color={Colors.danger}>Sair da conta</Text>
+          <Text style={{ fontSize: 15, fontWeight: '600' }} color={Colors.danger}>Sair da conta</Text>
         </Pressable>
-        <LinkText title="Excluir minha conta" style={{ color: Colors.inkMuted, fontSize: 14 }} onPress={() => router.push('/delete-account')} />
+        <Text variant="caption">FitGen {Constants.expoConfig?.version ?? '—'}</Text>
       </View>
 
+      {photoOpen && (
+        <Dialog visible sheet title="Foto de perfil" onClose={() => setPhotoOpen(false)}>
+          <ListItem icon={Camera} title="Tirar foto" onPress={() => { setPhotoOpen(false); void changePhoto('camera'); }} />
+          <ListItem icon={ImageIcon} iconTone="chip" title="Escolher da galeria" onPress={() => { setPhotoOpen(false); void changePhoto('library'); }} />
+        </Dialog>
+      )}
       {editOpen && (
         <Dialog visible title="Editar perfil" onClose={() => setEditOpen(false)}>
           <ListItem icon={User} title="Alterar nome" caption={profile?.name} arrow onPress={() => { setEditOpen(false); setNameOpen(true); }} />
@@ -172,7 +184,7 @@ function HealthRow() {
   };
 
   const manage = () =>
-    AppAlert.alert(provider, Platform.OS === 'android' ? 'Para escolher quais dados o FitGen pode ler e gravar, abra o Health Connect > Permissões do app > FitGen.' : 'Para escolher quais dados o FitGen pode ler e gravar, abra Ajustes > Saúde > Acesso a Dados > FitGen.', [
+    AppAlert.alert(provider, Platform.OS === 'android' ? 'Para escolher quais dados o FitGen pode ler e gravar, abra o app Conexão Saúde > Permissões do app > FitGen.' : 'Para escolher quais dados o FitGen pode ler e gravar, abra Ajustes > Saúde > Acesso a Dados > FitGen.', [
       { text: 'Fechar', style: 'cancel' },
       { text: 'Revisar permissões', onPress: connect },
       { text: 'Desconectar', style: 'destructive', onPress: () => { void toggle.mutateAsync(false); } },
@@ -252,21 +264,24 @@ function PasswordDialog({ onClose }: { onClose: () => void }) {
     }
   };
 
-  const field = { secureTextEntry: true, autoCapitalize: 'none' as const, autoCorrect: false };
+  const Colors = useColors();
+  const secure = (value: string, onChangeText: (v: string) => void, placeholder: string, contentType: 'password' | 'newPassword') => (
+    <TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={Colors.inkMuted} secureTextEntry
+      autoCapitalize="none" autoCorrect={false} textContentType={contentType} selectionColor={Colors.volt} cursorColor={Colors.volt}
+      style={{ minHeight: 52, paddingHorizontal: Spacing.four, color: Colors.ink, fontSize: 15, fontFamily: fontFor(400) }} />
+  );
   return (
-    <Dialog
-      visible
-      onClose={onClose}
-      title={hasPassword ? 'Alterar Senha' : 'Criar Senha'}
-      description={hasPassword ? 'Altere sua senha de acesso.' : 'Você entra com Google ou Apple. Crie uma senha para também entrar com email.'}>
-      {hasPassword && (
-        <Input label="Senha Atual" {...field} textContentType="password" value={form.old} onChangeText={(old) => setForm({ ...form, old })} />
-      )}
-      <Input label="Nova Senha" {...field} textContentType="newPassword" value={form.next} onChangeText={(next) => setForm({ ...form, next })} />
-      <Input label="Confirmar Nova Senha" {...field} textContentType="newPassword" value={form.confirm} onChangeText={(confirm) => setForm({ ...form, confirm })} />
-      <Row style={{ gap: Spacing.three }}>
-        <Button title="Salvar" onPress={save} loading={loading} style={{ flex: 1 }} />
-      </Row>
+    // iPhone PasswordView: a grouped list of secure fields with the rule as a footer.
+    <Dialog visible sheet onClose={onClose} title={hasPassword ? 'Alterar senha' : 'Criar senha'}
+      footer={<Button size="lg" title="Salvar" onPress={save} loading={loading} />}>
+      <Group>
+        {hasPassword ? secure(form.old, (old) => setForm({ ...form, old }), 'Senha atual', 'password') : null}
+        {secure(form.next, (next) => setForm({ ...form, next }), 'Nova senha', 'newPassword')}
+        {secure(form.confirm, (confirm) => setForm({ ...form, confirm }), 'Confirmar nova senha', 'newPassword')}
+      </Group>
+      <Text muted style={{ fontSize: 12, paddingHorizontal: Spacing.four }}>
+        {hasPassword ? 'Use pelo menos 8 caracteres, com maiúscula, minúscula e número.' : 'Você entra com Google ou Apple. Crie uma senha para também entrar com email.'}
+      </Text>
     </Dialog>
   );
 }

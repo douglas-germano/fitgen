@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { ChevronRight, Plus, type LucideIcon } from 'lucide-react-native';
+import { ChevronRight, MessageCircle, Plus, type LucideIcon } from 'lucide-react-native';
 import { useRef, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,10 +17,42 @@ const OTTO_INK = '#0e0e12';
 const FAB_GAP = Spacing.three;
 /** Extra bottom room for a page with the floating "+" and Otto, so they never cover the last item. */
 export const FAB_CLEARANCE = FAB_SIZE + FAB_GAP + OTTO_SIZE + Spacing.four;
+/** Bottom room for a page that shows only the floating Otto button. */
+export const OTTO_CLEARANCE = 60 + Spacing.four;
 
 /** Floating "+" in the bottom-right corner, above the native tab bar, with the Otto chat button above it. */
-export function FloatingAddButton({ onPress, label, hint, busy, tone = 'volt', otto = true }: {
+/** Floating Otto chat button alone (iPhone `.ottoButton()` on Treino and Comunidade). */
+export function OttoButton() {
+  return <FloatingAddButton plus={false} label="Conversar com o Otto" onPress={() => router.push('/coach')} />;
+}
+
+/** Floating direct-messages button, in the Otto position (Comunidade), with the unread count. */
+export function MessagesButton({ unread = 0 }: { unread?: number }) {
+  const Colors = useColors();
+  const insets = useSafeAreaInsets();
+  const bottom = tabBarClearance(insets.bottom) + Spacing.four;
+  return <Pressable
+    onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/community/messages'); }}
+    accessibilityRole="button"
+    accessibilityLabel={unread ? `Mensagens, ${unread} ${unread === 1 ? 'conversa nova' : 'conversas novas'}` : 'Mensagens'}
+    hitSlop={6}
+    style={({ pressed }) => ({
+      position: 'absolute', right: Spacing.five, bottom, width: 60, height: 60, borderRadius: 30,
+      alignItems: 'center', justifyContent: 'center',
+      backgroundColor: pressed ? Colors.voltStrong : Colors.volt,
+      transform: [{ scale: pressed ? 0.94 : 1 }],
+    })}>
+    <MessageCircle size={26} strokeWidth={2.4} color={Colors.onVolt} />
+    {unread > 0 && <View pointerEvents="none" style={{ position: 'absolute', top: -2, right: -2, minWidth: 22, height: 22, paddingHorizontal: 5, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.ink, borderWidth: 2, borderColor: Colors.surface }}>
+      <Text style={{ fontSize: 11, fontWeight: '800', lineHeight: 14 }} color={Colors.surface}>{unread > 9 ? '9+' : unread}</Text>
+    </View>}
+  </Pressable>;
+}
+
+export function FloatingAddButton({ onPress, label, hint, busy, tone = 'volt', otto = true, plus = true }: {
   onPress: () => void;
+  /** Show the "+" (false = only the Otto button, in the "+" position). */
+  plus?: boolean;
   label: string;
   hint?: string;
   busy?: boolean;
@@ -45,23 +77,22 @@ export function FloatingAddButton({ onPress, label, hint, busy, tone = 'volt', o
         hitSlop={6}
         style={({ pressed }) => ({
           position: 'absolute',
-          right: Spacing.five + (FAB_SIZE - OTTO_SIZE) / 2,
-          bottom: bottom + FAB_SIZE + FAB_GAP,
-          width: OTTO_SIZE,
-          height: OTTO_SIZE,
-          borderRadius: OTTO_SIZE / 2,
+          right: plus ? Spacing.five + (FAB_SIZE - OTTO_SIZE) / 2 : Spacing.five,
+          bottom: plus ? bottom + FAB_SIZE + FAB_GAP : bottom,
+          width: plus ? OTTO_SIZE : 60,
+          height: plus ? OTTO_SIZE : 60,
+          borderRadius: 30,
           transform: [{ scale: pressed ? 0.94 : 1 }],
-          
         })}>
         {({ pressed }) => (
           // The Otto mark is a dark rounded tile; clipping it to a circle of the same dark makes the button the mark itself.
-          <View style={[styles.otto, { opacity: pressed ? 0.85 : 1 }]}>
-            <OttoAvatar size={OTTO_SIZE * 0.86} />
+          <View style={[styles.otto, { borderRadius: (plus ? OTTO_SIZE : 60) / 2, opacity: pressed ? 0.85 : 1 }]}>
+            <OttoAvatar size={(plus ? OTTO_SIZE : 60) * 0.86} />
           </View>
         )}
       </Pressable>
     )}
-    <Pressable
+    {plus && <Pressable
       onPress={() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         onPress();
@@ -91,7 +122,7 @@ export function FloatingAddButton({ onPress, label, hint, busy, tone = 'volt', o
         
       })}>
       <Plus size={28} strokeWidth={2.6} color={tone === 'neutral' ? Colors.ink : Colors.onVolt} />
-    </Pressable>
+    </Pressable>}
     </>
   );
 }

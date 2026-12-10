@@ -206,8 +206,46 @@ class Report(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=now_cuiaba)
 
 
+class DirectThread(db.Model):
+    """One private conversation between two people. user_a < user_b (as text) so a pair has one thread."""
+    __tablename__ = 'community_dm_threads'
+    __table_args__ = (db.UniqueConstraint('user_a', 'user_b', name='uq_dm_pair'),)
+
+    id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_a = db.Column(UUID(as_uuid=True), _user_fk(), nullable=False, index=True)
+    user_b = db.Column(UUID(as_uuid=True), _user_fk(), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=now_cuiaba)
+    last_message_at = db.Column(db.DateTime, index=True)
+    a_read_at = db.Column(db.DateTime)
+    b_read_at = db.Column(db.DateTime)
+
+    def other(self, user_id):
+        return self.user_b if self.user_a == user_id else self.user_a
+
+    def read_at(self, user_id):
+        return self.a_read_at if self.user_a == user_id else self.b_read_at
+
+    def mark_read(self, user_id, when):
+        if self.user_a == user_id:
+            self.a_read_at = when
+        else:
+            self.b_read_at = when
+
+
+class DirectMessage(db.Model):
+    __tablename__ = 'community_dm_messages'
+    __table_args__ = (db.Index('ix_dm_thread_created', 'thread_id', 'created_at'),)
+
+    id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    thread_id = db.Column(UUID(as_uuid=True), db.ForeignKey('community_dm_threads.id', ondelete='CASCADE'), nullable=False)
+    sender_id = db.Column(UUID(as_uuid=True), _user_fk(), nullable=False)
+    text = db.Column(db.String(2000), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=now_cuiaba)
+
+
 ALL_TABLES = [
     CommunitySettings.__table__, CommunityGroup.__table__, GroupMember.__table__, Activity.__table__,
     Reaction.__table__, Comment.__table__, Challenge.__table__, ChallengeParticipant.__table__,
     Friendship.__table__, Follow.__table__, Block.__table__, Report.__table__,
+    DirectThread.__table__, DirectMessage.__table__,
 ]

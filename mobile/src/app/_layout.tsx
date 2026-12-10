@@ -120,12 +120,15 @@ function RootNavigator() {
           <Stack.Screen name="coach" />
           <Stack.Screen name="workout/[id]/index" />
           <Stack.Screen name="workout/history" />
+          <Stack.Screen name="workout/session/[id]" />
           <Stack.Screen name="outdoor/index" />
           <Stack.Screen name="outdoor/[id]" />
+          <Stack.Screen name="outdoor/history" />
           <Stack.Screen name="exercises/index" />
           <Stack.Screen name="exercises/[id]" />
           <Stack.Screen name="workout/[id]/play/[dayId]" options={{ gestureEnabled: false }} />
           <Stack.Screen name="diet-plan" />
+          <Stack.Screen name="progress-photos" />
           <Stack.Screen name="notifications" />
           <Stack.Screen name="otto-notifications" />
           <Stack.Screen name="achievements" />
@@ -143,6 +146,7 @@ function RootNavigator() {
         </Stack.Protected>
 
         <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="welcome" />
           <Stack.Screen name="login" />
           <Stack.Screen name="forgot-password" />
           <Stack.Screen name="register" />

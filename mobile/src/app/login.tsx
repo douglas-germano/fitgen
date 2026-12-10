@@ -6,7 +6,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { track } from '@/lib/analytics';
 import { AuthBackground, AuthTitle } from '@/components/cinematic';
-import { SocialSignIn } from '@/components/social-sign-in';
 import { Button, Input, LinkText, Text } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
@@ -103,7 +102,6 @@ export default function LoginScreen() {
               <Button size="lg" title="Entrar" onPress={handleSubmit} loading={loading} disabled={!email || !password} />
             </View>
 
-            <SocialSignIn />
           </Animated.View>
 
           <View style={{ flex: 1, minHeight: Spacing.eight }} />

@@ -8,6 +8,7 @@
  */
 import { router, useFocusEffect } from 'expo-router';
 import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
 import {
   ArrowDownRight,
@@ -130,7 +131,10 @@ export function Page({
   contentStyle,
   footer,
   hero,
+  clearBar = false,
 }: {
+  /** Tab roots like the iPhone: the bar has no fill or blur, only a dark fade under the status bar. */
+  clearBar?: boolean;
   children: ReactNode;
   /** Full-bleed photo at the top (Cinematic detail screens): it runs under the status bar and top bar, the bar stays clear until the page scrolls, and the content overlaps its faded bottom. */
   hero?: ReactNode;
@@ -189,9 +193,14 @@ export function Page({
       {topBar ? (
         <View
           onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}
-          style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, paddingTop: insets.top + Spacing.three, paddingHorizontal: Spacing.five, paddingBottom: Spacing.three, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: scrolled ? Colors.line : 'transparent' }}>
-          {(!hero || scrolled) && <BlurView pointerEvents="none" intensity={5} tint={scheme === 'dark' ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />}
-          {(!hero || scrolled) && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: Colors.surface + (ios ? '14' : 'f0') }]} />}
+          pointerEvents="box-none"
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, paddingTop: insets.top + Spacing.three, paddingHorizontal: Spacing.five, paddingBottom: Spacing.three, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: scrolled && !clearBar ? Colors.line : 'transparent' }}>
+          {clearBar && (
+            <LinearGradient pointerEvents="none" colors={[Colors.surface, Colors.surface, `${Colors.surface}00`]} locations={[0, 0.6, 1]}
+              style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 10 }} />
+          )}
+          {!clearBar && (!hero || scrolled) && <BlurView pointerEvents="none" intensity={5} tint={scheme === 'dark' ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />}
+          {!clearBar && (!hero || scrolled) && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: Colors.surface + (ios ? '14' : 'f0') }]} />}
           {topBar}
         </View>
       ) : null}
@@ -211,10 +220,16 @@ export function TopBar({
   onBack,
   action,
   leading,
+  center,
   titleAccessory,
   actionWidth = Control.lg,
+  showTitle = true,
 }: {
   title: string;
+  /** Custom content in place of the centered title (e.g. a picker). */
+  center?: ReactNode;
+  /** Tab roots hide the title like the iPhone (it stays for screen readers). */
+  showTitle?: boolean;
   /** Reserve room for a pair of header actions while keeping the title centered. */
   actionWidth?: number;
   /** Optional image beside the centered title. */
@@ -233,13 +248,13 @@ export function TopBar({
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: Control.lg }}>
       <View style={{ width: actionWidth }}>
         {leading ?? (back || onBack ? (
-          <IconButton icon={ChevronLeft} label="Voltar" onPress={onBack ?? (() => router.back())} />
+          <HeaderButton icon={ChevronLeft} label="Voltar" onPress={onBack ?? (() => router.back())} />
         ) : null)}
       </View>
-      {titleAccessory ? <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', gap: Spacing.two, alignItems: 'center', justifyContent: 'center' }}>
+      {center ? <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}>{center}</View> : titleAccessory ? <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', gap: Spacing.two, alignItems: 'center', justifyContent: 'center' }}>
         {titleAccessory}
         <Text variant="titleMd" style={{ flexShrink: 1, fontSize: 20, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 }} accessibilityRole="header" numberOfLines={1}>{title}</Text>
-      </View> : <Text variant="titleMd" style={{ flex: 1, textAlign: 'center', fontSize: 20, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 }} accessibilityRole="header" numberOfLines={1}>
+      </View> : <Text variant="titleMd" style={{ flex: 1, textAlign: 'center', fontSize: 20, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4, opacity: showTitle ? 1 : 0 }} accessibilityRole="header" numberOfLines={1}>
         {title}
       </Text>}
       <View style={{ width: actionWidth, alignItems: 'flex-end' }}>{action}</View>
@@ -247,44 +262,51 @@ export function TopBar({
   );
 }
 
-/** Bell button that opens the notifications screen, with an unread dot. */
-export function BellButton({ unread = 0, size = 'md' }: { unread?: number; size?: 'md' | 'lg' }) {
+/**
+ * 44 pt header glyph on a glass circle (bell, plus, history, back), like the iPhone's iOS 26 toolbar
+ * buttons: translucent dark fill, a hairline light rim and a soft top highlight.
+ */
+export function HeaderButton({ icon: IconCmp, label, onPress, dot = false, hint, children }: {
+  icon?: LucideIcon;
+  label: string;
+  onPress?: () => void;
+  /** Small amber dot at the top right. */
+  dot?: boolean;
+  hint?: string;
+  /** Custom content instead of an icon (the avatar). */
+  children?: ReactNode;
+}) {
   const Colors = useColors();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={unread ? `Notificações, ${unread} não lidas` : 'Notificações'}
-      accessibilityHint="Abre a tela de notificações"
-      onPress={() => router.push('/notifications')}
-      hitSlop={8}
-      style={({ pressed }) => ({
-        width: Control.lg,
-        height: Control.lg,
-        borderRadius: Control.lg / 2,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: pressed ? Colors.surfaceChip : Colors.surfaceSunken,
-        borderWidth: 1,
-        borderColor: Colors.lineStrong,
-      })}>
-      <Bell size={20} color={Colors.ink} strokeWidth={1.8} />
-      {unread > 0 && (
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            top: size === 'lg' ? 10 : 9,
-            right: size === 'lg' ? 11 : 10,
-            width: 8,
-            height: 8,
-            borderRadius: 4,
-            backgroundColor: Colors.volt,
-            borderWidth: 1.5,
-            borderColor: Colors.surfaceSunken,
-          }}
-        />
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} hitSlop={6}
+      style={({ pressed }) => ({ width: Control.lg, height: Control.lg, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+      {({ pressed }) => (
+        <>
+          <Glass pressed={pressed} />
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+            {children ?? (IconCmp && <IconCmp size={21} color={Colors.ink} strokeWidth={1.9} />)}
+          </View>
+          {dot && <View pointerEvents="none" style={{ position: 'absolute', top: 8, right: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.volt }} />}
+        </>
       )}
     </Pressable>
+  );
+}
+
+/** Liquid-glass circle fill (Android has no backdrop blur here, so it is a translucent layered disc). */
+function Glass({ pressed }: { pressed?: boolean }) {
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: Control.lg / 2, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth * 2, borderColor: 'rgba(255,255,255,0.16)', backgroundColor: pressed ? 'rgba(60,54,48,0.78)' : 'rgba(36,32,28,0.62)' }]}>
+      <LinearGradient colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.02)', 'rgba(255,255,255,0)']} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
+    </View>
+  );
+}
+
+/** Bell button that opens the notifications screen, with an unread dot. */
+export function BellButton({ unread = 0 }: { unread?: number; size?: 'md' | 'lg' }) {
+  return (
+    <HeaderButton icon={Bell} label={unread ? `Notificações, ${unread} não lidas` : 'Notificações'} hint="Abre a tela de notificações"
+      dot onPress={() => router.push('/notifications')} />
   );
 }
 
@@ -570,6 +592,24 @@ export function Chip({ label, selected, onPress }: { label: string; selected?: b
         {label}
       </Text>
     </Pressable>
+  );
+}
+
+/** iOS-style segmented control: one rounded track, the selected segment raised. */
+export function Segmented<T extends string>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+  const Colors = useColors();
+  return (
+    <View accessibilityRole="tablist" style={{ flexDirection: 'row', padding: 3, borderRadius: 10, backgroundColor: Colors.surfaceChip }}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="tab" accessibilityState={{ selected: on }}
+            style={{ flex: 1, minHeight: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? Colors.lineStrong : 'transparent' }}>
+            <Text style={{ fontSize: 13, fontWeight: on ? '600' : '500' }}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 

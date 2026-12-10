@@ -1,9 +1,9 @@
 import { AppAlert, AppActionSheet } from '@/lib/feedback';
 import { useQueryClient } from '@tanstack/react-query';
-import { useFocusEffect } from 'expo-router';
-import { ArrowUpRight, Bot } from 'lucide-react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { ArrowUp, ArrowUpRight, Bot, Ellipsis, X } from 'lucide-react-native';
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,7 +13,8 @@ import { Markdown } from '@/components/markdown';
 import { OttoArrival, OttoAvatar, OTTO_GREETING_DELAY, OTTO_KEYBOARD_DELAY } from '@/components/otto';
 import { PremiumLocked } from '@/components/premium-locked';
 import { usePremium } from '@/hooks/use-premium';
-import { Avatar, IconButton, MoreButton, QueryError, Row, Text, TopBar } from '@/components/ui';
+import { HeaderButton, QueryError, Row, Text, TopBar } from '@/components/ui';
+import { Eyebrow } from '@/components/cinematic';
 import { Motion } from '@/constants/motion';
 import { fontFor, Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
@@ -34,6 +35,12 @@ const WEB_TOOLS: { label: string; tool: CoachTool }[] = [
   { label: 'Ajustar refeição', tool: 'diet' },
 ];
 const ANCHOR = { minIndexForVisible: 0 };
+const SUGGESTIONS = [
+  'Monte um treino rápido de 20 min',
+  'O que comer antes do treino?',
+  'Como está minha semana?',
+  'Troque um exercício do treino de hoje',
+];
 
 /** IA Coach is Premium (freemium): free users see what it does and how to unlock it. */
 export default function CoachScreen() {
@@ -148,13 +155,37 @@ function CoachChat() {
   return (
     <View style={{ flex: 1, backgroundColor: Colors.surface, paddingTop: insets.top + Spacing.three }}>
       <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.three }}>
-        <TopBar title="Otto" back action={<MoreButton onPress={openMenu} />} />
+        <TopBar title="Otto" leading={<HeaderButton icon={X} label="Fechar" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />}
+          action={<HeaderButton icon={Ellipsis} label="Mais opções" onPress={openMenu} />} />
       </View>
       <KeyboardAvoidingView
         style={{ flex: 1, minHeight: 0 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={-bottomInset}>
-        {isLoading ? <ActivityIndicator style={{ flex: 1 }} color={Colors.inkMuted} /> : (
+        {isLoading ? <ActivityIndicator style={{ flex: 1 }} color={Colors.inkMuted} /> : messages.length === 0 && !sending && !activeTool ? (
+          // Empty chat like the iPhone: Otto with an amber ring, greeting and suggestion cards.
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ alignItems: 'center', gap: 16, paddingHorizontal: Spacing.five, paddingTop: 40, paddingBottom: Spacing.five }}>
+            <View style={{ padding: 5, borderRadius: 60, borderWidth: 2, borderColor: Colors.volt }}>
+              <View style={{ width: 96, height: 96, borderRadius: 48, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#0e0e12' }}>
+                <OttoAvatar size={96} />
+              </View>
+            </View>
+            <Eyebrow text="Seu coach com IA" />
+            <Text font="display" style={{ fontSize: 28, lineHeight: 34, fontWeight: '700', textTransform: 'uppercase', textAlign: 'center' }}>
+              {profile?.name ? `Oi, ${profile.name.split(' ')[0]}! Eu sou o Otto.` : 'Oi! Eu sou o Otto.'}
+            </Text>
+            <Text muted style={{ fontSize: 14 }}>Como posso te ajudar hoje?</Text>
+            <View style={{ alignSelf: 'stretch', gap: 10, paddingTop: 12 }}>
+              {SUGGESTIONS.map((suggestion) => (
+                <Pressable key={suggestion} onPress={() => void send(suggestion)} accessibilityRole="button"
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: Colors.lineStrong, backgroundColor: pressed ? Colors.surfaceChip : Colors.surfaceSunken })}>
+                  <Text style={{ flex: 1, fontSize: 14, fontWeight: '500' }}>{suggestion}</Text>
+                  <ArrowUpRight size={15} color={Colors.volt} strokeWidth={2.4} />
+                </Pressable>
+              ))}
+            </View>
+          </ScrollView>
+        ) : (
           <FlatList
             ref={listRef}
             style={{ flex: 1, minHeight: 0 }}
@@ -184,13 +215,13 @@ function CoachChat() {
                   <View style={{ flexShrink: 1, maxWidth: '86%', backgroundColor: mine ? Colors.volt : Colors.surfaceSunken, borderWidth: mine ? 0 : 1, borderColor: Colors.line, borderRadius: 20, borderBottomRightRadius: mine ? 6 : 20, borderBottomLeftRadius: mine ? 20 : 6, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three }}>
                     {mine ? <Text color={Colors.onVolt} style={{ fontSize: 15, lineHeight: 22 }} selectable>{item.content}</Text> : <Markdown content={item.content} />}
                   </View>
-                  {mine && <Avatar size={28} name={profile?.name} uri={profile?.profile_picture} />}
+                  
                 </Animated.View>
               );
             }}
           />
         )}
-        {showGreeting && !isLoading && (
+        {false && showGreeting && !isLoading && (
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.two, paddingHorizontal: Spacing.five, paddingBottom: Spacing.two, zIndex: 2 }}>
             <OttoArrival size={38} variant="chat" />
             <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(360).delay(OTTO_GREETING_DELAY)}
@@ -200,7 +231,7 @@ function CoachChat() {
           </View>
         )}
         <View style={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.three, paddingBottom: Spacing.three + bottomInset, gap: Spacing.three, flexShrink: 0, borderTopWidth: 1, borderTopColor: Colors.line, backgroundColor: Colors.surface }}>
-          <Row style={{ gap: Spacing.two }}>
+          {Platform.OS === 'web' && <Row style={{ gap: Spacing.two }}>
             {QUICK_PROMPTS.map((prompt) => (
               <Pressable key={prompt.label} onPress={() => {
                 if (Platform.OS === 'web' && prompt.label === 'Trocar exercício') {
@@ -215,7 +246,7 @@ function CoachChat() {
                 <Text variant="label" numberOfLines={1} adjustsFontSizeToFit>{prompt.label}</Text>
               </Pressable>
             ))}
-          </Row>
+          </Row>}
           {Platform.OS === 'web' && (
             <Row style={{ gap: Spacing.two, flexWrap: 'wrap' }}>
               {WEB_TOOLS.map(({ label, tool }) => (
@@ -234,8 +265,11 @@ function CoachChat() {
           <Row style={{ gap: Spacing.two, alignItems: 'flex-end' }}>
             <TextInput ref={inputRef} onFocus={() => { openedKeyboard.current = true; }} value={input} onChangeText={setInput} placeholder="Pergunte sobre treino ou dieta…" placeholderTextColor={Colors.inkMuted}
               selectionColor={Colors.volt} cursorColor={Colors.volt} multiline accessibilityLabel="Mensagem para o Otto"
-              style={{ flex: 1, minHeight: 52, maxHeight: 120, backgroundColor: Colors.surfaceSunken, borderWidth: 1, borderColor: Colors.lineStrong, color: Colors.ink, borderRadius: 26, paddingHorizontal: Spacing.five, paddingTop: 15, paddingBottom: 15, fontSize: 15, fontFamily: fontFor(400) }} />
-            <IconButton icon={ArrowUpRight} label="Enviar mensagem" variant="volt" size="xl" onPress={() => send()} disabled={!canSend} loading={sending} />
+              style={{ flex: 1, minHeight: 44, maxHeight: 120, backgroundColor: Colors.surfaceSunken, borderWidth: 1, borderColor: Colors.lineStrong, color: Colors.ink, borderRadius: 22, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11, fontSize: 15, fontFamily: fontFor(400) }} />
+            <Pressable onPress={() => void send()} disabled={!canSend} accessibilityRole="button" accessibilityLabel="Enviar mensagem"
+              style={{ width: 40, height: 40, marginBottom: 2, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: canSend ? Colors.volt : Colors.surfaceSunken, borderWidth: canSend ? 0 : 1, borderColor: Colors.lineStrong }}>
+              {sending ? <ActivityIndicator size="small" color={Colors.inkMuted} /> : <ArrowUp size={16} strokeWidth={3} color={canSend ? Colors.onVolt : Colors.inkMuted} />}
+            </Pressable>
           </Row>
         </View>
       </KeyboardAvoidingView>

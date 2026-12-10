@@ -86,7 +86,7 @@ export default function WorkoutHistoryScreen() {
               return (
                 <View key={s.id} style={{ padding: Spacing.three, borderRadius: Radius.md, borderCurve: 'continuous', borderWidth: 1, borderColor: Colors.line, backgroundColor: Colors.surfaceSunken }}>
                   <PlanRow title={s.workout_name} subtitle={details} cover={s.outdoor_type ? 'cardio' : coverForText(s.workout_name)}
-                    onPress={s.outdoor_type ? () => router.push({ pathname: '/outdoor/[id]', params: { id: s.id } }) : undefined} />
+                    onPress={s.outdoor_type ? () => router.push({ pathname: '/outdoor/[id]', params: { id: s.id } }) : s.from_health ? undefined : () => router.push({ pathname: '/workout/session/[id]', params: { id: s.id } })} />
                 </View>
               );
             })}

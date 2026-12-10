@@ -89,7 +89,7 @@ function healthConnect(): HealthConnect | null {
 }
 
 /** Name of the platform's health app, for UI copy. */
-export const healthProviderName = () => (Platform.OS === 'android' ? 'Health Connect' : 'Apple Saúde');
+export const healthProviderName = () => (Platform.OS === 'android' ? 'Conexão Saúde' : 'Apple Saúde');
 
 /** Whether this build/device can talk to Apple Health / Health Connect at all. */
 export const isHealthAvailable = () => healthKit() !== null || healthConnect() !== null;
