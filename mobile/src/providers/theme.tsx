@@ -7,8 +7,8 @@ import { DarkColors, LightColors, isThemePreference, resolveTheme, type ThemePre
 const STORAGE_KEY = 'fitgen.theme';
 const ThemeContext = createContext({
   preference: 'system' as ThemePreference,
-  scheme: 'light' as 'light' | 'dark',
-  colors: LightColors as typeof DarkColors,
+  scheme: 'dark' as 'light' | 'dark',
+  colors: DarkColors,
   ready: false,
   setPreference: async (_preference: ThemePreference): Promise<void> => {},
 });
@@ -39,7 +39,8 @@ export function AppThemeProvider({ children }: PropsWithChildren) {
   }, []);
 
   useEffect(() => {
-    if (ready && Platform.OS !== 'web') Appearance.setColorScheme('dark'); // Cinematic is dark only.
+    // Native views (alerts, pickers, keyboard, tab bar) follow the chosen look; 'unspecified' = follow the device.
+    if (ready && Platform.OS !== 'web') Appearance.setColorScheme(preference === 'system' ? 'unspecified' : preference);
   }, [preference, ready]);
 
   const scheme = resolveTheme(preference, systemScheme);

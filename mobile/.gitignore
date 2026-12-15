@@ -45,3 +45,6 @@ modules/*/android/build/
 
 # Cloudflare local state
 .wrangler/
+
+# Sentry auth token (local builds upload source maps) — never commit
+.sentryclirc

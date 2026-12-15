@@ -193,7 +193,7 @@ function ComparisonSlider({ before, now }: { before: ProgressPhoto; now: Progres
   const x = width * split;
   const label = (title: string, p: ProgressPhoto) => (
     <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: Radius.sm, borderWidth: 1, borderColor: Colors.volt, backgroundColor: Colors.badgeBg }}>
-      <Text style={{ fontSize: 10, fontWeight: '600', letterSpacing: 1.2, textTransform: 'uppercase' }}>{title} · {formatDayMonth(p.taken_at, false)}</Text>
+      <Text style={{ fontSize: 10, fontWeight: '600', letterSpacing: 1.2, textTransform: 'uppercase' }} color={Colors.onBadge}>{title} · {formatDayMonth(p.taken_at, false)}</Text>
     </View>
   );
   return (

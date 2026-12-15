@@ -104,7 +104,7 @@ export function StatusBadge({ label, live = true }: { label: string; live?: bool
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 26, paddingHorizontal: 9, borderRadius: Radius.sm, borderWidth: 1, borderColor: colors.volt, backgroundColor: colors.badgeBg, alignSelf: 'flex-start' }}>
       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: live ? colors.live : colors.volt }} />
-      <Text style={{ fontSize: 11, lineHeight: 14, fontWeight: '600' }} numberOfLines={1}>{label}</Text>
+      <Text style={{ fontSize: 11, lineHeight: 14, fontWeight: '600' }} color={colors.onBadge} numberOfLines={1}>{label}</Text>
     </View>
   );
 }

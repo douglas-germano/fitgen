@@ -394,7 +394,7 @@ export default function WorkoutScreen() {
           showTitle={false}
           leading={
             <Pressable onPress={started ? confirmLeave : () => router.back()} accessibilityRole="button" hitSlop={8}
-              style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 22, justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth * 2, borderColor: 'rgba(255,255,255,0.16)', backgroundColor: 'rgba(36,32,28,0.62)' }}>
+              style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 22, justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth * 2, borderColor: Colors.glassRim, backgroundColor: Colors.glass }}>
               <Text style={{ fontSize: 15, fontWeight: '600' }}>Fechar</Text>
             </Pressable>
           }

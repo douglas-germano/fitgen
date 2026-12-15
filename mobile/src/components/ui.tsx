@@ -295,9 +295,10 @@ export function HeaderButton({ icon: IconCmp, label, onPress, dot = false, hint,
 
 /** Liquid-glass circle fill (Android has no backdrop blur here, so it is a translucent layered disc). */
 function Glass({ pressed }: { pressed?: boolean }) {
+  const Colors = useColors();
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: Control.lg / 2, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth * 2, borderColor: 'rgba(255,255,255,0.16)', backgroundColor: pressed ? 'rgba(60,54,48,0.78)' : 'rgba(36,32,28,0.62)' }]}>
-      <LinearGradient colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.02)', 'rgba(255,255,255,0)']} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: Control.lg / 2, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth * 2, borderColor: Colors.glassRim, backgroundColor: pressed ? Colors.glassPressed : Colors.glass }]}>
+      <LinearGradient colors={[Colors.glassHighlight, 'rgba(255,255,255,0.02)', 'rgba(255,255,255,0)']} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
     </View>
   );
 }

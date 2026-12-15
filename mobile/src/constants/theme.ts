@@ -3,8 +3,8 @@ import { Platform } from 'react-native';
 /**
  * FitGen design tokens — "FitGen Cinematic", shared by iPhone, Android and web: near-black screens, one amber accent, condensed
  * uppercase display type (Oswald) over Inter, warm side-lit photos, hairline borders, no shadows.
- * Dark only: both schemes resolve to the same palette. Legacy names (volt, surfaceSunken…) are kept
- * so every screen picks up the new look.
+ * Dark is the signature look; Light is a warm "paper" version with the same amber and type.
+ * Legacy names (volt, surfaceSunken…) are kept so every screen picks up the look.
  */
 const Cinematic = {
   /** The single accent (amber). Fills: chips, selected day, CTA, active tab. */
@@ -47,12 +47,17 @@ const Cinematic = {
   scrim: 'rgba(0,0,0,0.72)',
   /** Dark glass behind badges on photos. */
   badgeBg: 'rgba(10,9,8,0.82)',
+  /** Text on badgeBg (always light: badges sit on dark glass). */
+  onBadge: '#f5f0e8',
   photoWarmHi: '#b9782a',
   photoWarmMid: '#5a3412',
   photoWarmLow: '#1a0f07',
+  /** Glass header buttons (fill, pressed fill, rim, top highlight). */
+  glass: 'rgba(36,32,28,0.62)',
+  glassPressed: 'rgba(60,54,48,0.78)',
+  glassRim: 'rgba(255,255,255,0.16)',
+  glassHighlight: 'rgba(255,255,255,0.14)',
 } as const;
-
-export const LightColors = Cinematic;
 
 /** Semantic palette shared by all screens and components. */
 export type ThemeColors = { [Key in keyof typeof Cinematic]: string };
@@ -61,13 +66,52 @@ export type ColorScheme = 'light' | 'dark';
 
 export const DarkColors: ThemeColors = Cinematic;
 
+/** Cinematic Light: warm off-white paper, white cards, the same amber (darker when used as text). */
+export const LightColors: ThemeColors = {
+  ...Cinematic,
+  volt: '#f2b23a',
+  voltStrong: '#e09e22',
+  voltSoft: '#fbedd0',
+  /** Amber is too light as text on paper: a deeper bronze keeps contrast (≈5:1). */
+  voltInk: '#9a5f00',
+  onVolt: '#1a1208',
+
+  ink: '#1a1612',
+  inkBody: '#3b342d',
+  inkMuted: '#6f675e',
+  danger: '#c2410c',
+  dangerSoft: '#fde9df',
+  live: '#16a34a',
+
+  ground: '#ebe5dc',
+  surface: '#f6f3ee',
+  surfaceSunken: '#ffffff',
+  surfaceChip: '#eee8e0',
+  surfaceInverse: '#f2b23a',
+  inversePressed: '#e09e22',
+  onInverse: '#1a1208',
+
+  line: '#e6dfd5',
+  lineStrong: '#cfc5b8',
+  focus: '#c98a14',
+  scrim: 'rgba(26,22,18,0.45)',
+  // Badges sit on photos, which stay dark: keep the dark glass.
+  badgeBg: 'rgba(10,9,8,0.78)',
+
+  glass: 'rgba(255,255,255,0.78)',
+  glassPressed: 'rgba(238,232,224,0.95)',
+  glassRim: 'rgba(26,22,18,0.10)',
+  glassHighlight: 'rgba(255,255,255,0.6)',
+};
+
 export function isThemePreference(value: unknown): value is ThemePreference {
   return value === 'system' || value === 'light' || value === 'dark';
 }
 
-/** The Cinematic look is dark only, like the iPhone app: every preference resolves to dark. */
-export function resolveTheme(_preference: ThemePreference, _systemScheme: string | null | undefined): ColorScheme {
-  return 'dark';
+/** "Sistema" follows the device; when the device does not say, the signature dark look wins. */
+export function resolveTheme(preference: ThemePreference, systemScheme: string | null | undefined): ColorScheme {
+  if (preference !== 'system') return preference;
+  return systemScheme === 'light' ? 'light' : 'dark';
 }
 
 /** Inter (text family), one file per weight (custom fonts need one family per weight on Android). */

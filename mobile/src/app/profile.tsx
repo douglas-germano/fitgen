@@ -3,14 +3,16 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { Award, BadgeCheck, Bell, Camera, CircleHelp, Dumbbell, Footprints, HeartPulse, Image as ImageIcon, KeyRound, Mail, MessagesSquare, ShieldCheck, Target, Trash2, User, Users } from 'lucide-react-native';
+import { Award, BadgeCheck, Bell, Camera, CircleHelp, Dumbbell, Footprints, HeartPulse, Image as ImageIcon, KeyRound, Mail, MessagesSquare, ShieldCheck, SunMoon, Target, Trash2, User, Users } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, Platform, Pressable, TextInput, View } from 'react-native';
 
 import { Avatar, Button, Dialog, Input, ListItem, Page, PageSkeleton, QueryError, Row, Text, TopBar } from '@/components/ui';
 import { Tag } from '@/components/cinematic';
 import { fontFor, Radius, Spacing } from '@/constants/theme';
-import { useColors } from '@/providers/theme';
+import { useAppTheme, useColors } from '@/providers/theme';
+import { ChoiceField } from '@/components/choice-field';
+import type { ThemePreference } from '@/constants/theme';
 import { uploadableFile } from '@/lib/upload';
 import type { Profile } from '@/types/api';
 import { useConnectHealth, useGamificationProgress, useHealthEnabled, useProfile } from '@/hooks/queries';
@@ -22,6 +24,7 @@ import { ProfileGroup, ProfileRow } from '@/components/profile-overview';
 import { Group, SectionLabel } from '@/components/grouped';
 import { useAuth } from '@/providers/auth';
 import { planSummary } from '@/lib/plan';
+const THEME_LABEL: Record<ThemePreference, string> = { light: 'Claro', dark: 'Escuro', system: 'Sistema' };
 
 export default function ProfileScreen() {
   const Colors = useColors();
@@ -35,6 +38,8 @@ export default function ProfileScreen() {
   const [uploading, setUploading] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
+  const { preference, setPreference } = useAppTheme();
   const web = Platform.OS === 'web';
   const native = Platform.OS === 'ios' || Platform.OS === 'android';
 
@@ -114,6 +119,7 @@ export default function ProfileScreen() {
         <ProfileRow icon={Mail} title="Email" value={profile?.email} />
         <ProfileRow icon={KeyRound} title="Senha" onPress={() => setPasswordOpen(true)} />
         <ProfileRow icon={Bell} title="Notificações" onPress={() => router.push('/notifications')} />
+        <ProfileRow icon={SunMoon} title="Aparência" value={THEME_LABEL[preference]} onPress={() => setThemeOpen(true)} />
         <ProfileRow icon={BadgeCheck} title="Assinatura" value={plan.premium ? 'Premium' : 'Gratuito'} onPress={() => router.push('/paywall')} />
         <ProfileRow icon={Users} title="Indique e ganhe" onPress={() => router.push('./referrals')} />
       </ProfileGroup>
@@ -156,6 +162,16 @@ export default function ProfileScreen() {
           <ListItem icon={User} title="Alterar nome" caption={profile?.name} arrow onPress={() => { setEditOpen(false); setNameOpen(true); }} />
           <ListItem icon={Camera} title={uploading ? 'Enviando foto…' : 'Alterar foto'} arrow onPress={uploading ? undefined : () => { setEditOpen(false); void changePhoto(); }} />
           {!web && <ListItem icon={Target} title="Objetivos e dados físicos" arrow onPress={() => { setEditOpen(false); router.push('/profile-edit'); }} />}
+        </Dialog>
+      )}
+      {themeOpen && (
+        <Dialog visible sheet title="Aparência" description="Em Sistema, o FitGen acompanha o modo claro/escuro do celular." onClose={() => setThemeOpen(false)}>
+          <ChoiceField<ThemePreference>
+            label="Tema do aplicativo"
+            value={preference}
+            options={[{ label: 'Claro', value: 'light' }, { label: 'Escuro', value: 'dark' }, { label: 'Sistema', value: 'system' }]}
+            onChange={(next) => { void setPreference(next).catch(() => AppAlert.alert('Não foi possível salvar o tema', 'A aparência foi aplicada, mas não pôde ser salva neste dispositivo.')); }}
+          />
         </Dialog>
       )}
       {nameOpen && <NameDialog current={profile?.name ?? ''} onClose={() => setNameOpen(false)} />}

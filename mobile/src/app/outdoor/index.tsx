@@ -241,7 +241,7 @@ export default function OutdoorScreen() {
           {draft && (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 30, paddingHorizontal: 12, borderRadius: 15, backgroundColor: colors.badgeBg, borderWidth: 1, borderColor: colors.lineStrong }}>
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: gpsReady ? colors.live : paused ? colors.volt : colors.lineStrong }} />
-              <Text style={{ fontSize: 12, fontWeight: '600' }} accessibilityLiveRegion="polite">{gpsStatus}</Text>
+              <Text style={{ fontSize: 12, fontWeight: '600' }} color={colors.onBadge} accessibilityLiveRegion="polite">{gpsStatus}</Text>
             </View>
           )}
         </View>
