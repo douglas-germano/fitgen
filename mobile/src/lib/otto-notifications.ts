@@ -123,9 +123,13 @@ export function refreshOttoSchedule(): Promise<OttoPlan | null> {
   return refreshing;
 }
 
+// The old SwiftUI iPhone app (same bundle id) scheduled under this prefix: Otto's nudges plus repeating water and
+// workout reminders. Installing the Expo build over it keeps them pending, so they fire next to Otto's own.
+const LEGACY_SWIFT_PREFIX = 'fitgen.reminder.';
+
 export async function cancelLocalOtto() {
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
-  await Promise.all(scheduled.filter(n => n.identifier.startsWith(LOCAL_PREFIX))
+  await Promise.all(scheduled.filter(n => n.identifier.startsWith(LOCAL_PREFIX) || n.identifier.startsWith(LEGACY_SWIFT_PREFIX))
     .map(n => Notifications.cancelScheduledNotificationAsync(n.identifier)));
 }
 
