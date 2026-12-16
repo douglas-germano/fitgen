@@ -42,7 +42,7 @@ export default function LoginScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: Colors.surface }}>
       <AuthBackground />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{

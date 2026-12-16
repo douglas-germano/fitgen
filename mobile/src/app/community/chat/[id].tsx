@@ -159,7 +159,7 @@ export default function ChatScreen() {
         {t && <HeaderButton icon={MoreHorizontal} label="Mais opções" onPress={() => setMenuOpen(true)} />}
       </Row>
 
-      <KeyboardAvoidingView style={{ flex: 1, minHeight: 0 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={-insets.bottom}>
+      <KeyboardAvoidingView style={{ flex: 1, minHeight: 0 }} behavior={Platform.OS === 'web' ? undefined : 'padding'} keyboardVerticalOffset={-insets.bottom}>
         {messages.isLoading ? <ActivityIndicator style={{ flex: 1 }} color={Colors.inkMuted} /> : !list.length ? (
           // Outside the inverted list: Android flips inverted content on both axes.
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.three, paddingHorizontal: Spacing.five }}>

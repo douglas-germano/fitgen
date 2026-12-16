@@ -83,7 +83,7 @@ export default function ExerciseLibraryScreen() {
   );
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: Colors.surface }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: Colors.surface }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
       <View style={{ paddingTop: insets.top + Spacing.three, paddingHorizontal: Spacing.five, paddingBottom: Spacing.three }}>
         <TopBar title={selecting ? 'Adicionar exercício' : 'Exercícios'} back onBack={() => router.canGoBack() ? router.back() : router.replace('/')} />
       </View>

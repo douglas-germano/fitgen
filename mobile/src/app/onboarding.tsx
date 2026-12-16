@@ -252,7 +252,7 @@ export default function OnboardingScreen() {
 
   return <View style={{ flex: 1, backgroundColor: Colors.surface }}>
     {header}
-    <KeyboardAvoidingView style={{ flex: 1, minHeight: 0 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, minHeight: 0 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
       {reviewing ? <Animated.View key="review" entering={reducedMotion ? undefined : FadeIn.duration(240)} style={{ flex: 1 }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 16 }}>
         <Text variant="display" style={{ fontSize: 30, lineHeight: 34 }}>Tudo do seu jeito?</Text>
         <Text muted style={{ fontSize: 13 }}>Confira as respostas. Toque em qualquer uma para ajustar antes de salvar.</Text>

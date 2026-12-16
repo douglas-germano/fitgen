@@ -165,7 +165,7 @@ export function Page({
   }, [tab, ios, inset]));
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: Colors.surface }} behavior={ios ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: Colors.surface }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
       <ScrollView
         ref={scroll}
         style={{ flex: 1 }}
@@ -1193,7 +1193,7 @@ export function Dialog({
       <NativeAnimated.View style={[StyleSheet.absoluteFill, { opacity: progress }]}>
         <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: Colors.scrim }]} onPress={close} accessibilityLabel="Fechar painel" accessibilityRole="button" />
       </NativeAnimated.View>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={sheet ? -insets.bottom : 0} pointerEvents="box-none">
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'web' ? undefined : 'padding'} keyboardVerticalOffset={sheet ? -insets.bottom : 0} pointerEvents="box-none">
         <View
           style={{ flex: 1, justifyContent: sheet ? 'flex-end' : 'center', padding: sheet ? 0 : Spacing.five }}
           pointerEvents="box-none">

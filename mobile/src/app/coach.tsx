@@ -160,7 +160,7 @@ function CoachChat() {
       </View>
       <KeyboardAvoidingView
         style={{ flex: 1, minHeight: 0 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
         keyboardVerticalOffset={-bottomInset}>
         {isLoading ? <ActivityIndicator style={{ flex: 1 }} color={Colors.inkMuted} /> : messages.length === 0 && !sending && !activeTool ? (
           // Empty chat like the iPhone: Otto with an amber ring, greeting and suggestion cards.

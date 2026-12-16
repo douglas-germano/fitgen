@@ -38,7 +38,7 @@ function FeedbackSurface({ request }: { request: FeedbackRequest }) {
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: Colors.scrim, opacity: progress }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => dismiss(null)} accessibilityLabel="Fechar aviso" accessibilityRole="button" disabled={!request.cancelable || closing} />
       </Animated.View>
-      <KeyboardAvoidingView pointerEvents="box-none" style={{ flex: 1, justifyContent: 'center', padding: Spacing.five }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView pointerEvents="box-none" style={{ flex: 1, justifyContent: 'center', padding: Spacing.five }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
         <Animated.View style={{ width: '100%', maxWidth: 420, maxHeight: '90%', alignSelf: 'center', padding: Spacing.five, borderRadius: Radius.lg, backgroundColor: Colors.surface, gap: Spacing.four, opacity: progress, transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: reducedMotion ? [1, 1] : [0.98, 1] }) }] }}>
           <View>
             {/* Symmetric side padding keeps the title centered whether or not the close button is shown. */}
