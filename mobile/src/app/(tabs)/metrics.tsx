@@ -16,7 +16,7 @@ import {
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { BarChart3, Bolt, Camera, Dumbbell, Flame, HeartPulse, Plus, Scale, Target, Trophy, User } from 'lucide-react-native';
+import { BarChart3, Bolt, Camera, Dumbbell, Flame, Plus, Scale, Target, Trophy, User } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -27,11 +27,10 @@ import { Group, GroupRow, HeaderCard } from '@/components/grouped';
 import { useDayDashboard } from '@/components/dashboard-sections';
 import { MetricRow, Panel, TrendBadge, WeekChart } from '@/components/cinematic';
 import { Radius, Spacing } from '@/constants/theme';
-import { useConnectHealth, useHealthEnabled, useLogMetrics, useMetricHistory, useRecentRecords, useWorkoutHistory } from '@/hooks/queries';
+import { useLogMetrics, useMetricHistory, useRecentRecords, useWorkoutHistory } from '@/hooks/queries';
 import { useDeleteMetric, useMetricEntries, useProgressPhotos, useUpdateMetric, type MetricEntryRow } from '@/hooks/progress';
 import { errorMessage } from '@/lib/api';
 import { decimal } from '@/lib/forms';
-import { healthProviderName, isHealthAvailable } from '@/lib/health';
 import { formatDayMonth, formatDecimal, formatInt } from '@/lib/workout';
 import { useColors } from '@/providers/theme';
 import type { HistoryPoint } from '@/types/api';
@@ -189,22 +188,14 @@ function TrainingGroup({ volume }: { volume?: { volume_kg: number; change_percen
 
 const bmiLabel = (bmi: number) => bmi < 18.5 ? 'Abaixo do peso' : bmi < 25 ? 'Peso normal' : bmi < 30 ? 'Sobrepeso' : 'Obesidade';
 
-/** "Indicadores": BMI, basal metabolism, daily expenditure and the health app link. */
+/** "Indicadores": BMI, basal metabolism and daily expenditure. The health app link lives in Perfil. */
 function IndicatorsGroup({ weight, heightCm, bmr, tdee }: { weight?: number; heightCm?: number; bmr?: number; tdee?: number }) {
-  const { data: connected } = useHealthEnabled();
-  const connect = useConnectHealth();
   const bmi = weight !== undefined && heightCm ? weight / (heightCm / 100) ** 2 : undefined;
   return (
     <Group title="Indicadores">
       <GroupRow icon={User} title="IMC" caption={bmi !== undefined ? bmiLabel(bmi) : null} value={bmi !== undefined ? formatDecimal(bmi) : '—'} />
       <GroupRow icon={Flame} title="Metabolismo basal" caption="Energia em repouso" value={bmr ? `${formatInt(bmr)} kcal` : '—'} />
       <GroupRow icon={Bolt} title="Gasto diário" caption="Com sua rotina de atividade" value={tdee ? `${formatInt(tdee)} kcal` : '—'} />
-      {isHealthAvailable() && (connected ? (
-        <GroupRow icon={HeartPulse} title={healthProviderName()} caption="Peso e gordura sincronizam automaticamente" />
-      ) : (
-        <GroupRow icon={HeartPulse} title={`Conectar ao ${healthProviderName()}`} caption="Traga peso e gordura da sua balança automaticamente"
-          onPress={() => connect.mutate(true, { onError: (e) => AppAlert.alert('Não foi possível conectar', errorMessage(e)) })} />
-      ))}
     </Group>
   );
 }
