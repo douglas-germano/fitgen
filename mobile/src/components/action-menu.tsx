@@ -20,6 +20,43 @@ export const FAB_CLEARANCE = FAB_SIZE + FAB_GAP + OTTO_SIZE + Spacing.four;
 /** Bottom room for a page that shows only the floating Otto button. */
 export const OTTO_CLEARANCE = 60 + Spacing.four;
 
+/** Size of the floating Otto bubble. */
+const BUBBLE = 58;
+/** Bottom room for a tab with the Otto bubble, so it never covers the last item. */
+export const BUBBLE_CLEARANCE = BUBBLE + Spacing.six;
+
+/**
+ * Otto in the bottom-right corner of a tab, above the tab bar: one tap opens the chat.
+ * Render it after the <Page>, inside a view that fills the screen.
+ */
+export function OttoBubble() {
+  const Colors = useColors();
+  const insets = useSafeAreaInsets();
+  const bottom = tabBarClearance(insets.bottom) + Spacing.four;
+  return (
+    <Pressable
+      onPress={() => {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        router.push('/coach');
+      }}
+      accessibilityRole="button"
+      accessibilityLabel="Conversar com o Otto"
+      accessibilityHint="Abre o chat com o Otto, seu coach de treino e dieta"
+      hitSlop={6}
+      style={({ pressed }) => ({
+        position: 'absolute', right: Spacing.five, bottom, width: BUBBLE, height: BUBBLE, borderRadius: BUBBLE / 2,
+        overflow: 'hidden', alignItems: 'center', justifyContent: 'center',
+        // The mark is a black tile: a black circle makes the bubble the mark itself; the hairline keeps it apart from a dark page.
+        backgroundColor: '#000', borderWidth: StyleSheet.hairlineWidth, borderColor: Colors.lineStrong,
+        opacity: pressed ? 0.85 : 1,
+        transform: [{ scale: pressed ? 0.94 : 1 }],
+      })}>
+      {/* Slightly larger than the circle, so the tile's rounded corners fall outside it. */}
+      <OttoAvatar size={BUBBLE * 1.1} />
+    </Pressable>
+  );
+}
+
 /** Floating "+" in the bottom-right corner, above the native tab bar, with the Otto chat button above it. */
 /** Floating direct-messages button, in the Otto position (Comunidade), with the unread count. */
 export function MessagesButton({ unread = 0 }: { unread?: number }) {

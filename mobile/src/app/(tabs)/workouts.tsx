@@ -1,5 +1,5 @@
 import { AppAlert } from '@/lib/feedback';
-import { QueryError, Button, Dialog, HeaderButton, ListItem, Page, PageSkeleton, TopBar, type DialogHandle, HeaderActions } from '@/components/ui';
+import { QueryError, Button, Dialog, HeaderButton, ListItem, Page, PageSkeleton, TopBar, type DialogHandle } from '@/components/ui';
 import { router, useFocusEffect } from 'expo-router';
 import { BookOpen, Dumbbell, History, Play, SlidersHorizontal, Sparkles } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
@@ -11,7 +11,7 @@ import { PhotoAction, PhotoButton, PhotoStory, PlainList, PlainRow, QuietMetrics
 import { SCREEN_COLUMN } from '@/components/grouped';
 import { dayMeta, shortTitle } from '@/components/home-editorial';
 import { BelowMonth, MonthCalendar, MonthTitle, useMonthPull } from '@/components/month-pull';
-import { OttoAvatar } from '@/components/otto';
+import { BUBBLE_CLEARANCE, OttoBubble } from '@/components/action-menu';
 import { Control, Spacing } from '@/constants/theme';
 import { useActiveSession, useActiveWorkoutPlan, useGenerateWorkout, useRecentRecords, useStreaks, useWorkoutHistory } from '@/hooks/queries';
 import { errorMessage, isPremiumRequired } from '@/lib/api';
@@ -32,7 +32,7 @@ import type { WorkoutDay, WorkoutPlan } from '@/types/api';
 import { usePremium } from '@/hooks/use-premium';
 
 /** Otto and history, side by side. */
-const HEADER_ACTIONS = Control.lg * 2 + Spacing.two;
+const HEADER_ACTIONS = Control.lg;
 
 export default function WorkoutsScreen() {
   const { plan, isLoading, refetch, error } = useActiveWorkoutPlan();
@@ -114,13 +114,9 @@ export default function WorkoutsScreen() {
     <GestureHandlerRootView style={{ flex: 1 }}>
     <Page
       tab
-      topBar={<TopBar action={(
-        <HeaderActions>
-          <HeaderButton label="Conversar com o Otto" contentSize={26} onPress={() => router.push('/coach')}><OttoAvatar size={26} /></HeaderButton>
-          <HeaderButton icon={History} label="Histórico" onPress={() => router.push('/workout/history')} />
-        </HeaderActions>
-      )} />}
-      contentStyle={{ ...SCREEN_COLUMN, gap: plan ? Spacing.two : Spacing.six, paddingBottom: Spacing.eight }}
+      // Otto lives in the floating bubble, so the bar keeps only the history.
+      topBar={<TopBar action={<HeaderButton icon={History} label="Histórico" onPress={() => router.push('/workout/history')} />} />}
+      contentStyle={{ ...SCREEN_COLUMN, gap: plan ? Spacing.two : Spacing.six, paddingBottom: BUBBLE_CLEARANCE }}
       pull={pull.page}>
       <View style={{ gap: Spacing.six }}>
         <MonthTitle title="Treino" progress={pull.progress} actionsWidth={HEADER_ACTIONS} />
@@ -209,6 +205,7 @@ export default function WorkoutsScreen() {
       </View>
       </BelowMonth>
     </Page>
+    <OttoBubble />
     {plan && pickerOpen && (
       <WorkoutPicker plan={plan} disabled={!!activeSession} onClose={() => setPickerOpen(false)} onPick={start} />
     )}

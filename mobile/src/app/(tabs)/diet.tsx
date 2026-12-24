@@ -7,6 +7,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { BUBBLE_CLEARANCE, OttoBubble } from '@/components/action-menu';
+
 import { MetricRow, Panel, WeekChart } from '@/components/cinematic';
 import { Group, GroupRow, GroupTitle, HeaderCard, SCREEN_COLUMN } from '@/components/grouped';
 import { MEAL_ICONS, MEAL_TYPES, MealLogger } from '@/components/meal-logger';
@@ -121,8 +123,8 @@ export default function DietScreen() {
     <Page
       tab
       topBar={<TopBar action={<HeaderButton icon={Plus} label="Registrar refeição" onPress={() => setLoggerOpen(true)} />} />}
-      // Room for the floating "+" so it never covers the last meal.
-      contentStyle={{ ...SCREEN_COLUMN, gap: 40, paddingBottom: Spacing.eight }}
+      // Room for the Otto bubble so it never covers the last meal.
+      contentStyle={{ ...SCREEN_COLUMN, gap: 40, paddingBottom: BUBBLE_CLEARANCE }}
       refreshing={daily.isRefetching}
       onRefresh={() => {
         daily.refetch();
@@ -173,6 +175,7 @@ export default function DietScreen() {
       <MealLogger visible={loggerOpen} onClose={() => setLoggerOpen(false)} />
       {editing && <MealLogger visible meal={editing} onClose={() => setEditing(null)} />}
     </Page>
+    <OttoBubble />
     </View>
   );
 }

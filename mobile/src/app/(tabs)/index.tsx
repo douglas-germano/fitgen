@@ -1,5 +1,7 @@
 import { router } from 'expo-router';
-import { useWindowDimensions } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
+
+import { BUBBLE_CLEARANCE, OttoBubble } from '@/components/action-menu';
 
 import { useDayDashboard } from '@/components/dashboard-sections';
 import { HomeBody, HomeHero } from '@/components/home-editorial';
@@ -17,6 +19,7 @@ export default function HomeScreen() {
   if (day.error && !day.dashboard.data) return <QueryError title="FitGen" tab error={day.error} onRetry={day.refetch} />;
 
   return (
+    <View style={{ flex: 1 }}>
     <Page
       tab
       hero={<HomeHero d={day} height={heroHeight} />}
@@ -28,8 +31,10 @@ export default function HomeScreen() {
         action={<BellButton unread={unread?.length ?? 0} />} />}
       refreshing={day.isRefetching}
       onRefresh={day.refetch}
-      contentStyle={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: 48, paddingTop: Spacing.two, paddingBottom: Spacing.eight }}>
+      contentStyle={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: 48, paddingTop: Spacing.two, paddingBottom: BUBBLE_CLEARANCE }}>
       <HomeBody d={day} />
     </Page>
+    <OttoBubble />
+    </View>
   );
 }

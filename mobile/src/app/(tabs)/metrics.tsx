@@ -20,6 +20,8 @@ import { BarChart3, Bolt, Camera, Dumbbell, Flame, HeartPulse, Plus, Scale, Targ
 import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { BUBBLE_CLEARANCE, OttoBubble } from '@/components/action-menu';
+
 import { BodyMetricRow, METRIC_KEYS, orderedHistory, type Metric } from '@/components/body-metrics';
 import { Group, GroupRow, HeaderCard } from '@/components/grouped';
 import { useDayDashboard } from '@/components/dashboard-sections';
@@ -64,10 +66,11 @@ export default function MetricsScreen() {
   const refresh = () => { weight.refetch(); fat.refetch(); muscle.refetch(); waist.refetch(); entries.refetch(); day.refetch(); };
 
   return (
+    <View style={{ flex: 1 }}>
     <Page
       tab
       topBar={<TopBar action={<HeaderButton icon={Plus} label="Registrar medidas" onPress={() => setSheet({ mode: 'new' })} />} />}
-      contentStyle={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: 40, paddingBottom: Spacing.eight }}
+      contentStyle={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: 40, paddingBottom: BUBBLE_CLEARANCE }}
       refreshing={weight.isRefetching || day.isRefetching}
       onRefresh={refresh}>
       <LargeTitle title="Progresso" inBar />
@@ -88,6 +91,8 @@ export default function MetricsScreen() {
 
       {sheet && <MetricsSheet sheet={sheet} latestWeight={currentWeight} onClose={() => setSheet(null)} />}
     </Page>
+    <OttoBubble />
+    </View>
   );
 }
 
