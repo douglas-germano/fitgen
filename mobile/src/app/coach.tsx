@@ -4,13 +4,15 @@ import { router, useFocusEffect } from 'expo-router';
 import { ArrowUp, ArrowUpRight, Bot, Ellipsis, X } from 'lucide-react-native';
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
-import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CoachTools } from '@/components/coach-tools';
 import { CoachExerciseSwap } from '@/components/coach-exercise-swap';
 import { Markdown } from '@/components/markdown';
-import { OttoArrival, OttoAvatar, OTTO_GREETING_DELAY, OTTO_KEYBOARD_DELAY } from '@/components/otto';
+import { OttoArrival, OTTO_GREETING_DELAY, OTTO_KEYBOARD_DELAY } from '@/components/otto';
+import { OTTO_LANDED_MS, useOttoArrival } from '@/components/otto-arrival';
+import { OttoBadge } from '@/components/otto-live';
 import { PremiumLocked } from '@/components/premium-locked';
 import { usePremium } from '@/hooks/use-premium';
 import { HeaderButton, QueryError, Row, Text, TopBar } from '@/components/ui';
@@ -35,6 +37,8 @@ const WEB_TOOLS: { label: string; tool: CoachTool }[] = [
   { label: 'Ajustar refeição', tool: 'diet' },
 ];
 const ANCHOR = { minIndexForVisible: 0 };
+/** Width of the 3D Otto at the top of an empty chat. */
+const HERO = 128;
 const SUGGESTIONS = [
   'Monte um treino rápido de 20 min',
   'O que comer antes do treino?',
@@ -83,15 +87,22 @@ function CoachChat() {
   const canSend = !!input.trim() && !sending && !isLoading;
   const latest = history[history.length - 1];
   const latestKey = latest ? chatMessageKey(latest, history.length - 1) : null;
+  // Only the newest reply's avatar moves; older ones keep still.
+  const liveReply = messages.find((message) => message.role !== 'user');
+  const liveReplyKey = liveReply ? chatMessageKey(liveReply, history.indexOf(liveReply)) : null;
+  const showEmpty = !isLoading && !error && messages.length === 0 && !sending && !activeTool;
+  // Otto leaps out of the floating button the first time his screen opens empty.
+  const { root: arrivalRoot, hero: ottoHero, layer: ottoLayer, played: arrived } = useOttoArrival(HERO, showEmpty);
+  const enter = (step: number) => arrived ? FadeInDown.duration(420).delay(OTTO_LANDED_MS + 60 + step * 70) : undefined;
 
   useFocusEffect(useCallback(() => {
     if (Platform.OS === 'web' || isLoading || error || !showGreeting || openedKeyboard.current) return;
     const timer = setTimeout(() => {
       openedKeyboard.current = true;
       inputRef.current?.focus();
-    }, reducedMotion ? 0 : OTTO_KEYBOARD_DELAY);
+    }, reducedMotion ? 0 : arrived ? OTTO_LANDED_MS + 700 : OTTO_KEYBOARD_DELAY);
     return () => clearTimeout(timer);
-  }, [error, isLoading, reducedMotion, showGreeting]));
+  }, [arrived, error, isLoading, reducedMotion, showGreeting]));
 
   useFocusEffect(useCallback(() => {
     if (isLoading || !latestKey) return;
@@ -153,7 +164,7 @@ function CoachChat() {
   if (error) return <QueryError title="Otto" back error={error} onRetry={refetch} />;
 
   return (
-    <View style={{ flex: 1, backgroundColor: Colors.surface, paddingTop: insets.top + Spacing.three }}>
+    <View ref={arrivalRoot} collapsable={false} style={{ flex: 1, backgroundColor: Colors.surface, paddingTop: insets.top + Spacing.three }}>
       <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.three }}>
         <TopBar title="Otto" leading={<HeaderButton icon={X} label="Fechar" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />}
           action={<HeaderButton icon={Ellipsis} label="Mais opções" onPress={openMenu} />} />
@@ -162,26 +173,26 @@ function CoachChat() {
         style={{ flex: 1, minHeight: 0 }}
         behavior={Platform.OS === 'web' ? undefined : 'padding'}
         keyboardVerticalOffset={-bottomInset}>
-        {isLoading ? <ActivityIndicator style={{ flex: 1 }} color={Colors.inkMuted} /> : messages.length === 0 && !sending && !activeTool ? (
-          // Empty chat like the iPhone: Otto with an amber ring, greeting and suggestion cards.
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ alignItems: 'center', gap: 16, paddingHorizontal: Spacing.five, paddingTop: 40, paddingBottom: Spacing.five }}>
-            <View style={{ padding: 5, borderRadius: 60, borderWidth: 2, borderColor: Colors.volt }}>
-              <View style={{ width: 96, height: 96, borderRadius: 48, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#0e0e12' }}>
-                <OttoAvatar size={96} />
-              </View>
-            </View>
-            <Eyebrow text="Seu coach com IA" />
-            <Text font="display" style={{ fontSize: 28, lineHeight: 34, fontWeight: '700', textAlign: 'center' }}>
-              {profile?.name ? `Oi, ${profile.name.split(' ')[0]}! Eu sou o Otto.` : 'Oi! Eu sou o Otto.'}
-            </Text>
-            <Text muted style={{ fontSize: 14 }}>Como posso te ajudar hoje?</Text>
+        {isLoading ? <ActivityIndicator style={{ flex: 1 }} color={Colors.inkMuted} /> : showEmpty ? (
+          // Empty chat: the 3D Otto (he has just leapt here from the floating button), greeting and suggestions.
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ alignItems: 'center', gap: 16, paddingHorizontal: Spacing.five, paddingTop: 28, paddingBottom: Spacing.five }}>
+            {ottoHero}
+            <Animated.View entering={enter(0)}><Eyebrow text="Seu coach com IA" /></Animated.View>
+            <Animated.View entering={enter(1)}>
+              <Text font="display" style={{ fontSize: 28, lineHeight: 34, fontWeight: '700', textAlign: 'center' }}>
+                {profile?.name ? `Oi, ${profile.name.split(' ')[0]}! Eu sou o Otto.` : 'Oi! Eu sou o Otto.'}
+              </Text>
+            </Animated.View>
+            <Animated.View entering={enter(2)}><Text muted style={{ fontSize: 14 }}>Como posso te ajudar hoje?</Text></Animated.View>
             <View style={{ alignSelf: 'stretch', gap: 10, paddingTop: 12 }}>
-              {SUGGESTIONS.map((suggestion) => (
-                <Pressable key={suggestion} onPress={() => void send(suggestion)} accessibilityRole="button"
-                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: Colors.lineStrong, backgroundColor: pressed ? Colors.surfaceChip : Colors.surfaceSunken })}>
-                  <Text style={{ flex: 1, fontSize: 14, fontWeight: '500' }}>{suggestion}</Text>
-                  <ArrowUpRight size={15} color={Colors.volt} strokeWidth={1.6} />
-                </Pressable>
+              {SUGGESTIONS.map((suggestion, index) => (
+                <Animated.View key={suggestion} entering={enter(3 + index)}>
+                  <Pressable onPress={() => void send(suggestion)} accessibilityRole="button"
+                    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: Colors.lineStrong, backgroundColor: pressed ? Colors.surfaceChip : Colors.surfaceSunken })}>
+                    <Text style={{ flex: 1, fontSize: 14, fontWeight: '500' }}>{suggestion}</Text>
+                    <ArrowUpRight size={15} color={Colors.volt} strokeWidth={1.6} />
+                  </Pressable>
+                </Animated.View>
               ))}
             </View>
           </ScrollView>
@@ -192,6 +203,7 @@ function CoachChat() {
             inverted
             data={messages}
             keyExtractor={chatMessageKey}
+            extraData={liveReplyKey}
             maintainVisibleContentPosition={ANCHOR}
             contentInsetAdjustmentBehavior="never"
             automaticallyAdjustKeyboardInsets={false}
@@ -200,8 +212,7 @@ function CoachChat() {
             keyboardShouldPersistTaps="handled"
             ListHeaderComponent={sending ? (
               <Row style={{ alignItems: 'center', paddingVertical: Spacing.two }} accessibilityLiveRegion="polite">
-                <OttoAvatar />
-                <ActivityIndicator size="small" color={Colors.inkMuted} />
+                <OttoBadge thinking />
                 <Text variant="caption">Preparando resposta…</Text>
               </Row>
             ) : activeTool === 'swap' ? <CoachExerciseSwap /> : activeTool ? <CoachTools key={JSON.stringify(activeTool)} request={activeTool} /> : undefined}
@@ -211,7 +222,7 @@ function CoachChat() {
               return (
                 <Animated.View entering={fresh && !reducedMotion ? FadeIn.duration(Motion.message) : undefined}
                   style={{ flexDirection: 'row', justifyContent: mine ? 'flex-end' : 'flex-start', alignItems: 'flex-end', gap: Spacing.two }}>
-                  {!mine && <OttoAvatar />}
+                  {!mine && <OttoBadge live={chatMessageKey(item, history.indexOf(item)) === liveReplyKey} first="nod" />}
                   <View style={{ flexShrink: 1, maxWidth: '86%', backgroundColor: mine ? Colors.volt : Colors.surfaceSunken, borderWidth: mine ? 0 : 1, borderColor: Colors.line, borderRadius: 20, borderBottomRightRadius: mine ? 6 : 20, borderBottomLeftRadius: mine ? 20 : 6, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three }}>
                     {mine ? <Text color={Colors.onVolt} style={{ fontSize: 15, lineHeight: 22 }} selectable>{item.content}</Text> : <Markdown content={item.content} />}
                   </View>
@@ -273,6 +284,7 @@ function CoachChat() {
           </Row>
         </View>
       </KeyboardAvoidingView>
+      {ottoLayer}
     </View>
   );
 }

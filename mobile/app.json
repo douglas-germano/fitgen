@@ -2,7 +2,7 @@
   "expo": {
     "name": "FitGen",
     "slug": "fitgen",
-    "version": "1.0.17",
+    "version": "1.0.18",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -79,7 +79,7 @@
         "backgroundColor": "#000000"
       },
       "package": "com.douglas.fitgen",
-      "versionCode": 13,
+      "versionCode": 15,
       "predictiveBackGestureEnabled": false,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",

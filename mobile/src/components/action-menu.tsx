@@ -5,15 +5,15 @@ import { useRef, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { OttoAvatar } from '@/components/otto';
+import { OttoLive } from '@/components/otto-live';
 import { Dialog, ListItem, Text, type DialogHandle } from '@/components/ui';
 import { tabBarClearance, Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
 
 const FAB_SIZE = 58;
 const OTTO_SIZE = 50;
-/** Background of the Otto mark artwork, so the clipped circle has no seams. */
-const OTTO_INK = '#0e0e12';
+/** Background of the live Otto frames, so the clipped circle has no seams. */
+const OTTO_INK = '#000';
 const FAB_GAP = Spacing.three;
 /** Extra bottom room for a page with the floating "+" and Otto, so they never cover the last item. */
 export const FAB_CLEARANCE = FAB_SIZE + FAB_GAP + OTTO_SIZE + Spacing.four;
@@ -46,13 +46,13 @@ export function OttoBubble() {
       style={({ pressed }) => ({
         position: 'absolute', right: Spacing.five, bottom, width: BUBBLE, height: BUBBLE, borderRadius: BUBBLE / 2,
         overflow: 'hidden', alignItems: 'center', justifyContent: 'center',
-        // The mark is a black tile: a black circle makes the bubble the mark itself; the hairline keeps it apart from a dark page.
+        // Otto's frames are black: a black circle makes the bubble Otto himself; the hairline keeps it apart from a dark page.
         backgroundColor: '#000', borderWidth: StyleSheet.hairlineWidth, borderColor: Colors.lineStrong,
         opacity: pressed ? 0.85 : 1,
         transform: [{ scale: pressed ? 0.94 : 1 }],
       })}>
-      {/* Slightly larger than the circle, so the tile's rounded corners fall outside it. */}
-      <OttoAvatar size={BUBBLE * 1.1} />
+      {/* A touch larger than the circle, so Otto fills it the way the flat mark did. */}
+      <OttoLive size={BUBBLE * 1.1} first="blink2" />
     </Pressable>
   );
 }
@@ -117,9 +117,9 @@ export function FloatingAddButton({ onPress, label, hint, busy, tone = 'volt', o
           transform: [{ scale: pressed ? 0.94 : 1 }],
         })}>
         {({ pressed }) => (
-          // The Otto mark is a dark rounded tile; clipping it to a circle of the same dark makes the button the mark itself.
+          // Otto's frames are black; clipping them to a black circle makes the button Otto himself.
           <View style={[styles.otto, { borderRadius: (plus ? OTTO_SIZE : 60) / 2, opacity: pressed ? 0.85 : 1 }]}>
-            <OttoAvatar size={(plus ? OTTO_SIZE : 60) * 0.86} />
+            <OttoLive size={(plus ? OTTO_SIZE : 60) * 1.1} first="blink2" />
           </View>
         )}
       </Pressable>
