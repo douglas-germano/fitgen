@@ -7,7 +7,7 @@ import { ScrollView, useWindowDimensions, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { coverFor } from '@/components/cinematic';
-import { PhotoAction, PhotoButton, PhotoStory, PlainList, PlainRow, QuietMetrics, SectionTitle } from '@/components/editorial';
+import { PhotoAction, PhotoButton, PhotoStory, PlainList, PlainRow, SectionTitle } from '@/components/editorial';
 import { SCREEN_COLUMN } from '@/components/grouped';
 import { dayMeta, shortTitle } from '@/components/home-editorial';
 import { BelowMonth, MonthCalendar, MonthTitle, useMonthPull } from '@/components/month-pull';
@@ -15,11 +15,9 @@ import { BUBBLE_CLEARANCE, OttoBubble } from '@/components/action-menu';
 import { openSession, SessionRows } from '@/components/checkin';
 import { SESSIONS, sessionMinutes } from '@/lib/sessions';
 import { Control, Spacing } from '@/constants/theme';
-import { useActiveSession, useActiveWorkoutPlan, useGenerateWorkout, useRecentRecords, useStreaks, useWorkoutHistory } from '@/hooks/queries';
+import { useActiveSession, useActiveWorkoutPlan, useGenerateWorkout, useWorkoutHistory } from '@/hooks/queries';
 import { errorMessage, isPremiumRequired } from '@/lib/api';
-import { timeAgo } from '@/lib/community';
 import {
-  formatDecimal,
   isSameDay,
   monthWeeks,
   nextWorkout,
@@ -40,8 +38,6 @@ export default function WorkoutsScreen() {
   const { plan, isLoading, refetch, error } = useActiveWorkoutPlan();
   const history = useWorkoutHistory();
   const active = useActiveSession();
-  const recent = useRecentRecords();
-  const streak = useStreaks().data?.workout_streak ?? 0;
   const generate = useGenerateWorkout();
   const { requirePremium } = usePremium();
   const { width } = useWindowDimensions();
@@ -57,7 +53,6 @@ export default function WorkoutsScreen() {
     refetch();
     history.refetch();
     active.refetch();
-    recent.refetch();
   });
 
   // The first plan is free; replacing it is a Premium (AI) feature.
@@ -99,9 +94,6 @@ export default function WorkoutsScreen() {
   const activeMinutes = activeSession ? Math.floor(activeSession.elapsed_seconds / 60) : 0;
 
   const doneByDay = new Map(cells.filter((c) => c.day).map((c) => [c.day!.id, c.done]));
-  const records = recent.data ?? [];
-  const planned = cells.filter((c) => c.day).length;
-  const trained = cells.filter((c) => c.done).length;
   const todayDone = !!(today && todaySession) && activeSession?.workout_day_id !== today?.id;
   const todayActive = !!today && activeSession?.workout_day_id === today.id;
 
@@ -175,35 +167,15 @@ export default function WorkoutsScreen() {
         )}
       </View>
 
-      {plan ? (
-        <QuietMetrics items={[
-          { value: String(trained), unit: planned ? `de ${planned}` : undefined, label: 'Esta semana', onPress: () => router.push('/workout/history') },
-          { value: String(streak), unit: streak === 1 ? 'dia' : 'dias', label: 'Sequência', onPress: () => router.push('/achievements') },
-          { value: String(records.length), label: 'Recordes' },
-        ]} />
-      ) : null}
-
-      <View style={{ gap: Spacing.two }}>
-        <SectionTitle title="Movimento leve" />
-        <SessionRows />
-      </View>
-
       <View style={{ gap: Spacing.three }}>
         <SectionTitle title="Ao ar livre" action="Percursos" onAction={() => router.push('/outdoor/history')} />
         <PhotoStory cover="arlivre" title="Corrida, caminhada ou pedal" meta="Grave seu percurso com GPS" titleSize={24} style={{ height: 220 }} onPress={() => router.push('/outdoor')} />
       </View>
 
-      {records.length ? (
-        <View style={{ gap: Spacing.two }}>
-          <SectionTitle title="Recordes" />
-          <PlainList>
-            {records.map((record) => (
-              <PlainRow key={record.exercise_library_id} title={record.name} caption={timeAgo(record.achieved_at)}
-                value={`${formatDecimal(record.weight_kg)} kg`} note={`+${formatDecimal(record.weight_kg - record.previous_kg)} kg`} />
-            ))}
-          </PlainList>
-        </View>
-      ) : null}
+      <View style={{ gap: Spacing.two }}>
+        <SectionTitle title="Movimento leve" />
+        <SessionRows />
+      </View>
 
       <View style={{ gap: Spacing.two }}>
         <SectionTitle title="Mais" />
