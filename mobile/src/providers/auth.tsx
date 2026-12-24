@@ -9,8 +9,12 @@ import type { LoginResponse } from '@/types/api';
 
 type Status = 'loading' | 'signedIn' | 'signedOut';
 
+/** Whether this session was already on the phone or has just started here (sign in, sign up). */
+type Entry = 'restored' | 'signingIn';
+
 type AuthContextValue = {
   status: Status;
+  entry: Entry;
   signIn: (email: string, password: string) => Promise<LoginResponse>;
   signInWithProvider: (credential: SocialCredential, referralCode?: string) => Promise<LoginResponse>;
   signOut: () => Promise<void>;
@@ -21,6 +25,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: PropsWithChildren) {
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<Status>('loading');
+  const [entry, setEntry] = useState<Entry>('restored');
 
   useEffect(() => {
     loadTokens()
@@ -47,14 +52,19 @@ export function AuthProvider({ children }: PropsWithChildren) {
     };
   }, [queryClient]);
 
+  const start = async (data: LoginResponse) => {
+    await saveTokens(data.access_token, data.refresh_token);
+    setEntry('signingIn');
+    setStatus('signedIn');
+  };
+
   const signIn = async (email: string, password: string) => {
     const data = await api<LoginResponse>('/auth/login', {
       method: 'POST',
       body: { email: email.trim().toLowerCase(), password },
       public: true,
     });
-    await saveTokens(data.access_token, data.refresh_token);
-    setStatus('signedIn');
+    await start(data);
     return data;
   };
 
@@ -64,8 +74,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       body: { provider, id_token: idToken, referral_code: referralCode, ...(name ? { name } : {}) },
       public: true,
     });
-    await saveTokens(data.access_token, data.refresh_token);
-    setStatus('signedIn');
+    await start(data);
     return data;
   };
 
@@ -76,7 +85,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setStatus('signedOut');
   };
 
-  return <AuthContext value={{ status, signIn, signInWithProvider, signOut }}>{children}</AuthContext>;
+  return <AuthContext value={{ status, entry, signIn, signInWithProvider, signOut }}>{children}</AuthContext>;
 }
 
 export function useAuth() {

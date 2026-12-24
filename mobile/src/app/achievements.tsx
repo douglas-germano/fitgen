@@ -1,4 +1,4 @@
-import { QueryError, Chips, Page, PageSkeleton, ProgressBar, Row, Text, TopBar } from '@/components/ui';
+import { QueryError, Chips, Page, PageSkeleton, ProgressBar, Row, Text, TopBar, LargeTitle } from '@/components/ui';
 import { MetricRow, Panel } from '@/components/cinematic';
 import { useColors } from '@/providers/theme';
 import { Droplets, Flame, LayoutGrid, Lock, Trophy, Utensils, type LucideIcon } from 'lucide-react-native';
@@ -85,7 +85,7 @@ export default function AchievementsScreen() {
   return (
     <Page
       tab={false}
-      topBar={<TopBar title="Conquistas" back />}
+      topBar={<TopBar back />}
       contentStyle={SCREEN_COLUMN}
       refreshing={achievements.isRefetching}
       onRefresh={() => {
@@ -93,6 +93,7 @@ export default function AchievementsScreen() {
         progress.refetch();
         streaks.refetch();
       }}>
+      <LargeTitle title="Conquistas" />
       <Panel>
         <Row style={{ alignItems: 'baseline', gap: 6 }}>
           <Text font="display" style={{ fontSize: 44, lineHeight: 52, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{totalUnlocked}</Text>

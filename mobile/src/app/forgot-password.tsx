@@ -1,18 +1,12 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
 
-import { BadgeIcon, Button, Input, LinkText, Page, Row, Text } from '@/components/ui';
-import { Mail } from 'lucide-react-native';
-import { AuthTitle } from '@/components/cinematic';
-import { BackBar } from '@/components/grouped';
-import { Radius, Spacing } from '@/constants/theme';
-import { useColors } from '@/providers/theme';
+import { AuthLink, AuthScreen, LineField } from '@/components/auth';
+import { Button } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
 import { validEmail } from '@/lib/forms';
 
 export default function ForgotPasswordScreen() {
-  const Colors = useColors();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
@@ -20,7 +14,7 @@ export default function ForgotPasswordScreen() {
 
   const handleSubmit = async () => {
     if (loading) return;
-    if (!validEmail(email)) { setError('Informe um email válido.'); return; }
+    if (!validEmail(email)) { setError('Informe um e-mail válido.'); return; }
     setLoading(true);
     setError('');
     try {
@@ -33,48 +27,18 @@ export default function ForgotPasswordScreen() {
     }
   };
 
+  if (sent) return (
+    <AuthScreen key="forgot" cover="core" step="sent" title="Olhe seu e-mail" subtitle="Se a conta existir, o link já está a caminho."
+      footer={<AuthLink text="Não chegou?" action="Tentar outro e-mail" onPress={() => setSent(false)} />}>
+      <Button size="lg" title="Voltar ao login" onPress={() => router.canGoBack() ? router.back() : router.replace('/login')} />
+    </AuthScreen>
+  );
+
   return (
-    <Page
-      tab={false}
-      topBar={<BackBar />}
-      footer={
-        <Row style={{ justifyContent: 'center', gap: 4 }}>
-          <Text muted>Lembrou a senha?</Text>
-          <LinkText title="Voltar ao login" style={{ fontSize: 14, fontWeight: '600' }} onPress={() => router.back()} />
-        </Row>
-      }>
-      <View style={{ gap: Spacing.four, paddingTop: Spacing.six }}>
-        <AuthTitle eyebrow="Recuperar acesso" title="Esqueceu a senha?" />
-        <Text muted style={{ fontSize: 15, lineHeight: 22 }}>
-          Informe seu email e enviaremos um link para criar uma nova senha.
-        </Text>
-      </View>
-
-      <View style={{ gap: Spacing.four }}>
-        <Input
-          label="Email"
-          placeholder="seu@email.com"
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="email-address"
-          autoComplete="email"
-          error={error || undefined}
-        />
-        <Button size="lg" title="Enviar Link" onPress={handleSubmit} loading={loading} disabled={!email} />
-      </View>
-
-      {sent && (
-        <Row
-          accessibilityLiveRegion="polite"
-          style={{ gap: Spacing.three, padding: Spacing.five, borderRadius: Radius.md, backgroundColor: Colors.voltSoft, alignItems: 'flex-start' }}>
-          <BadgeIcon icon={Mail} size={28} />
-          <Text style={{ flex: 1, fontSize: 14, lineHeight: 20 }}>
-            Se o email estiver cadastrado, você receberá as instruções para redefinir sua senha.
-          </Text>
-        </Row>
-      )}
-    </Page>
+    <AuthScreen key="forgot" cover="core" step="form" title="Esqueceu a senha?" subtitle="Enviamos um link para criar outra.">
+      <LineField label="E-mail" value={email} onChangeText={(v) => { setEmail(v); setError(''); }} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email"
+        textContentType="username" returnKeyType="send" onSubmitEditing={handleSubmit} error={error || undefined} />
+      <Button size="lg" title="Enviar link" onPress={handleSubmit} loading={loading} disabled={!email} />
+    </AuthScreen>
   );
 }

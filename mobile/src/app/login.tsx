@@ -1,119 +1,70 @@
-import { Link, router } from 'expo-router';
-import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
-import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
+import { useRef, useState, type ComponentRef } from 'react';
+import { Keyboard, type TextInput, View } from 'react-native';
 
-import { track } from '@/lib/analytics';
-import { AuthTitle } from '@/components/cinematic';
-import { Button, Input, LinkText, Text } from '@/components/ui';
+import { AuthLink, AuthScreen, LineField } from '@/components/auth';
+import { SocialSignIn } from '@/components/social-sign-in';
+import { Button } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { useColors } from '@/providers/theme';
-import { Motion } from '@/constants/motion';
+import { track } from '@/lib/analytics';
 import { errorMessage } from '@/lib/api';
 import { useAuth } from '@/providers/auth';
 
 export default function LoginScreen() {
-  const Colors = useColors();
-  const insets = useSafeAreaInsets();
-  const reducedMotion = useReducedMotion();
   const { signIn } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const passwordField = useRef<ComponentRef<typeof TextInput>>(null);
 
   const handleSubmit = async () => {
-    if (!email || !password) return;
+    if (!email || !password || loading) return;
+    Keyboard.dismiss(); // the entry curtain opens over a full screen
     setLoading(true);
     setError('');
     try {
-      // On success the auth guard swaps the stack to the tabs automatically.
+      // On success the entry curtain covers this screen while the app loads behind it, so the button stays busy.
       await signIn(email, password);
       track('logged_in');
     } catch (e) {
       setError(errorMessage(e, 'Falha ao realizar login'));
-    } finally {
       setLoading(false);
     }
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: Colors.surface }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            flexGrow: 1,
-            paddingHorizontal: Spacing.five,
-            paddingTop: insets.top + 96,
-            paddingBottom: insets.bottom + Spacing.six,
-          }}>
-          <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(Motion.message)} style={{ gap: Spacing.six }}>
-            <AuthTitle eyebrow="Bem-vindo de volta" title="Entrar" />
-
-            <View style={{ gap: Spacing.four }}>
-              <Input
-                label="Email"
-                placeholder="seu@email.com"
-                value={email}
-                onChangeText={setEmail}
-                autoCapitalize="none"
-                autoCorrect={false}
-                autoComplete="email"
-                keyboardType="email-address"
-                textContentType="emailAddress"
-                returnKeyType="next"
-              />
-              <Input
-                label="Senha"
-                labelRight={
-                  <Link href="/forgot-password" asChild>
-                    <Pressable hitSlop={8} accessibilityRole="link">
-                      <Text variant="label" color={Colors.voltInk} style={{ fontWeight: '600' }}>
-                        Esqueceu a senha?
-                      </Text>
-                    </Pressable>
-                  </Link>
-                }
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry={!showPassword}
-                autoCapitalize="none"
-                autoCorrect={false}
-                spellCheck={false}
-                autoComplete="current-password"
-                textContentType="password"
-                returnKeyType="go"
-                onSubmitEditing={handleSubmit}
-                error={error || undefined}
-                right={
-                  <Pressable
-                    onPress={() => setShowPassword((v) => !v)}
-                    hitSlop={10}
-                    accessibilityRole="button"
-                    accessibilityLabel={showPassword ? 'Ocultar senha' : 'Mostrar senha'}>
-                    <Text muted>{showPassword ? 'Ocultar' : 'Mostrar'}</Text>
-                  </Pressable>
-                }
-              />
-              <Button size="lg" title="Entrar" onPress={handleSubmit} loading={loading} disabled={!email || !password} />
-            </View>
-
-          </Animated.View>
-
-          <View style={{ flex: 1, minHeight: Spacing.eight }} />
-          <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 4 }}>
-            <Text muted>Ainda não tem conta?</Text>
-            <LinkText
-              title="Criar conta"
-              style={{ fontSize: 14, fontWeight: '600' }}
-              onPress={() => router.push('/register')}
-            />
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </View>
+    <AuthScreen cover="ombros" title="Bom te ver de novo" subtitle="Entre e continue de onde parou." footer={<AuthLink text="Ainda não tem conta?" action="Criar conta" onPress={() => router.replace('/register')} />}>
+      <LineField
+        label="E-mail"
+        value={email}
+        onChangeText={setEmail}
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="email"
+        keyboardType="email-address"
+        textContentType="username"
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => passwordField.current?.focus()}
+      />
+      <LineField
+        ref={passwordField}
+        password
+        label="Senha"
+        value={password}
+        onChangeText={setPassword}
+        autoComplete="current-password"
+        textContentType="password"
+        returnKeyType="go"
+        onSubmitEditing={handleSubmit}
+        error={error || undefined}
+      />
+      <View style={{ gap: Spacing.three }}>
+        <Button size="lg" title="Entrar" onPress={handleSubmit} loading={loading} disabled={!email || !password} />
+        <SocialSignIn />
+        <AuthLink action="Esqueci minha senha" onPress={() => router.push('/forgot-password')} />
+      </View>
+    </AuthScreen>
   );
 }

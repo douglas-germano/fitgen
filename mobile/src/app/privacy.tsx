@@ -1,6 +1,6 @@
 import { Shield } from 'lucide-react-native';
 
-import { BadgeIcon, Card, Page, Text, TopBar } from '@/components/ui';
+import { BadgeIcon, Card, Page, Text, TopBar, LargeTitle } from '@/components/ui';
 
 // Content carried over from frontend/src/app/privacidade/page.tsx.
 const SECTIONS = [
@@ -16,7 +16,7 @@ const SECTIONS = [
 export default function PrivacyScreen() {
   return <Page topBar={<TopBar title="Privacidade" back />}>
     <BadgeIcon icon={Shield} size={48} />
-    <Text variant="display">Política de Privacidade</Text>
+    <LargeTitle title="Política de Privacidade" />
     <Text variant="caption">Última atualização da política: 09 de janeiro de 2025</Text>
     {SECTIONS.map(([title, content]) => <Card key={title}><Text variant="titleMd">{title}</Text><Text muted selectable>{content}</Text></Card>)}
   </Page>;

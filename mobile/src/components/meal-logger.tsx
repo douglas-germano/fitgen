@@ -88,8 +88,26 @@ export function MealLogger({ visible, onClose, meal, manual: startManual = false
   const [portion, setPortion] = useState(1);
   const [type, setType] = useState<MealType>((meal?.meal_type as MealType) ?? defaultMealType());
   const upsell = useRef(false);
+  /** Changes when the card closes, so an estimate still on its way does not reopen the review. */
+  const session = useRef(0);
 
   const close = () => sheet.current?.dismiss();
+  // Every opening starts on the three options, even where the card stays mounted.
+  const closed = () => {
+    onClose();
+    if (editing) return;
+    session.current += 1;
+    setStage(startManual ? 'review' : 'start');
+    setText(''); setPhoto(null); setPremiumBlocked(false); setError('');
+    setBase(EMPTY); setPortion(1); setFromOtto(false); setType(defaultMealType());
+  };
+  const back = () => {
+    Keyboard.dismiss();
+    setError(''); setPremiumBlocked(false);
+    // An estimate goes back to what was sent to Otto; everything else, to the three options.
+    if (stage === 'review' && fromOtto) { setFromOtto(false); setStage(photo ? 'photo' : 'describe'); return; }
+    setPhoto(null); setStage('start');
+  };
   const afterDismiss = () => {
     if (!upsell.current) return;
     upsell.current = false;
@@ -119,13 +137,16 @@ export function MealLogger({ visible, onClose, meal, manual: startManual = false
     setError(''); setPremiumBlocked(false);
     if (locked('meal_estimate')) { setPremiumBlocked(true); return; }
     const description = text.trim();
+    const asked = session.current;
     try {
       const result = await estimateMeal.mutateAsync({ description, photos: photo ? [photo] : [] });
+      if (asked !== session.current) return;
       setBase({ ...result, name: result.name?.trim() || description });
       setPortion(1);
       setFromOtto(true);
       setStage('review');
     } catch (e) {
+      if (asked !== session.current) return;
       if (isPremiumRequired(e)) setPremiumBlocked(true);
       else setError(errorMessage(e));
     }
@@ -177,7 +198,7 @@ export function MealLogger({ visible, onClose, meal, manual: startManual = false
   );
 
   return (
-    <Dialog ref={sheet} sheet sheetSize="registration" visible={visible} onClose={onClose} onDismissed={afterDismiss} title={title}
+    <Dialog ref={sheet} sheet sheetSize="registration" visible={visible} onClose={closed} onBack={stage === 'start' || editing || startManual || estimateMeal.isPending || saving ? undefined : back} onDismissed={afterDismiss} title={title}
       footer={stage === 'review' ? <Button size="lg" title={saving ? 'Salvando…' : editing ? 'Salvar' : 'Salvar refeição'} onPress={save} loading={saving} disabled={!canSave} /> : undefined}>
       {stage === 'start' && (
         <>
@@ -202,7 +223,6 @@ export function MealLogger({ visible, onClose, meal, manual: startManual = false
             <Pressable onPress={() => void pick('library')} accessibilityRole="button" style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
               <ImagePlus size={16} color={Colors.volt} /><Text style={{ fontSize: 13, fontWeight: '500' }} color={Colors.volt}>Adicionar foto</Text>
             </Pressable>
-            <Pressable onPress={() => setStage('start')} accessibilityRole="button" hitSlop={8}><Text muted style={{ fontSize: 13 }}>Voltar</Text></Pressable>
           </Row>
           {ottoButton(!!text.trim())}
         </Section>

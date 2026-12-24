@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { GroupAvatar } from '@/components/group-photo';
 import { BackBar, HeaderCard, MediaRow, SCREEN_COLUMN } from '@/components/grouped';
-import { Button, Input, Page, Text } from '@/components/ui';
+import { Button, Input, Page, Text, LargeTitle } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useGroupPreview, useJoinGroup } from '@/hooks/community';
 import { normalizeCode } from '@/lib/community';
@@ -16,10 +16,7 @@ export default function JoinGroup() {
   const preview = useGroupPreview(previewCode); const join = useJoinGroup();
   const p = preview.data;
   return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN}>
-    <View style={{ gap: 2 }}>
-      <Text accessibilityRole="header" font="display" style={{ fontSize: 40, lineHeight: 48 }}>Entrar com código</Text>
-      <Text muted style={{ fontSize: 13 }}>Use o código de convite que alguém do clube compartilhou com você.</Text>
-    </View>
+    <LargeTitle title="Entrar com código" subtitle="Use o código de convite que alguém do clube compartilhou com você." />
     <Input label="Código de convite" autoCapitalize="characters" value={code} onChangeText={v => { setCode(normalizeCode(v)); setPreviewCode(undefined); }} maxLength={12} />
     <Button size="lg" variant="soft" title="Ver clube" disabled={!code} loading={preview.isFetching} onPress={() => setPreviewCode(code)} />
     {preview.error && <Text muted>{errorMessage(preview.error)}</Text>}

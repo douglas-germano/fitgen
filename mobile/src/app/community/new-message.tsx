@@ -3,7 +3,7 @@ import { Search, UserRound } from 'lucide-react-native';
 import { useState } from 'react';
 
 import { BackBar, Group, GroupRow, MediaRow, SCREEN_COLUMN } from '@/components/grouped';
-import { Avatar, Input, Page, Text } from '@/components/ui';
+import { Avatar, Input, Page, LargeTitle } from '@/components/ui';
 import { useFriends, useUserSearch } from '@/hooks/community';
 import { useOpenThread } from '@/hooks/messages';
 import { errorMessage } from '@/lib/api';
@@ -30,8 +30,8 @@ export default function NewMessageScreen() {
     <MediaRow key={u.id} leading={<Avatar name={u.name} uri={u.profile_picture} size={40} />} title={u.name}
       caption={open.isPending && open.variables === u.id ? 'Abrindo…' : `Nível ${u.level}`} onPress={() => start(u.id)} accessibilityLabel={`Conversar com ${u.name}`} />;
 
-  return <Page clearBar topBar={<BackBar />} contentStyle={SCREEN_COLUMN}>
-    <Text accessibilityRole="header" font="display" style={{ fontSize: 40, lineHeight: 48 }}>Nova mensagem</Text>
+  return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN}>
+    <LargeTitle title="Nova mensagem" />
     <Input placeholder="Buscar pessoas por nome" accessibilityLabel="Buscar pessoas por nome" value={search} onChangeText={setSearch} maxLength={80} right={<Search size={18} />} />
     {searching && <Group title="Resultados">
       {results.isFetching && <GroupRow icon={Search} title="Buscando…" />}

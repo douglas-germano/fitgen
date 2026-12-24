@@ -198,7 +198,7 @@ export default function OnboardingScreen() {
   if (!ready) return <PageSkeleton title="Preparando sua conversa" back={false} tab={false} />;
   // iPhone header: centered title, close on the left, "Voltar" (previous question) on the right.
   const header = <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 12, backgroundColor: Colors.surface }}>
-    <TopBar title="Seu começo no FitGen" actionWidth={72}
+    <TopBar title="Seu começo no FitGen"
       leading={<HeaderButton icon={X} label="Continuar depois" onPress={busy || generating ? undefined : leave} />}
       action={index > 0 && !saved && !reviewing ? (
         <Pressable onPress={() => goTo(index - 1)} disabled={busy || !!generating} accessibilityRole="button" hitSlop={8}>

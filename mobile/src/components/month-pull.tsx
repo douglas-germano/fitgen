@@ -12,7 +12,7 @@ import Animated, { interpolate, useAnimatedReaction, useAnimatedStyle, useShared
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { DayMark, dayLabel, LightTitle } from '@/components/editorial';
-import { Text } from '@/components/ui';
+import { Text, TitleAnchor } from '@/components/ui';
 import { Control, Spacing } from '@/constants/theme';
 import type { MonthCell } from '@/lib/workout';
 import { useColors } from '@/providers/theme';
@@ -58,6 +58,12 @@ export function useMonthPull(rows: number, onOpen: () => void) {
     block: native,
     onTouchesDown: (e) => {
       if (e.numberOfTouches > 1) return;
+      // Away from the top with the month closed there is nothing to pull: let the scroll take the finger at once,
+      // instead of holding it for the first few points.
+      if (scrollY.get() > 1 && progress.get() === 0) {
+        GestureStateManager.fail(e.handlerTag);
+        return;
+      }
       startX.set(e.allTouches[0].absoluteX);
       startY.set(e.allTouches[0].absoluteY);
     },
@@ -105,6 +111,7 @@ export function useMonthPull(rows: number, onOpen: () => void) {
     page: {
       gesture,
       onScrollY: (y: number) => {
+        'worklet';
         scrollY.set(y);
         // Scrolled by something other than the finger (screen reader, mouse wheel): back to the week.
         if (y > Spacing.eight && progress.get() === 1) progress.set(withSpring(0, settle()));
@@ -120,7 +127,9 @@ export function MonthTitle({ title, progress, actionsWidth }: { title: string; p
   const open = useAnimatedStyle(() => ({ opacity: interpolate(progress.get(), [0.45, 0.9], [0, 1], 'clamp') }));
   return (
     <View style={{ marginTop: -(Control.lg + Spacing.three), marginRight: actionsWidth + Spacing.two }}>
-      <Animated.View style={closed}><LightTitle size={40} lines={1}>{title}</LightTitle></Animated.View>
+      <TitleAnchor title={title}>
+        <Animated.View style={closed}><LightTitle size={40} lines={1}>{title}</LightTitle></Animated.View>
+      </TitleAnchor>
       <Animated.View aria-hidden pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0 }, open]}>
         <LightTitle size={40} lines={1}>{month.charAt(0).toUpperCase() + month.slice(1)}</LightTitle>
       </Animated.View>

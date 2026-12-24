@@ -7,7 +7,7 @@ import { Award, BadgeCheck, Bell, Camera, CircleHelp, Dumbbell, Footprints, Hear
 import { useState } from 'react';
 import { Linking, Platform, Pressable, TextInput, View } from 'react-native';
 
-import { Avatar, Button, Dialog, Input, ListItem, Page, PageSkeleton, QueryError, Row, Text, TopBar } from '@/components/ui';
+import { Avatar, Button, Dialog, Input, ListItem, Page, PageSkeleton, QueryError, Row, Text, TopBar, HeaderTextButton, TitleAnchor } from '@/components/ui';
 import { Tag } from '@/components/cinematic';
 import { fontFor, Radius, Spacing } from '@/constants/theme';
 import { useAppTheme, useColors } from '@/providers/theme';
@@ -43,7 +43,7 @@ export default function ProfileScreen() {
   const web = Platform.OS === 'web';
   const native = Platform.OS === 'ios' || Platform.OS === 'android';
 
-  if (isLoading) return <PageSkeleton title="Perfil" back tab={false} />;
+  if (isLoading) return <PageSkeleton back tab={false} />;
   if (error) return <QueryError title="Perfil" back error={error} onRetry={refetch} />;
 
   const changePhoto = async (source: 'camera' | 'library' = 'library') => {
@@ -83,8 +83,7 @@ export default function ProfileScreen() {
 
   return (
     // "Conta" (iPhone ProfileView): header, name/goals, health, account, activities, others, sign out.
-    <Page tab={false} clearBar topBar={<TopBar title="Conta" showTitle={false}
-      action={<Pressable onPress={close} accessibilityRole="button" hitSlop={8}><Text style={{ fontSize: 16, fontWeight: '700' }} color={Colors.volt}>OK</Text></Pressable>} />}
+    <Page tab={false} topBar={<TopBar title="Conta" action={<HeaderTextButton title="OK" onPress={close} />} />}
       refreshing={isRefetching} onRefresh={refetch}
       contentStyle={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: Spacing.five }}>
       <View style={{ alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two }}>
@@ -98,7 +97,9 @@ export default function ProfileScreen() {
           </View>
         </Pressable>
         <View style={{ alignItems: 'center', gap: 4 }}>
-          <Text font="display" accessibilityRole="header" style={{ fontSize: 26, lineHeight: 32, fontWeight: '700', textAlign: 'center' }} numberOfLines={2}>{profile?.name}</Text>
+          <TitleAnchor title="Conta">
+            <Text font="display" accessibilityRole="header" style={{ fontSize: 26, lineHeight: 32, textAlign: 'center' }} numberOfLines={2}>{profile?.name}</Text>
+          </TitleAnchor>
           <Text muted style={{ fontSize: 13 }} numberOfLines={1}>{profile?.email}</Text>
         </View>
         <Row style={{ gap: Spacing.two, flexWrap: 'wrap', justifyContent: 'center' }}>

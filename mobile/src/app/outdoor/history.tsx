@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Photo } from '@/components/cinematic';
 import { Group, GroupRow, SCREEN_COLUMN } from '@/components/grouped';
-import { Page, PageSkeleton, QueryError, Row, Text, TopBar } from '@/components/ui';
+import { Page, PageSkeleton, QueryError, Row, Text, TopBar, LargeTitle } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useWorkoutHistory } from '@/hooks/queries';
 import { api, errorMessage } from '@/lib/api';
@@ -43,8 +43,9 @@ export default function OutdoorHistoryScreen() {
   ]);
 
   return (
-    <Page tab={false} topBar={<TopBar title="Ao ar livre" back />} refreshing={history.isRefetching} onRefresh={history.refetch}
+    <Page tab={false} topBar={<TopBar back />} refreshing={history.isRefetching} onRefresh={history.refetch}
       contentStyle={{ ...SCREEN_COLUMN, gap: 0 }}>
+      <LargeTitle title="Ao ar livre" />
       {records.length === 0 ? (
         <Group>
           <GroupRow icon={Route} title="Nenhuma atividade ainda" caption="Suas corridas, caminhadas e pedais dos últimos 90 dias aparecem aqui."

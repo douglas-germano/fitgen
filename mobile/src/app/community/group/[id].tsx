@@ -5,7 +5,7 @@ import { ChevronLeft, Info, MessageCircle, Settings, SquarePen, Trophy } from 'l
 import { ActionMenu, FAB_CLEARANCE, FloatingAddButton } from '@/components/action-menu';
 import { GroupAvatar } from '@/components/group-photo';
 import { CommunityFeed } from '@/components/community-feed';
-import { Button, HeaderButton, Page, PageSkeleton, QueryError, Row, Text, TopBar } from '@/components/ui';
+import { Button, HeaderButton, Page, PageSkeleton, QueryError, Row, Text, TopBar, HeaderActions } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useGroup, useJoinGroup } from '@/hooks/community';
 import { useCommunityRefresh } from '@/hooks/use-community-refresh';
@@ -21,11 +21,11 @@ export default function GroupScreen() {
   const [createOpen, setCreateOpen] = useState(false);
   const Colors = useColors();
   const error = (e: unknown) => AppAlert.alert('Não foi possível concluir', errorMessage(e));
-  if (query.isLoading) return <PageSkeleton title="Clube" back />;
+  if (query.isLoading) return <PageSkeleton back />;
   if (query.error || !query.data) return <QueryError title="Clube" back error={query.error} onRetry={query.refetch} />;
   const g = query.data;
   const openChat = () => { if (!chat.isPending) chat.mutate(id, { onSuccess: (t) => router.push(`/community/chat/${t.id}`), onError: error }); };
-  if (!g.my_role) return <Page clearBar topBar={<TopBar title={g.name} titleAccessory={<GroupAvatar group={g} size={30} />} back />} refreshing={refreshing} onRefresh={refresh}>
+  if (!g.my_role) return <Page topBar={<TopBar title={g.name} titleAccessory={<GroupAvatar group={g} size={30} />} back />} refreshing={refreshing} onRefresh={refresh}>
     <Text variant="titleSm">Clube público · {g.member_count} {g.member_count === 1 ? 'pessoa' : 'pessoas'}</Text>
     {g.description && <Text muted>{g.description}</Text>}
     <Text muted>Entre para acompanhar o feed, o ranking e os desafios deste clube.</Text>
@@ -42,11 +42,13 @@ export default function GroupScreen() {
         <Text muted style={{ fontSize: 12, lineHeight: 16 }} numberOfLines={1}>{g.member_count} {g.member_count === 1 ? 'pessoa' : 'pessoas'} · ver membros</Text>
       </View>
     </Pressable>
-    <HeaderButton icon={MessageCircle} label="Chat do clube" onPress={openChat} />
-    {g.my_role === 'admin' && <HeaderButton icon={Settings} label="Configurações do clube" onPress={() => router.push(`/community/group/${id}/settings`)} />}
+    <HeaderActions>
+      <HeaderButton icon={MessageCircle} label="Chat do clube" onPress={openChat} />
+      {g.my_role === 'admin' && <HeaderButton icon={Settings} label="Configurações do clube" onPress={() => router.push(`/community/group/${id}/settings`)} />}
+    </HeaderActions>
   </Row>;
   return <View style={{ flex: 1, backgroundColor: Colors.surface }}>
-    <Page clearBar topBar={header} refreshing={refreshing} onRefresh={refresh} contentStyle={{ width: '100%', maxWidth: 480, alignSelf: 'center', paddingBottom: FAB_CLEARANCE }}>
+    <Page topBar={header} refreshing={refreshing} onRefresh={refresh} contentStyle={{ width: '100%', maxWidth: 480, alignSelf: 'center', paddingBottom: FAB_CLEARANCE }}>
       <CommunityFeed scope={{ scope: 'group', groupId: id }} />
     </Page>
     <FloatingAddButton label="Adicionar ao clube" hint="Abre publicações, desafios e informações do clube" onPress={() => setCreateOpen(true)} />

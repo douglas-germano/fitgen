@@ -7,7 +7,7 @@ import { Pressable, Share, View } from 'react-native';
 
 import { Panel, Ring, StepNumber } from '@/components/cinematic';
 import { SCREEN_COLUMN } from '@/components/grouped';
-import { Button, Page, PageSkeleton, QueryError, Row, Text, TopBar } from '@/components/ui';
+import { Button, Page, PageSkeleton, QueryError, Row, Text, TopBar, LargeTitle } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { AppAlert } from '@/lib/feedback';
@@ -57,8 +57,9 @@ export default function ReferralsScreen() {
   };
 
   return (
-    <Page topBar={<TopBar title="Indicações" back />} refreshing={friends.isRefetching} onRefresh={() => { void friends.refetch(); void partner.refetch(); }}
+    <Page topBar={<TopBar back />} refreshing={friends.isRefetching} onRefresh={() => { void friends.refetch(); void partner.refetch(); }}
       contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.three }}>
+      <LargeTitle title="Indicações" />
       <Panel style={{ borderColor: `${Colors.volt}8c`, gap: 14 }}>
         <Row style={{ gap: 12 }}>
           <View style={{ width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: Colors.lineStrong, alignItems: 'center', justifyContent: 'center' }}>

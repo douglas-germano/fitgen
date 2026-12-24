@@ -34,19 +34,16 @@ if (sentryEnabled) {
     // EAS sets EXPO_PUBLIC_APP_ENV per build profile (preview / production), so tester builds don't mix with the store.
     environment: process.env.EXPO_PUBLIC_APP_ENV || (__DEV__ ? 'development' : 'production'),
     sendDefaultPii: false,
-    // Performance: navigation, app start, slow/frozen frames, HTTP spans. Profiles are a share of the sampled traces.
+    // Performance: navigation, app start, slow/frozen frames, HTTP spans. No profiler: it samples the main thread.
     tracesSampleRate: 0.2,
-    profilesSampleRate: 0.5,
     tracePropagationTargets: API_HOST ? [new RegExp(`^https://${escapeRegExp(API_HOST)}`)] : [],
-    // Session Replay only for sessions that hit an error; text, images and vectors are masked (health data on screen).
-    replaysSessionSampleRate: 0,
-    replaysOnErrorSampleRate: 1.0,
+    // No Session Replay: even "on error only" it keeps capturing the screen about once a second on the main
+    // thread, and on the iPhone that made scrolling stutter on every screen.
     // Screenshots on errors would capture health data unmasked, so they stay off.
     attachScreenshot: false,
     enableLogs: true,
     integrations: [
       Sentry.expoRouterIntegration({ enableTimeToInitialDisplay: true }),
-      Sentry.mobileReplayIntegration({ maskAllText: true, maskAllImages: true, maskAllVectors: true }),
     ],
     // Offline phones aren't bugs; the HTTP breadcrumbs still show them on real issues.
     ignoreErrors: [/Network request failed/i, /The network connection was lost/i, /The Internet connection appears to be offline/i],

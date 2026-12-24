@@ -5,7 +5,7 @@ import Svg from 'react-native-svg';
 
 import { BRAND_MARK_ASSET } from '@/components/brand';
 import { OutdoorShareArtwork, outdoorShareModels, type OutdoorShareModel } from '@/components/outdoor-share-artwork';
-import { Button, IconButton, Page, Row, Text, TopBar } from '@/components/ui';
+import { Button, Page, Row, Text, TopBar, HeaderButton } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import type { OutdoorRecord } from '@/lib/outdoor-recording';
 import { activityPngExportMode, canCopyActivityPng, copyActivityPng, loadActivityMark, shareActivityPng } from '@/lib/share-activity';
@@ -119,7 +119,7 @@ export function OutdoorShare({ record }: { record: OutdoorRecord }) {
     <Modal animationType="slide" onRequestClose={close}>
       <Page
         topBar={<TopBar title="Compartilhar atividade"
-          leading={<IconButton icon={X} label="Fechar compartilhamento" onPress={close} disabled={busy} />} />}
+          leading={<HeaderButton icon={X} label="Fechar compartilhamento" onPress={busy ? undefined : close} />} />}
         contentStyle={{ gap: Spacing.four, maxWidth: 520, width: '100%', alignSelf: 'center' }}
         footer={(
           <View style={{ gap: Spacing.two, maxWidth: 520, width: '100%', alignSelf: 'center' }}>

@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import { WeekChart } from '@/components/charts';
 import { MetricRow, Section } from '@/components/cinematic';
 import { Group, GroupRow, SCREEN_COLUMN } from '@/components/grouped';
-import { Chips, Page, PageSkeleton, QueryError, TopBar } from '@/components/ui';
+import { Chips, Page, PageSkeleton, QueryError, TopBar, LargeTitle } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { formatDayMonth, formatInt } from '@/lib/workout';
@@ -24,7 +24,8 @@ export default function NutritionHistoryScreen() {
   if (query.error) return <QueryError title="Histórico alimentar" back error={query.error} onRetry={query.refetch} />;
   const records = query.data?.data ?? [];
   return (
-    <Page topBar={<TopBar title="Histórico alimentar" back />} contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.five }} refreshing={query.isRefetching} onRefresh={query.refetch}>
+    <Page topBar={<TopBar back />} contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.five }} refreshing={query.isRefetching} onRefresh={query.refetch}>
+      <LargeTitle title="Histórico alimentar" />
       <Chips value={range} onChange={setRange} options={['7', '30', '90'].map((value) => ({ value, label: `${value} dias` }))} />
       <MetricRow items={[
         { value: formatInt(query.data?.summary?.avg_calories ?? 0), unit: 'kcal', label: 'Média por dia' },

@@ -12,6 +12,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { GroupTitle } from '@/components/grouped';
 import { Text } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
+import { useProfile } from '@/hooks/queries';
 import { useColors } from '@/providers/theme';
 import type { WorkoutDay } from '@/types/api';
 
@@ -22,6 +23,8 @@ const COVERS = {
   cardio: require('../../assets/images/covers/cover-cardio.jpg'),
   core: require('../../assets/images/covers/cover-core.jpg'),
   costas: require('../../assets/images/covers/cover-costas.jpg'),
+  /** Opening screen: a woman and a man, centered. */
+  dupla: require('../../assets/images/covers/cover-dupla.jpg'),
   fullbody: require('../../assets/images/covers/cover-fullbody.jpg'),
   gluteos: require('../../assets/images/covers/cover-gluteos.jpg'),
   mobilidade: require('../../assets/images/covers/cover-mobilidade.jpg'),
@@ -30,6 +33,17 @@ const COVERS = {
   pernas: require('../../assets/images/covers/cover-pernas.jpg'),
 } as const;
 export type CoverName = keyof typeof COVERS;
+
+/** Same scenes with a woman, for accounts whose profile says so. Covers missing here already show a woman. */
+const FEMALE_COVERS: Partial<Record<CoverName, number>> = {
+  bracos: require('../../assets/images/covers/cover-bracos-f.jpg'),
+  core: require('../../assets/images/covers/cover-core-f.jpg'),
+  costas: require('../../assets/images/covers/cover-costas-f.jpg'),
+  fullbody: require('../../assets/images/covers/cover-fullbody-f.jpg'),
+  ombros: require('../../assets/images/covers/cover-ombros-f.jpg'),
+  peito: require('../../assets/images/covers/cover-peito-f.jpg'),
+  pernas: require('../../assets/images/covers/cover-pernas-f.jpg'),
+};
 
 /** Same rules as the iPhone app (`Covers` in WorkoutsView.swift). */
 const COVER_RULES: [CoverName, string[]][] = [
@@ -76,6 +90,8 @@ export function coverForText(text: string): CoverName {
 /** Side-lit photo: a cover image, or a dark placeholder with an optional glyph. */
 export function Photo({ cover, icon: Icon, style }: { cover?: CoverName; icon?: LucideIcon; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();
+  // Reads what is already loaded: a photo never asks the server for the profile itself.
+  const female = useProfile(false).data?.gender === 'female';
   return (
     <View style={[{ overflow: 'hidden', backgroundColor: colors.photoWarmLow }, style]}>
       <LinearGradient
@@ -87,7 +103,7 @@ export function Photo({ cover, icon: Icon, style }: { cover?: CoverName; icon?: 
       />
       {cover ? (
         // Covers keep the athlete on the right third, so they are cropped from the right.
-        <Image source={COVERS[cover]} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="right" accessibilityIgnoresInvertColors />
+        <Image source={(female && FEMALE_COVERS[cover]) || COVERS[cover]} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={cover === 'dupla' ? 'center' : 'right'} accessibilityIgnoresInvertColors />
       ) : Icon ? (
         <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
           <Icon size={48} color={colors.onBadge} strokeWidth={1.1} opacity={0.8} />
@@ -104,36 +120,6 @@ export function StatusBadge({ label, live = true }: { label: string; live?: bool
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 28, paddingHorizontal: 12, borderRadius: Radius.full, backgroundColor: colors.badgeBg, alignSelf: 'flex-start' }}>
       {live ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.onBadge }} /> : null}
       <Text style={{ fontSize: 13, lineHeight: 18 }} color={colors.onBadge} numberOfLines={1}>{label}</Text>
-    </View>
-  );
-}
-
-/** Full-screen photo behind the welcome screen (use inside `DarkTheme`). */
-export function PhotoBackground({ cover }: { cover: CoverName }) {
-  return (
-    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
-      <Photo cover={cover} style={StyleSheet.absoluteFill} />
-      <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.6)', 'rgba(0,0,0,0.92)']} locations={[0.15, 0.55, 1]} style={StyleSheet.absoluteFill} />
-    </View>
-  );
-}
-
-/** Small line over a big light title (sign-in screens). */
-export function AuthTitle({ eyebrow, title }: { eyebrow: string; title: string }) {
-  return (
-    <View accessible accessibilityRole="header" style={{ gap: Spacing.one }}>
-      <Eyebrow text={eyebrow} />
-      <Text variant="display" style={{ fontSize: 40, lineHeight: 46 }}>{title}</Text>
-    </View>
-  );
-}
-
-/** Big light screen title with an optional quiet line. */
-export function ScreenHeader({ title, eyebrow }: { title: string; eyebrow?: string }) {
-  return (
-    <View accessible accessibilityRole="header" style={{ gap: Spacing.one }}>
-      <Text font="display" style={{ fontSize: 36, lineHeight: 42 }}>{title}</Text>
-      {eyebrow ? <Eyebrow text={eyebrow} /> : null}
     </View>
   );
 }

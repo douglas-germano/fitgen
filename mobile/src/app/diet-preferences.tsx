@@ -6,7 +6,7 @@ import { ChoiceField } from '@/components/choice-field';
 
 import { PhotoStory } from '@/components/editorial';
 import { SCREEN_COLUMN } from '@/components/grouped';
-import { Button, Input, Page, Text, TopBar } from '@/components/ui';
+import { Button, Input, Page, Text, TopBar, LargeTitle } from '@/components/ui';
 import { useColors } from '@/providers/theme';
 import { Utensils } from 'lucide-react-native';
 import { Spacing } from '@/constants/theme';
@@ -46,7 +46,8 @@ export default function DietPreferencesScreen() {
     finally { setBusy(false); }
   };
   return (
-    <Page topBar={<TopBar title="Preferências" back />} contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.five }}>
+    <Page topBar={<TopBar back />} contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.five }}>
+      <LargeTitle title="Preferências" />
       <PhotoStory title="Criar plano alimentar" meta="Escolha suas preferências e o Otto monta um cardápio para sua rotina." icon={Utensils} style={{ height: 260 }} />
       <ChoiceField label="Objetivo" value={goal} onChange={setGoal} options={[{ value: 'saude', label: 'Saúde' }, { value: 'emagrecimento', label: 'Perder peso' }, { value: 'ganho_massa', label: 'Ganhar massa' }, { value: 'manutencao', label: 'Manter peso' }]} />
       <Input label="Meta diária (kcal)" placeholder="Sua meta de calorias" value={calories} onChangeText={setCalories} keyboardType="number-pad" />

@@ -1,9 +1,8 @@
-import { router } from 'expo-router';
-import { ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react-native';
+import { ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { Children, Fragment, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type ViewStyle } from 'react-native';
 
-import { HeaderButton, Text } from '@/components/ui';
+import { HeaderActions, Text, TopBar } from '@/components/ui';
 import { displayFontFor, Radius, Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
 
@@ -17,24 +16,9 @@ export const GROUP_RADIUS = Radius.sm;
 /** Centered column used by every screen in this layout. */
 export const SCREEN_COLUMN: ViewStyle = { width: '100%', maxWidth: 480, alignSelf: 'center', gap: Spacing.four };
 
-/** Untitled top bar of a pushed screen: back on the left, optional actions on the right. */
+/** Bar of a pushed screen: back on the left, optional actions on the right; the page's large title collapses into it. */
 export function BackBar({ children }: { children?: ReactNode }) {
-  return (
-    <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two }}>
-      <HeaderButton icon={ChevronLeft} label="Voltar" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
-      {children ? <View style={{ flexDirection: 'row', gap: Spacing.two }}>{children}</View> : null}
-    </View>
-  );
-}
-
-/** Big page title under a floating BackBar (pushed screens), with an optional muted line. */
-export function ScreenTitle({ title, subtitle }: { title: string; subtitle?: string | null }) {
-  return (
-    <View style={{ gap: Spacing.one }}>
-      <Text accessibilityRole="header" font="display" style={{ fontSize: 36, lineHeight: 42 }}>{title}</Text>
-      {subtitle ? <Text muted style={{ fontSize: 13 }}>{subtitle}</Text> : null}
-    </View>
-  );
+  return <TopBar back action={children ? <HeaderActions>{children}</HeaderActions> : undefined} />;
 }
 
 /** Light section title that sits outside a group or card. */

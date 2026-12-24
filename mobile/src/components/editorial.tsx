@@ -3,13 +3,15 @@
  */
 import { LinearGradient } from 'expo-linear-gradient';
 import { Check, ChevronRight, type LucideIcon } from 'lucide-react-native';
-import { Children, Fragment, type ReactNode } from 'react';
+import { Children, Fragment, useEffect, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { Photo, type CMetric, type CoverName } from '@/components/cinematic';
-import { Text } from '@/components/ui';
-import { Control, DarkColors, Radius, Spacing } from '@/constants/theme';
+import { Text, TitleAnchor } from '@/components/ui';
+import { DarkColors, Radius, Spacing } from '@/constants/theme';
 import type { WeekCell } from '@/lib/workout';
+import { useEntryRevealed } from '@/providers/entry';
 import { useColors } from '@/providers/theme';
 
 /** Photos stay dark in both themes, so text on them always uses the dark palette. */
@@ -22,15 +24,6 @@ export function LightTitle({ children, size = 34, color, lines }: { children: Re
   return (
     <Text accessibilityRole="header" color={color} numberOfLines={lines}
       style={{ fontSize: size, lineHeight: Math.round(size * 1.14), fontWeight: '300', letterSpacing: -size * 0.025 }}>{children}</Text>
-  );
-}
-
-/** Big title of a tab, beside its floating header buttons instead of under them. */
-export function TabTitle({ title, actionsWidth = Control.lg }: { title: string; actionsWidth?: number }) {
-  return (
-    <View style={{ marginTop: -(Control.lg + Spacing.three), paddingRight: actionsWidth + Spacing.two }}>
-      <LightTitle size={40} lines={1}>{title}</LightTitle>
-    </View>
   );
 }
 
@@ -51,11 +44,12 @@ export function SectionTitle({ title, action, onAction }: { title: string; actio
 // ---------- Photos ----------
 
 /** Text at the bottom of a photo: small line, light title, meta and an optional action. */
-function PhotoCopy({ over, title, meta, size, children }: { over?: string; title: string; meta?: string; size: number; children?: ReactNode }) {
+function PhotoCopy({ over, title, meta, size, anchor = false, children }: { over?: string; title: string; meta?: string; size: number; /** The page's own large title. */ anchor?: boolean; children?: ReactNode }) {
+  const line = <LightTitle size={size} color={ON_PHOTO} lines={3}>{title}</LightTitle>;
   return (
     <View style={{ gap: Spacing.two }}>
       {over ? <Text color={ON_PHOTO_MUTED} style={{ fontSize: 15, lineHeight: 21 }}>{over}</Text> : null}
-      <LightTitle size={size} color={ON_PHOTO} lines={3}>{title}</LightTitle>
+      {anchor ? <TitleAnchor title={title}>{line}</TitleAnchor> : line}
       {meta ? <Text color={ON_PHOTO_MUTED} style={{ fontSize: 14, lineHeight: 20 }} numberOfLines={2}>{meta}</Text> : null}
       {children ? <View style={{ marginTop: Spacing.three }}>{children}</View> : null}
     </View>
@@ -70,7 +64,7 @@ function Scrim() {
   );
 }
 
-/** Edge-to-edge opening photo of a screen. */
+/** Edge-to-edge opening photo of a screen. Behind the entry curtain it waits slightly zoomed in, then settles as the curtain opens. */
 export function PhotoHero({ height, cover, over, title, meta, onPress, children }: {
   height: number;
   cover: CoverName;
@@ -80,15 +74,23 @@ export function PhotoHero({ height, cover, over, title, meta, onPress, children 
   onPress?: () => void;
   children?: ReactNode;
 }) {
+  const revealed = useEntryRevealed();
+  const reducedMotion = useReducedMotion();
+  const settle = useSharedValue(revealed || reducedMotion ? 1 : 0);
+  useEffect(() => {
+    if (revealed) settle.set(withTiming(1, { duration: 1300, easing: Easing.out(Easing.cubic) }));
+  }, [revealed, settle]);
+  const zoom = useAnimatedStyle(() => ({ transform: [{ scale: 1.14 - 0.14 * settle.get() }] }));
+  const rise = useAnimatedStyle(() => ({ opacity: settle.get(), transform: [{ translateY: 28 * (1 - settle.get()) }] }));
   return (
-    <View style={{ height, justifyContent: 'flex-end' }}>
+    <View style={{ height, justifyContent: 'flex-end', overflow: 'hidden' }}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={onPress ? `Ver ${title}` : undefined}>
-        <Photo cover={cover} style={StyleSheet.absoluteFill} />
+        <Animated.View style={[StyleSheet.absoluteFill, zoom]}><Photo cover={cover} style={StyleSheet.absoluteFill} /></Animated.View>
         <Scrim />
       </Pressable>
-      <View pointerEvents="box-none" style={{ width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: Spacing.five, paddingBottom: Spacing.six }}>
-        <PhotoCopy over={over} title={title} meta={meta} size={40}>{children}</PhotoCopy>
-      </View>
+      <Animated.View pointerEvents="box-none" style={[{ width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: Spacing.five, paddingBottom: Spacing.six }, rise]}>
+        <PhotoCopy anchor over={over} title={title} meta={meta} size={40}>{children}</PhotoCopy>
+      </Animated.View>
     </View>
   );
 }

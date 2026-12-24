@@ -1,7 +1,7 @@
 import { Check, Lock, type LucideIcon } from 'lucide-react-native';
 import { View } from 'react-native';
 
-import { BadgeIcon, Button, Card, Page, Text, TopBar } from '@/components/ui';
+import { BadgeIcon, Button, Card, Page, Text, TopBar, LargeTitle } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { openPremiumSheet, type PremiumFeature } from '@/lib/premium-sheet';
 import { useColors } from '@/providers/theme';
@@ -27,7 +27,7 @@ export function PremiumLocked({
     <Page topBar={<TopBar title={title} back />}>
       <View style={{ gap: Spacing.three }}>
         <BadgeIcon icon={icon} size={48} />
-        <Text variant="display">{headline}</Text>
+        <LargeTitle title={headline} lines={3} />
         <Text muted>{description}</Text>
       </View>
       <Card>

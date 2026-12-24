@@ -8,7 +8,7 @@ import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 
 import { WorkoutOverlay, type PostWorkout } from '@/components/community';
 import { BackBar, GroupTitle, SCREEN_COLUMN } from '@/components/grouped';
-import { Avatar, Button, Chip, IconButton, Input, Page, Row, Text } from '@/components/ui';
+import { Avatar, Button, Chip, IconButton, Input, Page, Row, Text, LargeTitle } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useCreatePost, useGroups } from '@/hooks/community';
 import { useProfile } from '@/hooks/queries';
@@ -116,7 +116,7 @@ export default function PostScreen() {
           <Button size="lg" icon={Send} title="Publicar" disabled={!canPublish} loading={create.isPending} onPress={publish} />
         </>
       }>
-      <Text accessibilityRole="header" font="display" style={{ fontSize: 40, lineHeight: 48 }}>{workout ? 'Compartilhar treino' : 'Nova publicação'}</Text>
+      <LargeTitle title={workout ? 'Compartilhar treino' : 'Nova publicação'} />
       {/* Author */}
       <Row style={{ gap: Spacing.three }}>
         <Avatar name={profile.data?.name} uri={profile.data?.profile_picture} size={44} />

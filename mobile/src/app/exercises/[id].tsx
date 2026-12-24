@@ -8,7 +8,7 @@ import { View } from 'react-native';
 import { ExerciseGuide } from '@/components/exercise-guide';
 import { Panel, SetLine, Tag } from '@/components/cinematic';
 import { BackBar, Group, GROUP_RADIUS, GroupRow, GroupTitle, SCREEN_COLUMN } from '@/components/grouped';
-import { Button, Page, PageSkeleton, QueryError, Text } from '@/components/ui';
+import { Button, Page, PageSkeleton, QueryError, Text, LargeTitle } from '@/components/ui';
 import { useColors } from '@/providers/theme';
 import { Spacing } from '@/constants/theme';
 import { useExerciseLibrary, useLibraryExerciseHistory } from '@/hooks/queries';
@@ -25,7 +25,7 @@ export default function ExerciseDetailScreen() {
   const exercise = library.data?.find((ex) => ex.id === id);
   const [failedAnimation, setFailedAnimation] = useState<string>();
 
-  if (library.isLoading) return <PageSkeleton title="Exercício" back tab={false} />;
+  if (library.isLoading) return <PageSkeleton back tab={false} />;
   if (library.error && !library.data) return <QueryError title="Exercício" back error={library.error} onRetry={library.refetch} />;
   if (!exercise) {
     return (
@@ -61,7 +61,7 @@ export default function ExerciseDetailScreen() {
       ) : null}
       <View style={{ gap: Spacing.three }}>
         <View style={{ gap: 4 }}>
-          <Text accessibilityRole="header" font="display" style={{ fontSize: 32, lineHeight: 38, fontWeight: '700' }} numberOfLines={3} adjustsFontSizeToFit>{exercise.name}</Text>
+          <LargeTitle title={exercise.name} lines={3} />
           {primary ? <Text font="display" color={Colors.volt} style={{ fontSize: 18, lineHeight: 23, fontWeight: '500' }}>{muscleLabel(primary)}</Text> : null}
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }}>

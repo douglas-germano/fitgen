@@ -1,7 +1,7 @@
 import { UserRound } from 'lucide-react-native';
 import { SwitchRow } from '@/components/community';
 import { BackBar, Group, GroupRow, MediaRow, SCREEN_COLUMN } from '@/components/grouped';
-import { Avatar, Button, Page, PageSkeleton, QueryError, Text } from '@/components/ui';
+import { Avatar, Button, Page, PageSkeleton, QueryError, Text, LargeTitle } from '@/components/ui';
 import { useBlocks, useBlockUser, useCommunitySettings, useSaveCommunitySettings } from '@/hooks/community';
 import { errorMessage } from '@/lib/api';
 import { AppAlert } from '@/lib/feedback';
@@ -17,10 +17,10 @@ const fields: { key: keyof CommunitySettings; title: string; caption: string }[]
 export default function CommunitySettingsScreen() {
   const query = useCommunitySettings(); const save = useSaveCommunitySettings(); const blocks = useBlocks(); const block = useBlockUser();
   const error = (e: unknown) => AppAlert.alert('Erro ao salvar', errorMessage(e));
-  if (query.isLoading) return <PageSkeleton title="Privacidade" back />;
+  if (query.isLoading) return <PageSkeleton title="Privacidade da comunidade" back />;
   if (query.error || !query.data) return <QueryError title="Privacidade" back error={query.error} onRetry={query.refetch} />;
-  return <Page clearBar topBar={<BackBar />} contentStyle={SCREEN_COLUMN}>
-    <Text accessibilityRole="header" font="display" style={{ fontSize: 40, lineHeight: 48 }}>Privacidade da comunidade</Text>
+  return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN}>
+    <LargeTitle title="Privacidade da comunidade" />
     <Group title="O que compartilhar">
       {fields.map(f => <SwitchRow key={f.key} title={f.title} caption={f.caption} value={query.data![f.key]} disabled={save.isPending} onChange={v => save.mutate({ [f.key]: v }, { onError: error })} />)}
     </Group>

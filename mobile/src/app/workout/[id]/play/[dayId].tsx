@@ -7,7 +7,7 @@ import { useKeepAwake } from 'expo-keep-awake';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Camera, Check, ChevronDown, ChevronUp, Dumbbell, Flag, Play, Plus, Timer } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, Platform, Pressable, ScrollView, View } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -25,6 +25,7 @@ import {
   QueryError,
   Text,
   TopBar,
+  HeaderTextButton,
 } from '@/components/ui';
 import { clock, defaultSets, InlineSets, RestCard, usePreviousSets, volumeOf, type SetEntry } from '@/components/workout-session';
 import { Spacing } from '@/constants/theme';
@@ -391,14 +392,7 @@ export default function WorkoutScreen() {
       <View style={{ paddingHorizontal: Spacing.five }}>
         <TopBar
           title="Treino"
-          showTitle={false}
-          leading={
-            <Pressable onPress={started ? confirmLeave : () => router.back()} accessibilityRole="button" hitSlop={8}
-              style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 22, justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth * 2, borderColor: Colors.glassRim, backgroundColor: Colors.glass }}>
-              <Text style={{ fontSize: 15, fontWeight: '600' }}>Fechar</Text>
-            </Pressable>
-          }
-          actionWidth={88}
+          leading={<HeaderTextButton title="Fechar" onPress={started ? confirmLeave : () => router.back()} />}
           action={!started ? <HeaderButton icon={Plus} label="Adicionar exercício" onPress={() => picker.open(day.id)} /> : undefined}
         />
       </View>

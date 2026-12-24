@@ -130,7 +130,11 @@ export function HomeBody({ d }: { d: DayDashboard }) {
         ]} />
         <PlainList>
           <PlainRow icon={Utensils} title="Registrar refeição" onPress={() => setMealOpen(true)} trailing={<Plus size={20} color={colors.ink} strokeWidth={1.4} />} />
-          <PlainRow icon={Droplets} title={logWater.isPending ? 'Salvando…' : 'Beber 250 ml de água'} trailing={<Plus size={20} color={colors.ink} strokeWidth={1.4} />}
+          <PlainRow icon={Droplets} title={logWater.isPending ? 'Salvando…' : 'Registrar água'}
+            trailing={<>
+              <Text muted style={{ fontSize: 14, lineHeight: 20 }}>250 ml</Text>
+              <Plus size={20} color={colors.ink} strokeWidth={1.4} />
+            </>}
             onPress={logWater.isPending ? undefined : () => logWater.mutate(250, {
               onSuccess: () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
               onError: (e) => AppAlert.alert('Não foi possível registrar a água', errorMessage(e)),

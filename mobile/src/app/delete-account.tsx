@@ -3,7 +3,7 @@ import { Mail, Trash2 } from 'lucide-react-native';
 import { Linking, Pressable, View } from 'react-native';
 
 import { Group, SectionLabel, SCREEN_COLUMN } from '@/components/grouped';
-import { Page, Row, Text, TopBar } from '@/components/ui';
+import { Page, Row, Text, TopBar, LargeTitle } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useProfile } from '@/hooks/queries';
 import { useColors } from '@/providers/theme';
@@ -18,7 +18,8 @@ export default function DeleteAccountScreen() {
     Linking.openURL(`mailto:suporte@fitgen.com?subject=${subject}&body=${body}`).catch(() => AppAlert.alert('Solicitar exclusão', 'Envie um email para suporte@fitgen.com com o assunto “Exclusão de Conta”, usando o email cadastrado.'));
   };
   return (
-    <Page topBar={<TopBar title="Excluir minha conta" back />} contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.five }}>
+    <Page topBar={<TopBar back />} contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.five }}>
+      <LargeTitle title="Excluir minha conta" />
       <View style={{ alignItems: 'center', gap: 12, paddingVertical: Spacing.two }}>
         <View style={{ width: 64, height: 64, borderRadius: 32, borderWidth: 1, borderColor: Colors.danger, alignItems: 'center', justifyContent: 'center' }}>
           <Trash2 size={26} color={Colors.danger} />

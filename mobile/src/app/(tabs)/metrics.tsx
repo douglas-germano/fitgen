@@ -11,6 +11,7 @@ import {
   Text,
   TopBar,
   type DialogHandle,
+  LargeTitle,
 } from '@/components/ui';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
@@ -20,7 +21,6 @@ import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { BodyMetricRow, METRIC_KEYS, orderedHistory, type Metric } from '@/components/body-metrics';
-import { TabTitle } from '@/components/editorial';
 import { Group, GroupRow, HeaderCard } from '@/components/grouped';
 import { useDayDashboard } from '@/components/dashboard-sections';
 import { MetricRow, Panel, TrendBadge, WeekChart } from '@/components/cinematic';
@@ -66,12 +66,11 @@ export default function MetricsScreen() {
   return (
     <Page
       tab
-      clearBar
-      topBar={<TopBar title="Progresso" showTitle={false} action={<HeaderButton icon={Plus} label="Registrar medidas" onPress={() => setSheet({ mode: 'new' })} />} />}
+      topBar={<TopBar action={<HeaderButton icon={Plus} label="Registrar medidas" onPress={() => setSheet({ mode: 'new' })} />} />}
       contentStyle={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: 40, paddingBottom: Spacing.eight }}
       refreshing={weight.isRefetching || day.isRefetching}
       onRefresh={refresh}>
-      <TabTitle title="Progresso" />
+      <LargeTitle title="Progresso" inBar />
       <WeeklyReport day={day} currentWeight={currentWeight} />
 
       <Group title="Medidas">

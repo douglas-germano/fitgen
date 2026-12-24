@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { GroupAvatar } from '@/components/group-photo';
 import { BackBar, Group, GroupRow, HeaderCard, MediaRow, SCREEN_COLUMN } from '@/components/grouped';
-import { Button, Input, Page, Row, Text } from '@/components/ui';
+import { Button, Input, Page, Row, Text, LargeTitle } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useCreateChallenge, useGroups } from '@/hooks/community';
 import { METRICS } from '@/lib/community';
@@ -48,10 +48,7 @@ export default function CreateChallenge() {
 
   return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN}
     footer={<Button size="lg" title="Criar desafio" disabled={!valid} loading={create.isPending} onPress={submit} />}>
-    <View style={{ gap: 2 }}>
-      <Text accessibilityRole="header" font="display" style={{ fontSize: 40, lineHeight: 48 }}>Novo desafio</Text>
-      <Text muted style={{ fontSize: 13 }}>O progresso é atualizado pelos registros do FitGen, e quem participa vê o progresso dos outros.</Text>
-    </View>
+    <LargeTitle title="Novo desafio" subtitle="O progresso é atualizado pelos registros do FitGen, e quem participa vê o progresso dos outros." />
 
     <Input label="Nome do desafio" placeholder="Ex: 12 treinos em dezembro" value={title} onChangeText={setTitle} maxLength={80} />
 

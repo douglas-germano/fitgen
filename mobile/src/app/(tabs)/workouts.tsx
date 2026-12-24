@@ -1,5 +1,5 @@
 import { AppAlert } from '@/lib/feedback';
-import { QueryError, Button, Dialog, HeaderButton, ListItem, Page, PageSkeleton, TopBar, type DialogHandle } from '@/components/ui';
+import { QueryError, Button, Dialog, HeaderButton, ListItem, Page, PageSkeleton, TopBar, type DialogHandle, HeaderActions } from '@/components/ui';
 import { router, useFocusEffect } from 'expo-router';
 import { BookOpen, Dumbbell, History, Play, SlidersHorizontal, Sparkles } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
@@ -114,12 +114,11 @@ export default function WorkoutsScreen() {
     <GestureHandlerRootView style={{ flex: 1 }}>
     <Page
       tab
-      clearBar
-      topBar={<TopBar title="Treino" showTitle={false} actionWidth={HEADER_ACTIONS} action={(
-        <View style={{ flexDirection: 'row', gap: Spacing.two }}>
-          <HeaderButton label="Conversar com o Otto" onPress={() => router.push('/coach')}><OttoAvatar size={26} /></HeaderButton>
+      topBar={<TopBar action={(
+        <HeaderActions>
+          <HeaderButton label="Conversar com o Otto" contentSize={26} onPress={() => router.push('/coach')}><OttoAvatar size={26} /></HeaderButton>
           <HeaderButton icon={History} label="Histórico" onPress={() => router.push('/workout/history')} />
-        </View>
+        </HeaderActions>
       )} />}
       contentStyle={{ ...SCREEN_COLUMN, gap: plan ? Spacing.two : Spacing.six, paddingBottom: Spacing.eight }}
       pull={pull.page}>

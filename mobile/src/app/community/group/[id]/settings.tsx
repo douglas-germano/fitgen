@@ -6,7 +6,7 @@ import { shareMessage } from '@/lib/share';
 import { openProfile } from '@/components/community';
 import { LogOut, MoreHorizontal, Pencil, RefreshCw, Share2, ShieldCheck, Trash2, Trophy, Users } from 'lucide-react-native';
 import { BackBar, Group, GroupRow, MediaRow, SCREEN_COLUMN } from '@/components/grouped';
-import { Avatar, Button, Dialog, IconButton, Input, Page, PageSkeleton, QueryError, Row, Text, type DialogHandle } from '@/components/ui';
+import { Avatar, Button, Dialog, IconButton, Input, Page, PageSkeleton, QueryError, Row, type DialogHandle, LargeTitle } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useDeleteGroup, useGroup, useLeaveGroup, useNudge, useRemoveMember, useRotateInvite, useSetMemberRole, useUpdateGroup, useSetGroupImage } from '@/hooks/community';
 import { groupInviteMessage } from '@/lib/community';
@@ -21,14 +21,14 @@ export default function GroupSettingsScreen() {
   const [editing, setEditing] = useState(false);
   const error = (e: unknown) => AppAlert.alert('Não foi possível concluir', errorMessage(e));
   const confirm = (title: string, run: () => void) => AppAlert.alert(title, undefined, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Confirmar', style: 'destructive', onPress: run }]);
-  if (query.isLoading) return <PageSkeleton title="Grupo" back />;
+  if (query.isLoading) return <PageSkeleton title="Opções do clube" back />;
   if (query.error || !query.data) return <QueryError title="Grupo" back error={query.error} onRetry={query.refetch} />;
   const g = query.data;
-  if (g.my_role !== 'admin') return <Page clearBar topBar={<BackBar />} contentStyle={SCREEN_COLUMN}>
+  if (g.my_role !== 'admin') return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN}>
     <Group><GroupRow icon={ShieldCheck} title="Somente administradores podem gerenciar este clube" /></Group>
   </Page>;
-  return <Page clearBar topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={refreshing} onRefresh={refresh}>
-    <Text accessibilityRole="header" font="display" style={{ fontSize: 40, lineHeight: 48 }}>Opções do clube</Text>
+  return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={refreshing} onRefresh={refresh}>
+    <LargeTitle title="Opções do clube" />
     <GroupPhotoPicker group={g} name={g.name} busy={image.isPending}
       onPick={uri => image.mutate(uri, { onError: error })}
       onRemove={() => confirm('Remover a foto do clube?', () => image.mutate(null, { onError: error }))} />

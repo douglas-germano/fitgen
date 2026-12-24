@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { GroupAvatar } from '@/components/group-photo';
 import { BackBar, Group, GroupRow, MediaRow, SCREEN_COLUMN } from '@/components/grouped';
-import { Avatar, Button, EmptyState, HeaderButton, Page, Text } from '@/components/ui';
+import { Avatar, Button, EmptyState, HeaderButton, Page, LargeTitle } from '@/components/ui';
 import { useThreads } from '@/hooks/messages';
 import { useProfile } from '@/hooks/queries';
 import { timeAgo } from '@/lib/community';
@@ -27,9 +27,9 @@ export default function MessagesScreen() {
   const me = useProfile();
   const startNew = () => router.push('/community/new-message');
 
-  return <Page clearBar topBar={<BackBar><HeaderButton icon={SquarePen} label="Nova mensagem" onPress={startNew} /></BackBar>}
+  return <Page topBar={<BackBar><HeaderButton icon={SquarePen} label="Nova mensagem" onPress={startNew} /></BackBar>}
     refreshing={threads.isRefetching} onRefresh={threads.refetch} contentStyle={SCREEN_COLUMN}>
-    <Text accessibilityRole="header" font="display" style={{ fontSize: 40, lineHeight: 48 }}>Mensagens</Text>
+    <LargeTitle title="Mensagens" />
     {threads.isLoading && <Group><GroupRow icon={MessageCircle} title="Carregando conversas…" /></Group>}
     {threads.error && <Group><GroupRow icon={MessageCircle} title="Não foi possível carregar" caption="Toque para tentar novamente" onPress={() => threads.refetch()} /></Group>}
     {threads.data?.length === 0 && <EmptyState icon={MessageCircle} title="Nenhuma conversa"

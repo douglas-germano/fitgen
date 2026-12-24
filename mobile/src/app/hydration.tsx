@@ -1,5 +1,5 @@
 import { AppAlert } from '@/lib/feedback';
-import { QueryError, Button, Dialog, Input, Page, PageSkeleton, ProgressBar, Row, Text, TopBar } from '@/components/ui';
+import { QueryError, Button, Dialog, Input, Page, PageSkeleton, ProgressBar, Row, Text, TopBar, LargeTitle } from '@/components/ui';
 import { Eyebrow, Panel, QuickCard, Ring, Section } from '@/components/cinematic';
 import { useColors } from '@/providers/theme';
 import * as Haptics from 'expo-haptics';
@@ -56,13 +56,14 @@ export default function HydrationScreen() {
   return (
     <Page
       tab={false}
-      topBar={<TopBar title="Hidratação" back />}
+      topBar={<TopBar back />}
       contentStyle={SCREEN_COLUMN}
       refreshing={daily.isRefetching}
       onRefresh={() => {
         daily.refetch();
         history.refetch();
       }}>
+      <LargeTitle title="Hidratação" />
       <Panel>
         <Row style={{ gap: Spacing.five }}>
           <View style={{ flex: 1, gap: 6 }}>

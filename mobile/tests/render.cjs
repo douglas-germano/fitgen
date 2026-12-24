@@ -83,15 +83,14 @@ const stubs = {
     if (props.accessibilityLabel?.startsWith('Corrida, caminhada ou pedal')) outdoorStartButton = props;
     return React.createElement(RN.Pressable, props);
   } },
-  'react-native-reanimated': { __esModule:true, default:{ View:RN.View }, FadeIn:chain, FadeInDown:chain, interpolate:()=>0, withSpring:()=>0, useAnimatedReaction:()=>{}, useReducedMotion:()=>false, useSharedValue:(value)=>({value,get(){return this.value},set(next){this.value=next}}), useAnimatedRef:()=>React.useRef(null), useAnimatedStyle:()=>({}), withTiming:()=>0,withRepeat:()=>0,withDelay:()=>0,Easing:{out:()=>0,quad:0} },
+  'react-native-reanimated': { __esModule:true, default:{ View:RN.View, ScrollView:(props) => { scrollViews.push(props); return React.createElement(RN.ScrollView, props); } }, useAnimatedScrollHandler:()=>()=>{}, FadeIn:chain, FadeInDown:chain, interpolate:()=>0, withSpring:()=>0, useAnimatedReaction:()=>{}, useReducedMotion:()=>false, useSharedValue:(value)=>({value,get(){return this.value},set(next){this.value=next}}), useAnimatedRef:()=>React.useRef(null), useAnimatedStyle:()=>({}), withTiming:()=>0,withRepeat:()=>0,withDelay:()=>0,Easing:{out:()=>0,inOut:()=>0,quad:0,cubic:0} },
   'react-native-worklets': { scheduleOnRN:()=>{} },
   'react-native-gesture-handler': { GestureHandlerRootView:RN.View, GestureDetector:({children})=>children, GestureStateManager:{}, usePanGesture:()=>({}), useNativeGesture:()=>({}), useCompetingGestures:()=>({}) },
   'react-native-safe-area-context': {useSafeAreaInsets:()=>({top:0,bottom:0,left:0,right:0})},
   'react-native-svg': svg,
   'lucide-react-native':icons,
-  'expo-router':{router:{push:(href)=>pushedRoutes.push(href),dismissTo:(href)=>dismissedRoutes.push(href)},useFocusEffect:()=>{},useLocalSearchParams:()=>exerciseRouteParams ?? {id:'plan',dayId:'day'},Link:({children})=>children},
+  'expo-router':{router:{push:(href)=>pushedRoutes.push(href),dismissTo:(href)=>dismissedRoutes.push(href)},useFocusEffect:()=>{},useNavigation:()=>({setOptions:()=>{},getParent:()=>undefined}),useLocalSearchParams:()=>exerciseRouteParams ?? {id:'plan',dayId:'day'},Link:({children})=>children,Stack:{Screen:()=>null}},
   'expo-linear-gradient':{LinearGradient:({children})=>React.createElement('div',null,children)},
-  'expo-blur':{BlurView:({children})=>React.createElement('div',null,children)},
   'expo-image':{Image:({accessibilityLabel,source})=>React.createElement('img',{alt:accessibilityLabel,src:typeof source === 'string' ? source : source?.uri})},
   'expo-keep-awake':{useKeepAwake(){}},
   'expo-clipboard': {},
@@ -271,8 +270,9 @@ try {
         }
 
         const { LightColors, DarkColors } = load(path.join(root, 'constants/theme.ts'));
-        // The welcome screen sits on a full-screen photo and stays dark in both themes.
-        const palette = theme === 'dark' || file.endsWith('/app/welcome.tsx') ? DarkColors : LightColors;
+        // The sign-in screens sit under a photo and stay dark in both themes.
+        const signIn = /\/app\/(welcome|login|register|forgot-password|reset-password)\.tsx$/.test(file);
+        const palette = theme === 'dark' || signIn ? DarkColors : LightColors;
         const rgb = (hex) => `rgba(${[1,3,5].map((i) => parseInt(hex.slice(i,i+2),16)).join(',')},1.00)`;
         if (mode === 'content') assert.ok(result.includes(`color:${rgb(palette.ink)}`), `${theme}: page has themed text`);
         if (mode === 'content' && file.endsWith('/app/referrals.tsx')) {

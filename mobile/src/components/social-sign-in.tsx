@@ -18,8 +18,8 @@ import {
 import { useAuth } from '@/providers/auth';
 import { useColors } from '@/providers/theme';
 
-/** "ou continue com" divider + Apple / Google buttons. Renders nothing when neither provider is available. */
-export function SocialSignIn({ referralCode, divider = true }: { referralCode?: string; divider?: boolean }) {
+/** Apple / Google buttons. Renders nothing when neither provider is available. */
+export function SocialSignIn({ referralCode }: { referralCode?: string }) {
   const Colors = useColors();
   const { signInWithProvider } = useAuth();
   const [appleAvailable, setAppleAvailable] = useState(false);
@@ -53,11 +53,6 @@ export function SocialSignIn({ referralCode, divider = true }: { referralCode?: 
 
   return (
     <View style={{ gap: Spacing.three }}>
-      {divider && <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three }}>
-        <View style={{ flex: 1, height: 1, backgroundColor: Colors.line }} />
-        <Text muted variant="caption">ou continue com</Text>
-        <View style={{ flex: 1, height: 1, backgroundColor: Colors.line }} />
-      </View>}
       {appleAvailable && (
         <ProviderButton
           title="Continuar com a Apple"
@@ -109,19 +104,19 @@ function ProviderButton({
       accessibilityLabel={title}
       accessibilityState={{ disabled: inactive, busy: loading }}
       style={({ pressed }) => ({
-        height: 52,
+        height: 56,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: Spacing.three,
-        borderRadius: 26,
+        borderRadius: 28,
         borderWidth: 1,
-        borderColor: Colors.line,
+        borderColor: Colors.lineStrong,
         backgroundColor: pressed ? Colors.surfaceChip : Colors.surface,
         opacity: disabled ? 0.45 : 1,
       })}>
       {loading ? <ActivityIndicator size="small" color={Colors.ink} /> : logo}
-      <Text style={{ fontSize: 15, fontWeight: '600' }}>{title}</Text>
+      <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: '500' }}>{title}</Text>
     </Pressable>
   );
 }

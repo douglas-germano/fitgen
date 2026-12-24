@@ -19,11 +19,9 @@ export default function HomeScreen() {
   return (
     <Page
       tab
-      clearBar
       hero={<HomeHero d={day} height={heroHeight} />}
       topBar={<TopBar
         title="FitGen"
-        showTitle={false}
         leading={<HeaderButton label="Perfil" onPress={() => router.push('/profile')}>
           <Avatar name={day.profile.data?.name} uri={day.profile.data?.profile_picture} size={36} />
         </HeaderButton>}

@@ -6,7 +6,7 @@ import { View } from 'react-native';
 
 import { Panel } from '@/components/cinematic';
 import { Group, GroupRow, SCREEN_COLUMN } from '@/components/grouped';
-import { Button, Page, PageSkeleton, ProgressBar, QueryError, Row, Text, TopBar } from '@/components/ui';
+import { Button, Page, PageSkeleton, ProgressBar, QueryError, Row, Text, TopBar, LargeTitle } from '@/components/ui';
 import { useColors } from '@/providers/theme';
 import { useDietPlan } from '@/hooks/queries';
 import { api, errorMessage } from '@/lib/api';
@@ -39,8 +39,9 @@ function ShoppingList({ items }: { items: ShoppingItem[] }) {
     finally { setBusy(false); }
   };
   return (
-    <Page topBar={<TopBar title="Lista de compras" back />} contentStyle={SCREEN_COLUMN}
+    <Page topBar={<TopBar back />} contentStyle={SCREEN_COLUMN}
       footer={list.length ? <Button size="lg" title="Salvar lista" onPress={save} loading={busy} /> : undefined}>
+      <LargeTitle title="Lista de compras" />
       {list.length ? <>
         <Panel>
           <Row style={{ alignItems: 'baseline', gap: 6 }}>

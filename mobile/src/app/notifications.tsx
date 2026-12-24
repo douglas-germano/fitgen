@@ -1,10 +1,9 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Bell, CheckCheck, ChevronLeft, Flame, Heart, LayoutGrid, Settings, Users, Utensils, type LucideIcon } from 'lucide-react-native';
-import { ScreenHeader } from '@/components/cinematic';
-import { Group, GroupRow } from '@/components/grouped';
-import { Button, HeaderButton, Page, PageSkeleton, QueryError, Row, Text } from '@/components/ui';
+import { Bell, CheckCheck, Flame, Heart, LayoutGrid, Settings, Users, Utensils, type LucideIcon } from 'lucide-react-native';
+import { Group, GroupRow, BackBar } from '@/components/grouped';
+import { Button, HeaderButton, Page, PageSkeleton, QueryError, Row, Text, LargeTitle } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useFriends, useRespondFriendRequest } from '@/hooks/community';
 import { useMarkNotificationRead, useNotifications } from '@/hooks/queries';
@@ -36,17 +35,14 @@ export default function NotificationsScreen() {
     try { await Promise.all(unread.map(n => markRead.mutateAsync(n.id))); } catch (e) { error(e); }
     finally { setMarkingAll(false); }
   };
-  return <Page clearBar topBar={
-    <Row style={{ width: '100%', maxWidth: 480, alignSelf: 'center', justifyContent: 'space-between' }}>
-      <HeaderButton icon={ChevronLeft} label="Voltar" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
-      <Row style={{ gap: Spacing.two }}>
+  return <Page topBar={
+    <BackBar>
         {unread.length > 0 && <HeaderButton icon={CheckCheck} label="Marcar todas como lidas" onPress={markingAll ? undefined : markAll} />}
         <HeaderButton icon={Settings} label="Configurações de notificações" onPress={() => router.push('/otto-notifications')} />
-      </Row>
-    </Row>
+    </BackBar>
   } refreshing={query.isRefetching} onRefresh={refresh}
     contentStyle={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: Spacing.four }}>
-    <ScreenHeader title="Notificações" />
+    <LargeTitle title="Notificações" />
     {requests.error && <Group>
       <GroupRow icon={Users} title="Não foi possível carregar as solicitações" caption="Toque para tentar novamente" onPress={() => requests.refetch()} />
     </Group>}

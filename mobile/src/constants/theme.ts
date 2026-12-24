@@ -52,11 +52,6 @@ const Dark = {
   photoWarmHi: '#6e6e6e',
   photoWarmMid: '#333333',
   photoWarmLow: '#0d0d0d',
-  /** Header buttons (fill, pressed fill, rim, top highlight). */
-  glass: 'rgba(32,32,32,0.7)',
-  glassPressed: 'rgba(64,64,64,0.85)',
-  glassRim: 'rgba(255,255,255,0.16)',
-  glassHighlight: 'rgba(255,255,255,0.14)',
 } as const;
 
 /** Semantic palette shared by all screens and components. */
@@ -93,11 +88,6 @@ export const LightColors: ThemeColors = {
   lineStrong: '#c7c7c7',
   focus: '#000000',
   scrim: 'rgba(0,0,0,0.5)',
-
-  glass: 'rgba(255,255,255,0.88)',
-  glassPressed: 'rgba(235,235,235,0.96)',
-  glassRim: 'rgba(0,0,0,0.10)',
-  glassHighlight: 'rgba(255,255,255,0.6)',
 };
 
 export function isThemePreference(value: unknown): value is ThemePreference {

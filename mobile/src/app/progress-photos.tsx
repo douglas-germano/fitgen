@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Panel } from '@/components/cinematic';
 import { PhotoStory } from '@/components/editorial';
 import { SCREEN_COLUMN } from '@/components/grouped';
-import { Button, Chips, Dialog, HeaderButton, IconButton, ListItem, Page, PageSkeleton, QueryError, Row, Text, TopBar } from '@/components/ui';
+import { Button, Chips, Dialog, HeaderButton, IconButton, ListItem, Page, PageSkeleton, QueryError, Row, Text, TopBar, LargeTitle } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { POSES, useDeleteProgressPhoto, useProgressPhotos, useUploadProgressPhoto, type Pose, type ProgressPhoto } from '@/hooks/progress';
 import { errorMessage } from '@/lib/api';
@@ -81,9 +81,10 @@ export default function ProgressPhotosScreen() {
   return (
     <View style={{ flex: 1 }}>
       <Page tab={false}
-        topBar={<TopBar title="Fotos de progresso" back action={<HeaderButton icon={Plus} label="Adicionar foto" onPress={upload.isPending ? undefined : () => setAddOpen(true)} />} />}
+        topBar={<TopBar back action={<HeaderButton icon={Plus} label="Adicionar foto" onPress={upload.isPending ? undefined : () => setAddOpen(true)} />} />}
         refreshing={photos.isRefetching} onRefresh={photos.refetch}
         contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.four }}>
+        <LargeTitle title="Fotos de progresso" />
         <Chips options={POSES} value={pose} onChange={(p) => { setPose(p); setBeforeId(null); setNowId(null); }} />
 
         {all.length === 0 ? (

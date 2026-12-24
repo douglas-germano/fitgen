@@ -1,5 +1,5 @@
 import { AppAlert } from '@/lib/feedback';
-import { QueryError, Button, HeaderButton, Page, PageSkeleton, ProgressBar, Row, Text, TopBar } from '@/components/ui';
+import { QueryError, Button, HeaderButton, Page, PageSkeleton, ProgressBar, Row, Text, TopBar, LargeTitle } from '@/components/ui';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { Camera, CirclePlus, History, Plus, ShoppingBasket, Utensils } from 'lucide-react-native';
@@ -8,7 +8,6 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { MetricRow, Panel, WeekChart } from '@/components/cinematic';
-import { TabTitle } from '@/components/editorial';
 import { Group, GroupRow, GroupTitle, HeaderCard, SCREEN_COLUMN } from '@/components/grouped';
 import { MEAL_ICONS, MEAL_TYPES, MealLogger } from '@/components/meal-logger';
 import { OttoAvatar } from '@/components/otto';
@@ -121,8 +120,7 @@ export default function DietScreen() {
     <View style={{ flex: 1 }}>
     <Page
       tab
-      clearBar
-      topBar={<TopBar title="Dieta" showTitle={false} action={<HeaderButton icon={Plus} label="Registrar refeição" onPress={() => setLoggerOpen(true)} />} />}
+      topBar={<TopBar action={<HeaderButton icon={Plus} label="Registrar refeição" onPress={() => setLoggerOpen(true)} />} />}
       // Room for the floating "+" so it never covers the last meal.
       contentStyle={{ ...SCREEN_COLUMN, gap: 40, paddingBottom: Spacing.eight }}
       refreshing={daily.isRefetching}
@@ -130,7 +128,7 @@ export default function DietScreen() {
         daily.refetch();
         plan.refetch();
       }}>
-      <TabTitle title="Dieta" />
+      <LargeTitle title="Dieta" inBar />
       <CaloriesPanel calories={calories} goal={target} hasGoal={!!(plan.data?.calories || t)} />
 
       <View style={{ gap: Spacing.four }}>

@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ActionMenu } from '@/components/action-menu';
 import { CommunityFeed } from '@/components/community-feed';
 import { BackBar, GroupTitle, SCREEN_COLUMN, Tile, TileRow } from '@/components/grouped';
-import { Avatar, Badge, Button, Card, HeaderButton, Page, PageSkeleton, QueryError, Row, Text } from '@/components/ui';
+import { Avatar, Badge, Button, Card, HeaderButton, Page, PageSkeleton, QueryError, Row, Text, TitleAnchor } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useBlockUser, useCommunityProfile, useFollowUser, useReport, useRespondFriendRequest } from '@/hooks/community';
 import { useCommunityRefresh } from '@/hooks/use-community-refresh';
@@ -29,7 +29,7 @@ export default function UserScreen() {
   const [menuOpen, setMenuOpen] = useState(false);
   const error = (e: unknown) => AppAlert.alert('Não foi possível concluir', errorMessage(e));
 
-  if (query.isLoading) return <PageSkeleton title="Perfil" back />;
+  if (query.isLoading) return <PageSkeleton back />;
   if (query.error || !query.data) return <QueryError title="Perfil" back error={query.error} onRetry={query.refetch} />;
 
   const p = query.data;
@@ -51,7 +51,7 @@ export default function UserScreen() {
   const followIcon = p.follow_state === 'accepted' ? UserCheck : p.follow_state === 'pending' ? Clock : UserPlus;
 
   return <>
-    <Page clearBar
+    <Page
       topBar={<BackBar>{isSelf ? null : <HeaderButton icon={MoreHorizontal} label="Mais opções" onPress={() => setMenuOpen(true)} />}</BackBar>}
       refreshing={refreshing} onRefresh={refresh} contentStyle={SCREEN_COLUMN}>
 
@@ -60,7 +60,7 @@ export default function UserScreen() {
           <Avatar name={p.name} uri={p.profile_picture} size={104} />
         </View>
         <View style={{ alignItems: 'center', gap: Spacing.two }}>
-          <Text variant="titleLg" style={{ textAlign: 'center' }}>{p.name}</Text>
+          <TitleAnchor title={p.name}><Text variant="titleLg" accessibilityRole="header" style={{ textAlign: 'center' }}>{p.name}</Text></TitleAnchor>
           <Row style={{ gap: Spacing.two, flexWrap: 'wrap', justifyContent: 'center' }}>
             <Badge label={`Nível ${p.level}`} tone="soft" />
             {p.follows_me && !isSelf && <Badge label="Segue você" tone="chip" />}

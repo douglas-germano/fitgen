@@ -2,10 +2,9 @@ import { Bell, ChevronDown, ChevronUp, Clock, Droplet, Dumbbell, Flame, Moon, Su
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { SwitchRow } from '@/components/community';
-import { ScreenHeader } from '@/components/cinematic';
 import { BackBar, Group, GroupRow, SCREEN_COLUMN } from '@/components/grouped';
 import { useColors } from '@/providers/theme';
-import { Button, Dialog, Page, PageSkeleton, QueryError, Text } from '@/components/ui';
+import { Button, Dialog, Page, PageSkeleton, QueryError, Text, LargeTitle } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useOttoPlan, useUpdateOttoPreferences } from '@/hooks/queries';
 import { errorMessage } from '@/lib/api';
@@ -30,14 +29,14 @@ export default function OttoNotificationsScreen() {
   const update = (changes: Partial<OttoPreferences>) =>
     save.mutate(changes, { onError: e => AppAlert.alert('Não foi possível salvar', errorMessage(e)) });
 
-  if (plan.isLoading) return <PageSkeleton title="Configurações de notificações" back />;
+  if (plan.isLoading) return <PageSkeleton title="Configurações" back />;
   if (plan.error || !plan.data) return <QueryError title="Configurações de notificações" back error={plan.error} onRetry={plan.refetch} />;
   const { preferences: prefs, nudges } = plan.data;
   const learned = plan.data.learned_workout_minutes ?? 18 * 60;
   const busy = save.isPending;
 
-  return <Page clearBar topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={plan.isRefetching} onRefresh={() => void plan.refetch()}>
-    <ScreenHeader title="Configurações" />
+  return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={plan.isRefetching} onRefresh={() => void plan.refetch()}>
+    <LargeTitle title="Configurações" />
     <Text style={{ fontSize: 14, lineHeight: 21 }} color={Colors.inkBody}>
       O Otto olha o seu dia (plano, treinos, água, refeições) e só avisa quando faz diferença. Registrou? O lembrete some.
     </Text>

@@ -1,5 +1,5 @@
 import { AppAlert, AppActionSheet } from '@/lib/feedback';
-import { QueryError, Button, Chip, Dialog, IconButton, Input, MoreButton, Page, PageSkeleton, Row, Text } from '@/components/ui';
+import { QueryError, Button, Chip, Dialog, Input, MoreButton, Page, PageSkeleton, Row, Text, HeaderButton, LargeTitle } from '@/components/ui';
 import { coverFor, Hero, MetricRow, PlanRow } from '@/components/cinematic';
 import { useColors } from '@/providers/theme';
 import { useQueryClient } from '@tanstack/react-query';
@@ -51,7 +51,7 @@ export default function WorkoutPlanScreen() {
   const [editing, setEditing] = useState<Exercise | null>(null);
   const [renaming, setRenaming] = useState<RenameTarget | null>(null);
 
-  if (isLoading) return <PageSkeleton title="Plano" back tab={false} />;
+  if (isLoading) return <PageSkeleton back tab={false} />;
   if (error) return <QueryError title="Plano" back error={error} onRetry={refetch} />;
   if (!plan) {
     return (
@@ -109,7 +109,7 @@ export default function WorkoutPlanScreen() {
   return (
     <Page
       tab={false}
-      topBar={<BackBar><IconButton icon={Pencil} label="Renomear plano" onPress={() => setRenaming({ kind: 'plan', id: plan.id, name: plan.name })} /></BackBar>}
+      topBar={<BackBar><HeaderButton icon={Pencil} label="Renomear plano" onPress={() => setRenaming({ kind: 'plan', id: plan.id, name: plan.name })} /></BackBar>}
       hero={activeDay ? <Hero cover={coverFor(activeDay)} badge={today ? 'Treino de hoje' : DAY_LABELS[activeDay.day_of_week]} live={today} /> : <Hero icon={Dumbbell} />}
       refreshing={isRefetching}
       onRefresh={refetch}
@@ -123,9 +123,7 @@ export default function WorkoutPlanScreen() {
         <>
           <Pressable onPress={() => setRenaming({ kind: 'day', id: activeDay.id, name: workoutTitle(activeDay) })} accessibilityRole="button"
             accessibilityHint="Renomear treino" style={({ pressed }) => ({ gap: 4, opacity: pressed ? 0.7 : 1 })}>
-            <Text accessibilityRole="header" font="display" style={{ fontSize: 40, lineHeight: 46, fontWeight: '700' }} numberOfLines={2} adjustsFontSizeToFit>
-              {workoutTitle(activeDay)}
-            </Text>
+            <LargeTitle title={workoutTitle(activeDay)} />
             <Text font="display" color={Colors.volt} style={{ fontSize: 19, lineHeight: 24, fontWeight: '500' }}>
               {capitalize(activeDay.focus ?? DAY_LABELS[activeDay.day_of_week] ?? 'Treino')}
             </Text>

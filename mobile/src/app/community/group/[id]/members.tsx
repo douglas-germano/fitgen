@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { openProfile } from '@/components/community';
 import { GroupAvatar } from '@/components/group-photo';
 import { BackBar, Group, GroupRow, HeaderCard, MediaRow, SCREEN_COLUMN } from '@/components/grouped';
-import { Avatar, Page, PageSkeleton, QueryError, Text } from '@/components/ui';
+import { Avatar, Page, PageSkeleton, QueryError, Text, LargeTitle } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useGroup, useGroupSummary, useLeaveGroup } from '@/hooks/community';
 import { useCommunityRefresh } from '@/hooks/use-community-refresh';
@@ -13,14 +13,14 @@ import { errorMessage } from '@/lib/api';
 export default function GroupMembersScreen() {
   const { id } = useLocalSearchParams<{ id: string }>(); const query = useGroup(id); const leave = useLeaveGroup(); const summary = useGroupSummary(id);
   const { refreshing, refresh } = useCommunityRefresh();
-  if (query.isLoading) return <PageSkeleton title="Membros e ranking" back />;
+  if (query.isLoading) return <PageSkeleton back />;
   if (query.error || !query.data) return <QueryError title="Membros e ranking" back error={query.error} onRetry={query.refetch} />;
   const g = query.data;
-  return <Page clearBar topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={refreshing} onRefresh={refresh}>
+  return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={refreshing} onRefresh={refresh}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three }}>
       <GroupAvatar group={g} size={52} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Text accessibilityRole="header" font="display" style={{ fontSize: 40, lineHeight: 48 }} numberOfLines={2}>{g.name}</Text>
+        <LargeTitle title={g.name} />
         <Text muted style={{ fontSize: 13 }}>{g.is_public ? 'Público' : 'Privado'} · {g.member_count} {g.member_count === 1 ? 'pessoa' : 'pessoas'}</Text>
       </View>
     </View>

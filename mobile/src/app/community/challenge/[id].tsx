@@ -14,7 +14,7 @@ import { AppAlert } from '@/lib/feedback';
 export default function ChallengeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>(); const query = useChallenge(id); const join = useJoinChallenge(); const del = useDeleteChallenge();
   const error = (e: unknown) => AppAlert.alert('Erro no desafio', errorMessage(e));
-  if (query.isLoading) return <PageSkeleton title="Desafio" back />;
+  if (query.isLoading) return <PageSkeleton back />;
   if (query.error || !query.data) return <QueryError title="Desafio" back error={query.error} onRetry={query.refetch} />;
   const c = query.data;
   const canToggle = !c.completed && (c.joined || c.status !== 'ended');
@@ -22,7 +22,7 @@ export default function ChallengeScreen() {
     const run = () => join.mutate({ id, join: !c.joined }, { onError: error });
     if (c.joined) AppAlert.alert('Sair do desafio?', undefined, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Sair', style: 'destructive', onPress: run }]); else run();
   };
-  return <Page clearBar topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={query.isRefetching} onRefresh={query.refetch}
+  return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={query.isRefetching} onRefresh={query.refetch}
     footer={canToggle ? <Button size="lg" title={c.joined ? 'Sair do desafio' : 'Participar'} variant={c.joined ? 'soft' : 'primary'} loading={join.isPending} onPress={toggle} /> : undefined}>
     <ChallengeCard challenge={c} largeCover onPress={() => {}} />
     {c.description ? <Text>{c.description}</Text> : null}

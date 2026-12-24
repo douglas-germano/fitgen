@@ -8,7 +8,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { Eyebrow, MetricRow, Panel } from '@/components/cinematic';
 import { PhotoStory } from '@/components/editorial';
 import { Group, GroupRow, GroupTitle, SCREEN_COLUMN } from '@/components/grouped';
-import { Button, Chip, Page, PageSkeleton, QueryError, Row, Text, TopBar } from '@/components/ui';
+import { Button, Chip, Page, PageSkeleton, QueryError, Row, Text, TopBar, LargeTitle } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
 import { useDietPlan } from '@/hooks/queries';
@@ -47,11 +47,12 @@ export default function DietPlanScreen() {
   const [regenerating, setRegenerating] = useState(false);
   const [openMeals, setOpenMeals] = useState<string[]>([]);
 
-  if (isLoading) return <PageSkeleton title="Plano Alimentar" back tab={false} />;
-  if (error) return <QueryError title="Plano Alimentar" back error={error} onRetry={refetch} />;
+  if (isLoading) return <PageSkeleton title="Plano alimentar" back tab={false} />;
+  if (error) return <QueryError title="Plano alimentar" back error={error} onRetry={refetch} />;
   if (!plan?.weekly_plan) {
     return (
-      <Page tab={false} topBar={<TopBar title="Plano alimentar" back />} contentStyle={SCREEN_COLUMN}>
+      <Page tab={false} topBar={<TopBar back />} contentStyle={SCREEN_COLUMN}>
+        <LargeTitle title="Plano alimentar" />
         <PhotoStory title="Seu cardápio" meta="Defina suas preferências e o Otto monta a semana. Leva 1 minuto." icon={Utensils} style={{ height: 300 }} />
         <Button size="lg" title="Criar plano alimentar" onPress={() => router.push('/diet-preferences')} />
       </Page>
@@ -79,10 +80,11 @@ export default function DietPlanScreen() {
   return (
     <Page
       tab={false}
-      topBar={<TopBar title="Plano alimentar" back />}
+      topBar={<TopBar back />}
       contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.five }}
       refreshing={isRefetching}
       onRefresh={refetch}>
+      <LargeTitle title="Plano alimentar" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.two }}>
         {currentWeek().map((d) => {
           const key = DAY_KEYS[d.getDay()];

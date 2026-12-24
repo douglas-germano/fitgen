@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, View } from 'react-native';
 import type { CustomerInfo, PurchasesPackage } from 'react-native-purchases';
 
-import { Badge, Button, LinkText, Page, Row, Text } from '@/components/ui';
+import { Badge, Button, LinkText, Page, Row, Text, LargeTitle } from '@/components/ui';
 import { Eyebrow, Hero, Panel, Section } from '@/components/cinematic';
 import { BackBar } from '@/components/grouped';
 import { Radius, Spacing } from '@/constants/theme';
@@ -253,7 +253,7 @@ export function PaywallView({ gate = false }: { gate?: boolean }) {
       hero={<Hero cover="peito" icon={gate ? Lock : BadgeCheck} badge={plan.premium && !gate ? 'Ativo' : 'Premium'} live={plan.premium && !gate} height={300} />}>
       <View style={{ gap: Spacing.two }}>
         <Eyebrow text="Treino · Dieta · IA" />
-        <Text variant="display" accessibilityRole="header" style={{ fontSize: 42, lineHeight: 46 }}>{gate ? 'Assine para continuar' : 'FitGen Premium'}</Text>
+        <LargeTitle title={gate ? 'Assine para continuar' : 'FitGen Premium'} />
         <Text style={{ fontSize: 14, lineHeight: 21 }} color={Colors.inkBody}>
           {gate
             ? 'Seu acesso ao FitGen precisa de uma assinatura ativa. Comece com 7 dias grátis e cancele quando quiser.'

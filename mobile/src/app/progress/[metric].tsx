@@ -6,7 +6,7 @@ import { formatDelta, formatMetric, isMetric, METRICS, orderedHistory, PERIOD_DA
 import { emaTrend, TrendDotsChart } from '@/components/charts';
 import { Eyebrow, MetricRow, Panel } from '@/components/cinematic';
 import { BackBar, Group, GroupRow, SCREEN_COLUMN } from '@/components/grouped';
-import { Page, PageSkeleton, QueryError, Row, Segmented, Text } from '@/components/ui';
+import { Page, PageSkeleton, QueryError, Row, Segmented, Text, LargeTitle } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
 import { useMetricHistory } from '@/hooks/queries';
@@ -44,8 +44,8 @@ export default function BodyMetricScreen() {
   const fmt = (v: number) => formatMetric(metric, v);
 
   return (
-    <Page clearBar topBar={<BackBar />} contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.five }} refreshing={history.isRefetching} onRefresh={history.refetch}>
-      <Text accessibilityRole="header" font="display" style={{ fontSize: 40, lineHeight: 48 }}>{title}</Text>
+    <Page topBar={<BackBar />} contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.five }} refreshing={history.isRefetching} onRefresh={history.refetch}>
+      <LargeTitle title={title} />
 
       <Segmented options={PERIODS.map((p) => ({ value: p, label: p }))} value={period} onChange={setPeriod} />
 

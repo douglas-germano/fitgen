@@ -1,4 +1,4 @@
-import { QueryError, Page, PageSkeleton, Text, TopBar } from '@/components/ui';
+import { QueryError, Page, PageSkeleton, Text, TopBar, LargeTitle } from '@/components/ui';
 import { router } from 'expo-router';
 import { CalendarDays } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
@@ -53,7 +53,8 @@ export default function WorkoutHistoryScreen() {
   }
 
   return (
-    <Page tab={false} topBar={<TopBar title="Histórico" back />} contentStyle={SCREEN_COLUMN} refreshing={isRefetching} onRefresh={refetch}>
+    <Page tab={false} topBar={<TopBar back />} contentStyle={SCREEN_COLUMN} refreshing={isRefetching} onRefresh={refetch}>
+      <LargeTitle title="Histórico" />
       {sessions.length === 0 ? (
         <Group>
           <GroupRow icon={CalendarDays} title="Nenhum treino registrado ainda" caption="Os treinos que você concluir aparecem aqui." />

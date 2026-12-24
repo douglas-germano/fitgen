@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 
 import { FieldRow, Group, SectionLabel } from '@/components/grouped';
-import { Button, Chip, Page, PageSkeleton, QueryError, Text, TopBar } from '@/components/ui';
+import { Button, Chip, Page, PageSkeleton, QueryError, Text, TopBar, LargeTitle } from '@/components/ui';
 import { fontFor, Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
 import { useProfile } from '@/hooks/queries';
@@ -63,7 +63,8 @@ function ProfileForm({ profile }: { profile: Profile }) {
   );
   return (
     // "Objetivos e dados" (iPhone ProfileEditView): grouped sections with small uppercase headers.
-    <Page topBar={<TopBar title={onboarding ? 'Configure seu perfil' : 'Objetivos e dados'} back />} contentStyle={{ gap: Spacing.five }}>
+    <Page topBar={<TopBar back />} contentStyle={{ gap: Spacing.five }}>
+      <LargeTitle title={onboarding ? 'Configure seu perfil' : 'Objetivos e dados'} />
       <SectionLabel text="Dados físicos" />
       <Group>
         <FieldRow label="Idade" value={form.age} onChangeText={(v) => change('age', v)} unit="anos" decimal={false} />

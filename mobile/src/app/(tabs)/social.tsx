@@ -47,7 +47,7 @@ export default function SocialScreen() {
   const { data: unreadDms } = useUnreadMessages();
 
   return <View style={{ flex: 1, backgroundColor: Colors.surface }}>
-    <Page tab clearBar topBar={<TopBar title="Comunidade" showTitle={false}
+    <Page tab topBar={<TopBar title="Comunidade"
         center={tab === 'feed' ? <FeedPicker value={feedKind} onChange={setFeedKind} /> : undefined}
         leading={<HeaderButton label="Meu perfil na comunidade" hint="Abre seu perfil público" onPress={() => me.data && openProfile(me.data.id)}>
           <Avatar name={me.data?.name} uri={me.data?.profile_picture} size={36} />
@@ -114,8 +114,8 @@ function FeedPicker({ value, onChange }: { value: FeedKind; onChange: (v: FeedKi
   const MENU = 260;
   return <>
     <Pressable ref={ref} onPress={show} accessibilityRole="button" accessibilityLabel={`Feed: ${current.label}`} accessibilityHint="Escolhe entre Para você e Seguindo" hitSlop={8}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 16, borderRadius: 20, backgroundColor: Colors.glass, borderWidth: 1, borderColor: Colors.line, opacity: pressed ? 0.8 : 1 })}>
-      <Text style={{ fontSize: 15, fontWeight: '700' }}>{current.label}</Text>
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, opacity: pressed ? 0.8 : 1 })}>
+      <Text style={{ fontSize: 17, lineHeight: 22, fontWeight: '500' }}>{current.label}</Text>
       <ChevronDown size={16} color={Colors.inkMuted} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
     </Pressable>
     <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)} statusBarTranslucent>

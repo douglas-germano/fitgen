@@ -44,7 +44,7 @@ export default function OutdoorDetailScreen() {
   });
 
   if (detail.error) return <QueryError title="Resumo da atividade" back error={detail.error} onRetry={detail.refetch} />;
-  if (!detail.data) return <PageSkeleton title="Resumo da atividade" back tab={false} />;
+  if (!detail.data) return <PageSkeleton back tab={false} />;
 
   const { record, pending } = detail.data;
   const date = new Date(record.started_at).toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' });

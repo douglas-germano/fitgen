@@ -6,9 +6,7 @@
  * DayPicker, ScheduleItem, TopBar…) plus the app pieces drawn on the
  * "Componentes" board (Input, Badge, EmptyState, Skeleton, Dialog, Sheet).
  */
-import { router, useFocusEffect } from 'expo-router';
-import { BlurView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { Image } from 'expo-image';
 import {
   ArrowDownRight,
@@ -20,7 +18,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { createContext, use, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type Ref, type RefObject } from 'react';
 import {
   ActivityIndicator,
   Animated as NativeAnimated,
@@ -45,6 +43,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import Animated, {
+  useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
   useReducedMotion,
@@ -52,10 +51,11 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { GestureDetector, type useCompetingGestures } from 'react-native-gesture-handler';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { tabBarClearance, Control, displayFontFor, fontFor, Radius, Spacing } from '@/constants/theme';
-import { useAppTheme, useColors } from '@/providers/theme';
+import { tabBarClearance, Control, DarkColors, displayFontFor, fontFor, Radius, Spacing } from '@/constants/theme';
+import { useColors } from '@/providers/theme';
 import { Motion } from '@/constants/motion';
 import { MEDIA_URL, errorMessage } from '@/lib/api';
 import { FeedbackLayer } from '@/components/feedback';
@@ -120,9 +120,37 @@ export function Row({ style, ...rest }: ViewProps) {
   return <View style={[{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }, style]} {...rest} />;
 }
 
+type LargeTitleState = {
+  title: string;
+  /** Edges inside the scroll content; unknown until the first layout. */
+  top?: number;
+  bottom?: number;
+};
+
+/** What the floating bar and the page under it tell each other. Outside a <Page> a bar just shows its title. */
+const PageHeaderContext = createContext<{
+  large: LargeTitleState | null;
+  /** The large title went under the bar, so the small centered one is showing. */
+  collapsed: boolean;
+  /** The bar is transparent over the opening photo: its glyphs are white in both themes. */
+  onPhoto: boolean;
+  setLarge?: (large: LargeTitleState | null) => void;
+  content?: RefObject<ComponentRef<typeof View> | null>;
+  /** Runs `fn` each time a drag starts on the page, without re-rendering it; returns the unsubscribe. */
+  onDrag?: (fn: () => void) => () => void;
+  ready: boolean;
+}>({ large: null, collapsed: true, onPhoto: false, ready: true });
+
+/** Scroll distance that hands a title sitting in the bar's own row (tab roots) over to the small one. */
+const COLLAPSE_MIN = 10;
+/** Small line that sits over the title on a photo, with its gap. */
+const PHOTO_COPY = 28;
+
 /**
- * Standard screen: white surface, 20px gutters, 24px between sections,
- * optional TopBar and pull-to-refresh. Navigation owns the screen transition.
+ * Standard screen: 20px gutters, 32px between sections, optional TopBar and pull-to-refresh.
+ *
+ * One header behavior everywhere: at rest the bar has no fill and the page shows its large title; once that
+ * title scrolls under the bar, the bar is solid and the title sits in it, small and centered between the buttons.
  */
 export function Page({
   children,
@@ -133,17 +161,14 @@ export function Page({
   contentStyle,
   footer,
   hero,
-  clearBar = false,
   pull,
 }: {
   /** A gesture that takes the pull at the top of the page, instead of pull-to-refresh. */
-  pull?: { gesture: ReturnType<typeof useCompetingGestures>; onScrollY: (y: number) => void };
-  /** Tab roots like the iPhone: the bar has no fill or blur, only a dark fade under the status bar. */
-  clearBar?: boolean;
+  pull?: { gesture: ReturnType<typeof useCompetingGestures>; /** A worklet: runs on the UI thread on every scroll frame. */ onScrollY: (y: number) => void };
   children: ReactNode;
-  /** Full-bleed photo at the top (Cinematic detail screens): it runs under the status bar and top bar, with light status bar icons while it is there, and the bar stays clear until the page scrolls. */
+  /** Full-bleed photo at the top: it runs under the status bar and the bar, which stay clear and white until the photo or its title is gone. */
   hero?: ReactNode;
-  /** Floats over the scroll view with a blur so content passes behind it (usually a <TopBar />). */
+  /** Floats over the scroll view (usually a <TopBar /> or <BackBar />). */
   topBar?: ReactNode;
   /** Pad for the native tab bar. */
   tab?: boolean;
@@ -154,35 +179,84 @@ export function Page({
   footer?: ReactNode;
 }) {
   const Colors = useColors();
-  const { scheme } = useAppTheme();
   const insets = useSafeAreaInsets();
   const bottom = (footer ? 0 : tab ? tabBarClearance(insets.bottom) : insets.bottom) + Spacing.six;
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const content = useRef<ComponentRef<typeof View>>(null);
   const ios = Platform.OS === 'ios';
-  // The top bar floats over the content (blurred), so the list scrolls "behind" it. Its height is the
-  // scroll inset: safe area + 12 + 44 (TopBar min height) + 12, replaced by the measured value.
+  // The bar floats, so its height is the scroll inset: safe area + 12 + 44 + 12, replaced by the measured value.
   const [barHeight, setBarHeight] = useState(insets.top + Spacing.three + Control.lg + Spacing.three);
   const inset = topBar ? barHeight : 0;
-  const [scrolled, setScrolled] = useState(false);
-  /** The content went under the header buttons, so a clear bar needs its fill. */
-  const [passed, setPassed] = useState(false);
+  // Without a top bar the content clears the status bar itself.
+  const paddingTop = hero ? 0 : topBar ? Spacing.three + (ios ? 0 : inset) : insets.top + Spacing.four;
   const [heroHeight, setHeroHeight] = useState(0);
-  const [overHero, setOverHero] = useState(true);
-  // A filled bar covers the photo as soon as the page scrolls; a clear one leaves it visible until it is gone.
-  const lightStatus = !!hero && (clearBar ? overHero : !scrolled);
-  const [focused, setFocused] = useState(true);
-  // Tab screens stay mounted, so the status bar override must follow focus.
+  const [large, setLarge] = useState<LargeTitleState | null>(null);
+  const [solid, setSolid] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  // Until the page has reported its large title (or that it has none), the bar holds the small one back.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setReady(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  // Scroll is tracked on the UI thread; React only hears about it when a threshold is crossed.
+  const solidNow = useSharedValue(false);
+  const collapsedNow = useSharedValue(false);
+  const dragListeners = useRef(new Set<() => void>());
+  const onDrag = useCallback((fn: () => void) => {
+    dragListeners.current.add(fn);
+    return () => { dragListeners.current.delete(fn); };
+  }, []);
+  const notifyDrag = useCallback(() => dragListeners.current.forEach((fn) => fn()), []);
+
+  // Where the large title has fully passed under the bar, in scroll distance.
+  const collapseAt = large?.bottom === undefined ? Infinity : Math.max(COLLAPSE_MIN, (ios ? inset : 0) + paddingTop + large.bottom - barHeight);
+  // The fill is the page's own color, so on plain pages it can come in at once without being seen. Titles in the
+  // bar's row wait for the handover, and photos stay uncovered until their copy would run into the buttons.
+  const copyAt = large?.top === undefined ? Infinity : large.top - barHeight - PHOTO_COPY;
+  const solidAt = hero ? Math.max(COLLAPSE_MIN, Math.min(copyAt, heroHeight - barHeight)) : collapseAt === COLLAPSE_MIN ? COLLAPSE_MIN : 1;
+  const onPhoto = !!hero && !solid;
+
+  // Tab screens stay mounted (iOS mounts them all at once), so the status bar override only follows real focus.
+  const [focused, setFocused] = useState(false);
   useFocusEffect(useCallback(() => {
     setFocused(true);
     return () => setFocused(false);
   }, []));
+  // On the iPhone the native stack screen decides, and ignores <StatusBar>. A tab page belongs to the stack above its own.
+  const barLight = onPhoto || Colors.surface === DarkColors.surface;
+  const navigation = useNavigation();
+  useEffect(() => {
+    if (!ios || !focused) return;
+    (tab ? navigation.getParent() : navigation)?.setOptions({ statusBarStyle: barLight ? 'light' : 'dark' });
+  }, [ios, focused, tab, navigation, barLight]);
   useFocusEffect(useCallback(() => {
     if (!tab) return;
     scroll.current?.scrollTo({ y: ios ? -inset : 0, animated: false });
-  }, [tab, ios, inset]));
+    // A tab that was off screen gets no scroll event for this.
+    solidNow.set(false);
+    collapsedNow.set(false);
+    setSolid(false);
+    setCollapsed(false);
+  }, [tab, ios, inset, solidNow, collapsedNow]));
+
+  const header = useMemo(() => ({ large, collapsed, onPhoto, setLarge, content, onDrag, ready }), [large, collapsed, onPhoto, onDrag, ready]);
+
+  const onPullY = pull?.onScrollY;
+  const onScroll = useAnimatedScrollHandler({
+    onBeginDrag: () => { scheduleOnRN(notifyDrag); },
+    onScroll: (e) => {
+      const y = e.contentOffset.y + (ios ? inset : 0);
+      onPullY?.(y);
+      const s = y >= solidAt;
+      if (s !== solidNow.get()) { solidNow.set(s); scheduleOnRN(setSolid, s); }
+      const c = y >= collapseAt;
+      if (c !== collapsedNow.get()) { collapsedNow.set(c); scheduleOnRN(setCollapsed, c); }
+    },
+  });
 
   const list = (
-      <ScrollView
+      <Animated.ScrollView
         ref={scroll}
         style={{ flex: 1 }}
         alwaysBounceVertical={onRefresh ? true : undefined}
@@ -191,57 +265,111 @@ export function Page({
         contentOffset={ios ? { x: 0, y: -inset } : undefined}
         scrollIndicatorInsets={ios ? { top: inset } : undefined}
         scrollEventThrottle={16}
-        onScroll={(e) => {
-          const y = e.nativeEvent.contentOffset.y + (ios ? inset : 0);
-          pull?.onScrollY(y);
-          setScrolled(y > 2);
-          setPassed(y > Spacing.eight);
-          if (hero) setOverHero(y < heroHeight - inset - Control.lg - Spacing.eight);
-        }}
+        onScroll={onScroll}
         keyboardDismissMode="on-drag"
-        contentContainerStyle={{ paddingHorizontal: Spacing.five, // Without a top bar the content clears the status bar itself.
-        paddingTop: hero ? 0 : topBar ? Spacing.three + (ios ? 0 : inset) : insets.top + Spacing.four, paddingBottom: bottom }}
+        contentContainerStyle={{ paddingHorizontal: Spacing.five, paddingTop, paddingBottom: bottom }}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           onRefresh ? (
             <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={Colors.inkMuted} />
           ) : undefined
         }>
-        {hero ? <View onLayout={(e) => setHeroHeight(e.nativeEvent.layout.height)} style={{ marginHorizontal: -Spacing.five, marginTop: ios ? -inset : 0 }}>{hero}</View> : null}
-        <View style={[{ gap: Spacing.eight }, contentStyle, hero ? { marginTop: Spacing.six } : null]}>
-          {children}
+        <View ref={content} collapsable={false}>
+          {hero ? <View onLayout={(e) => setHeroHeight(e.nativeEvent.layout.height)} style={{ marginHorizontal: -Spacing.five, marginTop: ios ? -inset : 0 }}>{hero}</View> : null}
+          <View style={[{ gap: Spacing.eight }, contentStyle, hero ? { marginTop: Spacing.six } : null]}>
+            {children}
+          </View>
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
   );
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: Colors.surface }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
-      {lightStatus && focused ? <StatusBar barStyle="light-content" /> : null}
-      {pull ? <GestureDetector gesture={pull.gesture}>{list}</GestureDetector> : list}
-      {topBar ? (
-        <View
-          onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}
-          pointerEvents="box-none"
-          style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, paddingTop: insets.top + Spacing.three, paddingHorizontal: Spacing.five, paddingBottom: Spacing.three, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: scrolled && !clearBar ? Colors.line : 'transparent' }}>
-          {clearBar && !lightStatus && (
-            <LinearGradient pointerEvents="none" colors={[Colors.surface, Colors.surface, `${Colors.surface}00`]} locations={[0, passed ? 0.85 : 0.6, 1]}
-              style={{ position: 'absolute', top: 0, left: 0, right: 0, height: passed ? inset + Spacing.two : insets.top + 10 }} />
-          )}
-          {!clearBar && (!hero || scrolled) && <BlurView pointerEvents="none" intensity={5} tint={scheme === 'dark' ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />}
-          {!clearBar && (!hero || scrolled) && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: Colors.surface + (ios ? '14' : 'ff') }]} />}
-          {topBar}
-        </View>
-      ) : null}
-      {footer ? (
-        <View style={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.three, paddingBottom: insets.bottom + Spacing.three, gap: Spacing.three }}>
-          {footer}
-        </View>
-      ) : null}
-    </KeyboardAvoidingView>
+    <PageHeaderContext value={header}>
+      <KeyboardAvoidingView style={{ flex: 1, backgroundColor: Colors.surface }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
+        {/* Every focused page sets it: the last one mounted wins, so a photo page left in a hurry cannot keep it white. */}
+        {focused ? <StatusBar barStyle={barLight ? 'light-content' : 'dark-content'} /> : null}
+        {pull ? <GestureDetector gesture={pull.gesture}>{list}</GestureDetector> : list}
+        {topBar ? (
+          <View
+            onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}
+            pointerEvents="box-none"
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, paddingTop: insets.top + Spacing.three, paddingHorizontal: Spacing.five, paddingBottom: Spacing.three }}>
+            <Fade visible={solid} style={[StyleSheet.absoluteFill, { backgroundColor: Colors.surface }]} />
+            {/* No large title: the line comes in as soon as something is under the bar. */}
+            <Fade visible={large ? collapsed : solid} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth, backgroundColor: Colors.lineStrong }} />
+            {topBar}
+          </View>
+        ) : null}
+        {footer ? (
+          <View style={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.three, paddingBottom: insets.bottom + Spacing.three, gap: Spacing.three }}>
+            {footer}
+          </View>
+        ) : null}
+      </KeyboardAvoidingView>
+    </PageHeaderContext>
   );
 }
 
-/** Centered title between two 40px round buttons (back / bell / more). */
+/** Fades its content in place; `rise` also lifts it a few points, like the native small title. */
+function Fade({ visible, rise = 0, style, children }: { visible: boolean; rise?: number; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
+  const reducedMotion = useReducedMotion();
+  const shown = useAnimatedStyle(() => ({
+    opacity: withTiming(visible ? 1 : 0, { duration: Motion.message }),
+    transform: [{ translateY: withTiming(visible || reducedMotion ? 0 : rise, { duration: Motion.message }) }],
+  }));
+  return <Animated.View pointerEvents="none" style={[style, shown]}>{children}</Animated.View>;
+}
+
+/**
+ * Marks the page's own large title, whatever it looks like (a line of text, a name under a photo). When it
+ * scrolls under the bar, the bar shows `title` small and centered.
+ */
+export function TitleAnchor({ title, style, children }: { title: string; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  const { setLarge, content, onDrag } = use(PageHeaderContext);
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  const at = useRef<{ top: number; bottom: number } | undefined>(undefined);
+  const measure = useCallback(() => {
+    if (!content?.current) return;
+    ref.current?.measureLayout(content.current, (_x, y, _w, h) => {
+      if (at.current?.top === y && at.current.bottom === y + h) return;
+      at.current = { top: y, bottom: y + h };
+      setLarge?.({ title, ...at.current });
+    });
+  }, [content, setLarge, title]);
+  // Before the first paint, so the small title never flashes beside the large one.
+  useLayoutEffect(() => {
+    setLarge?.({ title, ...at.current });
+    return () => setLarge?.(null);
+  }, [setLarge, title]);
+  // What loads around the title moves it without a layout event of its own, so each drag reads the edges again.
+  useEffect(() => onDrag?.(measure), [onDrag, measure]);
+  return (
+    <View ref={ref} collapsable={false} style={style} onLayout={measure}>
+      {children}
+    </View>
+  );
+}
+
+/** Large light title that opens a page and collapses into the bar on scroll. `inBar`: in the buttons' own row (tab roots). */
+export function LargeTitle({ title, subtitle, lines = 2, inBar = false, actionsWidth = Control.lg }: {
+  title: string;
+  subtitle?: string | null;
+  lines?: number;
+  inBar?: boolean;
+  /** Room for the buttons beside an `inBar` title. */
+  actionsWidth?: number;
+}) {
+  return (
+    <View style={[{ gap: Spacing.one }, inBar && { marginTop: -(Control.lg + 2 * Spacing.three + 1), paddingRight: actionsWidth + Spacing.two }]}>
+      <TitleAnchor title={title}>
+        <Text accessibilityRole="header" font="display" numberOfLines={inBar ? 1 : lines} style={{ fontSize: 40, lineHeight: 46 }}>{title}</Text>
+      </TitleAnchor>
+      {subtitle ? <Text muted style={{ fontSize: 15, lineHeight: 21 }}>{subtitle}</Text> : null}
+    </View>
+  );
+}
+
+/** Bar with the title centered between its buttons. On a page with a large title it only shows once that one is gone. */
 export function TopBar({
   title,
   back = false,
@@ -250,84 +378,86 @@ export function TopBar({
   leading,
   center,
   titleAccessory,
-  actionWidth = Control.lg,
-  showTitle = true,
 }: {
-  title: string;
+  /** Defaults to the page's large title. */
+  title?: string;
   /** Custom content in place of the centered title (e.g. a picker). */
   center?: ReactNode;
-  /** Tab roots hide the title like the iPhone (it stays for screen readers). */
-  showTitle?: boolean;
-  /** Reserve room for a pair of header actions while keeping the title centered. */
-  actionWidth?: number;
   /** Optional image beside the centered title. */
   titleAccessory?: ReactNode;
-  /** Show the back button (defaults to router.back()). */
+  /** Show the back button (defaults to the previous screen, or home). */
   back?: boolean;
   onBack?: () => void;
-  /** Right slot, usually an <IconButton />. */
+  /** Right slot, usually a <HeaderButton /> or <HeaderActions />. */
   action?: ReactNode;
-  /** Optional left action on root pages, balanced with the right action. */
+  /** Optional left action on root pages. */
   leading?: ReactNode;
 }) {
+  const { large, collapsed, ready } = use(PageHeaderContext);
+  const label = title ?? large?.title ?? '';
+  const visible = ready && (!large || collapsed);
   return (
-    // Fixed minimum height: without it the bar is as tall as its tallest child
-    // (22 with no actions, 40 with a back button, 44 with the bell/avatar), so headers jumped between pages.
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: Control.lg }}>
-      <View style={{ width: actionWidth }}>
+    // Equal side columns keep the title in the middle of the screen, whatever the buttons take.
+    <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: Spacing.three, height: Control.lg }}>
+      <View style={{ flex: 1, minWidth: Control.sm, alignItems: 'flex-start' }}>
         {leading ?? (back || onBack ? (
-          <HeaderButton icon={ChevronLeft} label="Voltar" onPress={onBack ?? (() => router.back())} />
+          <HeaderButton icon={ChevronLeft} label="Voltar" onPress={onBack ?? (() => router.canGoBack() ? router.back() : router.replace('/'))} />
         ) : null)}
       </View>
-      {center ? <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}>{center}</View> : titleAccessory ? <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', gap: Spacing.two, alignItems: 'center', justifyContent: 'center' }}>
-        {titleAccessory}
-        <Text variant="titleMd" style={{ flexShrink: 1, fontSize: 18 }} accessibilityRole="header" numberOfLines={1}>{title}</Text>
-      </View> : <Text variant="titleMd" style={{ flex: 1, textAlign: 'center', fontSize: 18, opacity: showTitle ? 1 : 0 }} accessibilityRole="header" numberOfLines={1}>
-        {title}
-      </Text>}
-      <View style={{ width: actionWidth, alignItems: 'flex-end' }}>{action}</View>
+      {center ?? (
+        <Fade visible={visible} rise={8} style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
+          {titleAccessory}
+          <Text accessibilityRole={large ? undefined : 'header'} aria-hidden={!visible} numberOfLines={1} style={{ flexShrink: 1, fontSize: 17, lineHeight: 22, fontWeight: '500' }}>{label}</Text>
+        </Fade>
+      )}
+      <View style={{ flex: 1, minWidth: Control.sm, alignItems: 'flex-end' }}>{action}</View>
     </View>
   );
 }
 
+/** Two or more header buttons side by side: the gap makes their 44 pt touch areas meet without overlapping. */
+export function HeaderActions({ children }: { children: ReactNode }) {
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.five }}>{children}</View>;
+}
+
+/** Glyph size in the bar, and how much of the 44 pt touch area hangs out of the layout on each side. */
+const HEADER_GLYPH = 24;
+
 /**
- * 44 pt header glyph on a glass circle (bell, plus, history, back), like the iPhone's iOS 26 toolbar
- * buttons: translucent dark fill, a hairline light rim and a soft top highlight.
+ * Bare glyph in the bar (bell, plus, history, back) with a 44 pt touch area. No disc behind it: the glyph lines
+ * up with the page gutter, and turns white over a photo.
  */
-export function HeaderButton({ icon: IconCmp, label, onPress, dot = false, hint, children }: {
+export function HeaderButton({ icon: IconCmp, label, onPress, dot = false, hint, children, contentSize = 36 }: {
   icon?: LucideIcon;
   label: string;
   onPress?: () => void;
-  /** Small amber dot at the top right. */
+  /** Small dot at the top right. */
   dot?: boolean;
   hint?: string;
-  /** Custom content instead of an icon (the avatar). */
+  /** Custom content instead of an icon (the avatar), `contentSize` wide. */
   children?: ReactNode;
+  contentSize?: number;
 }) {
   const Colors = useColors();
+  const { onPhoto } = use(PageHeaderContext);
+  const tint = onPhoto ? DarkColors.ink : Colors.ink;
+  const overhang = (Control.lg - (children ? contentSize : HEADER_GLYPH)) / 2;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} hitSlop={6}
-      style={({ pressed }) => ({ width: Control.lg, height: Control.lg, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
-      {({ pressed }) => (
-        <>
-          <Glass pressed={pressed} />
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-            {children ?? (IconCmp && <IconCmp size={21} color={Colors.ink} strokeWidth={1.5} />)}
-          </View>
-          {dot && <View pointerEvents="none" style={{ position: 'absolute', top: 8, right: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.volt }} />}
-        </>
-      )}
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} hitSlop={{ top: 6, bottom: 6 }}
+      style={({ pressed }) => ({ width: Control.lg, height: Control.lg, marginHorizontal: -overhang, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.45 : 1 })}>
+      {children ?? (IconCmp && <IconCmp size={HEADER_GLYPH} color={tint} strokeWidth={1.5} />)}
+      {dot && <View pointerEvents="none" style={{ position: 'absolute', top: 9, right: 10, width: 8, height: 8, borderRadius: 4, backgroundColor: tint }} />}
     </Pressable>
   );
 }
 
-/** Liquid-glass circle fill (Android has no backdrop blur here, so it is a translucent layered disc). */
-function Glass({ pressed }: { pressed?: boolean }) {
-  const Colors = useColors();
+/** Text action in the bar ("OK", "Fechar"). */
+export function HeaderTextButton({ title, onPress, disabled }: { title: string; onPress?: () => void; disabled?: boolean }) {
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: Control.lg / 2, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth * 2, borderColor: Colors.glassRim, backgroundColor: pressed ? Colors.glassPressed : Colors.glass }]}>
-      <LinearGradient colors={[Colors.glassHighlight, 'rgba(255,255,255,0.02)', 'rgba(255,255,255,0)']} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
-    </View>
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" hitSlop={8}
+      style={({ pressed }) => ({ minHeight: Control.lg, justifyContent: 'center', opacity: pressed || disabled ? 0.45 : 1 })}>
+      <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: '500' }}>{title}</Text>
+    </Pressable>
   );
 }
 
@@ -335,7 +465,7 @@ function Glass({ pressed }: { pressed?: boolean }) {
 export function BellButton({ unread = 0 }: { unread?: number; size?: 'md' | 'lg' }) {
   return (
     <HeaderButton icon={Bell} label={unread ? `Notificações, ${unread} não lidas` : 'Notificações'} hint="Abre a tela de notificações"
-      dot onPress={() => router.push('/notifications')} />
+      dot={unread > 0} onPress={() => router.push('/notifications')} />
   );
 }
 
@@ -1094,11 +1224,11 @@ export function Skeleton({ style }: { style?: StyleProp<ViewStyle> }) {
   return <Animated.View style={[{ backgroundColor: Colors.surfaceChip, borderRadius: Radius.sm }, animated, style]} />;
 }
 
-/** Generic page skeleton: a title bar, one large block and two tiles. */
+/** Generic page skeleton. `title` is the large title the loaded page opens with; leave it out when that is not known yet. */
 export function PageSkeleton({ title, back, tab = true }: { title?: string; back?: boolean; tab?: boolean }) {
   return (
-    <Page tab={tab} topBar={title ? <TopBar title={title} back={back} /> : undefined}>
-      <Skeleton style={{ width: 180, height: 22, borderRadius: Radius.full }} />
+    <Page tab={tab} topBar={title || back ? <TopBar back={back} /> : undefined}>
+      {title ? <LargeTitle title={title} inBar={!back} /> : <Skeleton style={{ width: 180, height: 22, borderRadius: Radius.full }} />}
       <Skeleton style={{ height: 150 }} />
       <Row style={{ gap: Spacing.four }}>
         <Skeleton style={{ flex: 1, height: 110 }} />
@@ -1143,7 +1273,8 @@ export function QueryError({ title, error, onRetry, back = false, tab = false }:
   tab?: boolean;
 }) {
   return (
-    <Page tab={tab} topBar={<TopBar title={title} back={back} />}>
+    <Page tab={tab} topBar={<TopBar back={back} />}>
+      <LargeTitle title={title} inBar={!back} />
       <EmptyState icon={CircleAlert} title="Não foi possível carregar" message={errorMessage(error, 'Tente novamente em instantes.')} action={<Button title="Tentar novamente" onPress={onRetry} />} />
     </Page>
   );
@@ -1168,6 +1299,7 @@ export function Dialog({
   sheetSize = 'content',
   scrollable = true,
   footer,
+  onBack,
   onDismissed,
 }: {
   ref?: Ref<DialogHandle>;
@@ -1182,6 +1314,8 @@ export function Dialog({
   sheetSize?: 'content' | 'half' | 'registration';
   scrollable?: boolean;
   footer?: ReactNode;
+  /** Inside a step: arrow beside the title (and Android's back) that returns to the previous one. */
+  onBack?: () => void;
   /** iOS: the native modal is fully gone, so another modal can be presented safely. */
   onDismissed?: () => void;
 }) {
@@ -1211,7 +1345,7 @@ export function Dialog({
   useEffect(() => () => progress.stopAnimation(), [progress]);
 
   return (
-    <Modal visible={visible} transparent animationType="none" onShow={open} onRequestClose={close} onDismiss={onDismissed} statusBarTranslucent>
+    <Modal visible={visible} transparent animationType="none" onShow={open} onRequestClose={onBack ?? close} onDismiss={onDismissed} statusBarTranslucent>
       <NativeAnimated.View style={[StyleSheet.absoluteFill, { opacity: progress }]}>
         <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: Colors.scrim }]} onPress={close} accessibilityLabel="Fechar painel" accessibilityRole="button" />
       </NativeAnimated.View>
@@ -1242,6 +1376,7 @@ export function Dialog({
             }}>
             {sheet && <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: Colors.lineStrong }} />}
             <Row style={{ alignItems: 'flex-start', gap: Spacing.three }}>
+              {onBack ? <IconButton icon={ChevronLeft} label="Voltar" onPress={onBack} /> : null}
               <View style={{ flex: 1, gap: 4 }}>
                 <Text variant={sheet ? 'titleLg' : 'titleMd'} style={{ fontSize: sheet ? 28 : 24, lineHeight: sheet ? 34 : 30 }}>
                   {title}
