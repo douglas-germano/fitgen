@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
 import { ChevronRight, Trophy } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { openProfile } from '@/components/community';
 import { GroupAvatar } from '@/components/group-photo';
 import { GroupTitle } from '@/components/grouped';
 import { Avatar, Button, Text } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useFollowUser, useGroups, useSuggestedUsers } from '@/hooks/community';
 import { errorMessage } from '@/lib/api';
 import { AppAlert } from '@/lib/feedback';
@@ -15,7 +15,6 @@ import { useColors } from '@/providers/theme';
 
 /** Horizontal cards of people to follow (club mates first, then active posters). Hidden when there is nobody. */
 export function SuggestedPeople({ title = 'Sugestões para seguir' }: { title?: string }) {
-  const Colors = useColors();
   const query = useSuggestedUsers();
   const follow = useFollowUser();
   const [requested, setRequested] = useState<Set<string>>(new Set());
@@ -27,7 +26,7 @@ export function SuggestedPeople({ title = 'Sugestões para seguir' }: { title?: 
       {people.map((p) => {
         const sent = requested.has(p.id);
         return <Pressable key={p.id} onPress={() => openProfile(p.id)} accessibilityRole="button" accessibilityLabel={`${p.name}, ${p.reason}`}
-          style={({ pressed }) => ({ width: 148, alignItems: 'center', gap: Spacing.two, padding: Spacing.three, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.line, backgroundColor: pressed ? Colors.surfaceChip : Colors.surfaceSunken })}>
+          style={({ pressed }) => ({ width: 148, alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two, opacity: pressed ? 0.5 : 1 })}>
           <Avatar name={p.name} uri={p.profile_picture} size={56} />
           <View style={{ alignItems: 'center', gap: 2, alignSelf: 'stretch' }}>
             <Text style={{ fontSize: 14, fontWeight: '700', textAlign: 'center' }} numberOfLines={1}>{p.name}</Text>
@@ -57,19 +56,19 @@ export function WeeklyRankCard() {
   const first = g.my_rank === 1;
   return <Pressable onPress={() => router.push(`/community/group/${g.id}/members`)} accessibilityRole="button"
     accessibilityLabel={`Você está em ${ordinal(g.my_rank)} lugar no clube ${g.name} esta semana. Ver ranking`}
-    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.four, borderRadius: Radius.md, borderWidth: 1,
-      borderColor: first ? Colors.volt : Colors.line, backgroundColor: pressed ? Colors.surfaceChip : Colors.surfaceSunken })}>
+    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.four,
+      borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.line, opacity: pressed ? 0.5 : 1 })}>
     <View>
       <GroupAvatar group={g} size={44} />
-      <View style={{ position: 'absolute', right: -6, bottom: -6, minWidth: 26, height: 26, paddingHorizontal: 4, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.volt, borderWidth: 2, borderColor: Colors.surfaceSunken }}>
+      <View style={{ position: 'absolute', right: -6, bottom: -6, minWidth: 26, height: 26, paddingHorizontal: 4, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.volt, borderWidth: 2, borderColor: Colors.surface }}>
         <Text style={{ fontSize: 11, fontWeight: '800' }} color={Colors.onVolt}>{ordinal(g.my_rank)}</Text>
       </View>
     </View>
     <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-      <Text style={{ fontSize: 15, fontWeight: '700' }} numberOfLines={1}>
+      <Text style={{ fontSize: 18, lineHeight: 24, fontWeight: '400' }} numberOfLines={1}>
         {first ? `Você lidera o ${g.name}!` : `Você está em ${ordinal(g.my_rank)} no ${g.name}`}
       </Text>
-      <Text muted style={{ fontSize: 12 }} numberOfLines={1}>
+      <Text muted style={{ fontSize: 13 }} numberOfLines={1}>
         Ranking da semana · {g.week_workouts ?? 0} {g.week_workouts === 1 ? 'treino' : 'treinos'} no clube
       </Text>
     </View>

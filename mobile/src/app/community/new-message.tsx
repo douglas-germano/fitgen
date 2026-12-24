@@ -4,7 +4,6 @@ import { useState } from 'react';
 
 import { BackBar, Group, GroupRow, MediaRow, SCREEN_COLUMN } from '@/components/grouped';
 import { Avatar, Input, Page, Text } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
 import { useFriends, useUserSearch } from '@/hooks/community';
 import { useOpenThread } from '@/hooks/messages';
 import { errorMessage } from '@/lib/api';
@@ -32,7 +31,7 @@ export default function NewMessageScreen() {
       caption={open.isPending && open.variables === u.id ? 'Abrindo…' : `Nível ${u.level}`} onPress={() => start(u.id)} accessibilityLabel={`Conversar com ${u.name}`} />;
 
   return <Page clearBar topBar={<BackBar />} contentStyle={SCREEN_COLUMN}>
-    <Text accessibilityRole="header" font="display" style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', textTransform: 'uppercase', paddingHorizontal: Spacing.two }}>Nova mensagem</Text>
+    <Text accessibilityRole="header" font="display" style={{ fontSize: 40, lineHeight: 48 }}>Nova mensagem</Text>
     <Input placeholder="Buscar pessoas por nome" accessibilityLabel="Buscar pessoas por nome" value={search} onChangeText={setSearch} maxLength={80} right={<Search size={18} />} />
     {searching && <Group title="Resultados">
       {results.isFetching && <GroupRow icon={Search} title="Buscando…" />}

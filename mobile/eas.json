@@ -22,7 +22,8 @@
         "EXPO_PUBLIC_POSTHOG_KEY": "phc_po2G9XaSjhp7u3gXAVRjCFxZ9Q4Dpsixxb69FyB64K6u",
         "EXPO_PUBLIC_POSTHOG_HOST": "https://us.i.posthog.com",
         "EXPO_PUBLIC_REVENUECAT_ANDROID_KEY": "goog_sqzNSJrQupgOoWjRpbNdNizfqSy"
-      }
+      },
+      "channel": "preview"
     },
     "production": {
       "autoIncrement": true,
@@ -35,7 +36,8 @@
         "EXPO_PUBLIC_POSTHOG_KEY": "phc_po2G9XaSjhp7u3gXAVRjCFxZ9Q4Dpsixxb69FyB64K6u",
         "EXPO_PUBLIC_POSTHOG_HOST": "https://us.i.posthog.com",
         "EXPO_PUBLIC_REVENUECAT_ANDROID_KEY": "goog_sqzNSJrQupgOoWjRpbNdNizfqSy"
-      }
+      },
+      "channel": "production"
     },
     "play-aab": {
       "extends": "production",

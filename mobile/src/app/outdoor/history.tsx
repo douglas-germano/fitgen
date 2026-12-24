@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { Bike, Footprints, Route, Zap } from 'lucide-react-native';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Photo } from '@/components/cinematic';
 import { Group, GroupRow, SCREEN_COLUMN } from '@/components/grouped';
@@ -44,7 +44,7 @@ export default function OutdoorHistoryScreen() {
 
   return (
     <Page tab={false} topBar={<TopBar title="Ao ar livre" back />} refreshing={history.isRefetching} onRefresh={history.refetch}
-      contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.two }}>
+      contentStyle={{ ...SCREEN_COLUMN, gap: 0 }}>
       {records.length === 0 ? (
         <Group>
           <GroupRow icon={Route} title="Nenhuma atividade ainda" caption="Suas corridas, caminhadas e pedais dos últimos 90 dias aparecem aqui."
@@ -58,24 +58,24 @@ export default function OutdoorHistoryScreen() {
         return (
           <Pressable key={r.id} onPress={() => router.push({ pathname: '/outdoor/[id]', params: { id: r.id } })} onLongPress={() => remove(r.id)}
             accessibilityRole="button" accessibilityHint="Toque e segure para excluir"
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.line, backgroundColor: pressed ? Colors.surfaceChip : Colors.surfaceSunken })}>
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.four, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.line, opacity: pressed ? 0.5 : 1 })}>
             <View>
-              <Photo cover="cardio" style={{ width: 68, height: 68, borderRadius: Radius.md - 4 }} />
+              <Photo cover="cardio" style={{ width: 68, height: 68, borderRadius: Radius.sm }} />
               <View style={{ position: 'absolute', right: -4, bottom: -4, width: 22, height: 22, borderRadius: 11, backgroundColor: Colors.volt, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon size={11} color={Colors.onVolt} strokeWidth={2.8} />
+                <Icon size={11} color={Colors.onVolt} strokeWidth={1.6} />
               </View>
             </View>
             <View style={{ flex: 1, gap: 3 }}>
-              <Text font="display" style={{ fontSize: 17, lineHeight: 22, fontWeight: '600', textTransform: 'uppercase' }}>{OUTDOOR_NAMES[type].title}</Text>
+              <Text font="display" style={{ fontSize: 17, lineHeight: 22, fontWeight: '600' }}>{OUTDOOR_NAMES[type].title}</Text>
               <Text muted style={{ fontSize: 12 }}>{relativeDay(d)}, {formatDayMonth(d, false)}</Text>
-              {meters < 50 && <Text muted style={{ fontSize: 10 }}>Toque e segure para excluir</Text>}
+              {meters < 50 && <Text muted style={{ fontSize: 12 }}>Toque e segure para excluir</Text>}
             </View>
             <View style={{ alignItems: 'flex-end', gap: 3 }}>
               <Row style={{ alignItems: 'baseline', gap: 3 }}>
                 <Text font="display" style={{ fontSize: 24, lineHeight: 30, fontWeight: '600' }}>{(meters / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
                 <Text font="display" muted style={{ fontSize: 12, fontWeight: '500' }}>km</Text>
               </Row>
-              <Text muted style={{ fontSize: 11 }}>
+              <Text muted style={{ fontSize: 12 }}>
                 {elapsedLabel(r.duration_seconds)} · {type === 'bike' ? speedLabel(r.duration_seconds, meters) : paceLabel(r.duration_seconds, meters)}
               </Text>
             </View>

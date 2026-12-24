@@ -10,7 +10,7 @@ function compile(relative, imports) {
   const source = readFileSync(new URL(relative, import.meta.url), 'utf8');
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const module = { exports: {} };
-  vm.runInThisContext(`(function(require,module,exports){${code}\n})`)((id) => imports[id] ?? require(id), module, module.exports);
+  vm.runInThisContext(`(function(require,module,exports){${code}\n})`)((id) => imports[id] ?? (id.endsWith('.ttf') ? 1 : require(id)), module, module.exports);
   return module.exports;
 }
 const tokens = compile('../src/constants/theme.ts', { 'react-native': { Platform: { select: () => 0 } } });

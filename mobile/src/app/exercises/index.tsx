@@ -5,7 +5,7 @@ import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleS
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ExerciseThumbnailImage } from '@/components/exercise-thumbnail';
-import { Group, GROUP_RADIUS, GroupRow } from '@/components/grouped';
+import { Group, GroupRow } from '@/components/grouped';
 import { Chip, Input, PageSkeleton, QueryError, Row, Text, TopBar } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useExerciseLibrary } from '@/hooks/queries';
@@ -74,8 +74,8 @@ export default function ExerciseLibraryScreen() {
         <View style={{ width: Spacing.five - Spacing.two }} />
       </ScrollView>
       <Row style={{ justifyContent: 'space-between' }}>
-        <Text muted style={{ fontSize: 10, lineHeight: 14, fontWeight: '600', letterSpacing: 1.5, paddingLeft: Spacing.two }}>
-          {items.length === 1 ? '1 EXERCÍCIO' : `${items.length} EXERCÍCIOS`}
+        <Text muted style={{ fontSize: 13, lineHeight: 18 }}>
+          {items.length === 1 ? '1 exercício' : `${items.length} exercícios`}
         </Text>
         <Chip label="Dá pra fazer em casa" selected={home} onPress={() => setHome(!home)} />
       </Row>
@@ -100,19 +100,12 @@ export default function ExerciseLibraryScreen() {
         ListHeaderComponent={filters}
         renderItem={({ item: ex, index = 0 }) => {
           const first = index === 0;
-          const last = index === items.length - 1;
-          // Each row is a slice of one rounded group, like the settings lists.
           return (
-            <View style={{
-              backgroundColor: Colors.surfaceSunken, overflow: 'hidden',
-              borderLeftWidth: 1, borderRightWidth: 1, borderTopWidth: first ? 1 : 0, borderBottomWidth: last ? 1 : 0, borderColor: Colors.line,
-              borderTopLeftRadius: first ? GROUP_RADIUS : 0, borderTopRightRadius: first ? GROUP_RADIUS : 0,
-              borderBottomLeftRadius: last ? GROUP_RADIUS : 0, borderBottomRightRadius: last ? GROUP_RADIUS : 0,
-            }}>
+            <View>
               <Pressable onPress={() => select(ex.id)} accessibilityRole="button"
                 style={({ pressed }) => ({ backgroundColor: pressed ? Colors.surfaceChip : 'transparent' })}>
-                {!first && <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: Colors.line, marginLeft: 72, marginRight: Spacing.four }} />}
-                <Row style={{ gap: Spacing.three, paddingLeft: Spacing.three, paddingRight: Spacing.four, paddingVertical: Spacing.three }}>
+                {!first && <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: Colors.line, marginLeft: 60 }} />}
+                <Row style={{ gap: Spacing.three, paddingVertical: Spacing.three }}>
                   <ExerciseThumbnailImage url={ex.thumbnail_url || ex.animation_url} size={48} />
                   <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                     <Text font="display" style={{ fontSize: 16, lineHeight: 21, fontWeight: '500' }} numberOfLines={2}>{ex.name}</Text>

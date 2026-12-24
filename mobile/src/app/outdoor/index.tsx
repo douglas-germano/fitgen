@@ -315,7 +315,7 @@ export default function OutdoorScreen() {
 function LiveStat({ label, value, unit }: { label: string; value: string; unit: string }) {
   return (
     <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
-      <Text muted style={{ fontSize: 10, fontWeight: '600', letterSpacing: 1.5, textTransform: 'uppercase' }}>{label}</Text>
+      <Text muted style={{ fontSize: 10, fontWeight: '600' }}>{label}</Text>
       <Row style={{ alignItems: 'baseline', gap: 3 }}>
         <Text font="display" style={{ fontSize: 34, lineHeight: 40, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{value}</Text>
         <Text font="display" muted style={{ fontSize: 14, fontWeight: '500' }}>{unit}</Text>

@@ -21,11 +21,6 @@ export const FAB_CLEARANCE = FAB_SIZE + FAB_GAP + OTTO_SIZE + Spacing.four;
 export const OTTO_CLEARANCE = 60 + Spacing.four;
 
 /** Floating "+" in the bottom-right corner, above the native tab bar, with the Otto chat button above it. */
-/** Floating Otto chat button alone (iPhone `.ottoButton()` on Treino and Comunidade). */
-export function OttoButton() {
-  return <FloatingAddButton plus={false} label="Conversar com o Otto" onPress={() => router.push('/coach')} />;
-}
-
 /** Floating direct-messages button, in the Otto position (Comunidade), with the unread count. */
 export function MessagesButton({ unread = 0 }: { unread?: number }) {
   const Colors = useColors();
@@ -42,7 +37,7 @@ export function MessagesButton({ unread = 0 }: { unread?: number }) {
       backgroundColor: pressed ? Colors.voltStrong : Colors.volt,
       transform: [{ scale: pressed ? 0.94 : 1 }],
     })}>
-    <MessageCircle size={26} strokeWidth={2.4} color={Colors.onVolt} />
+    <MessageCircle size={26} strokeWidth={1.6} color={Colors.onVolt} />
     {unread > 0 && <View pointerEvents="none" style={{ position: 'absolute', top: -2, right: -2, minWidth: 22, height: 22, paddingHorizontal: 5, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.ink, borderWidth: 2, borderColor: Colors.surface }}>
       <Text style={{ fontSize: 11, fontWeight: '800', lineHeight: 14 }} color={Colors.surface}>{unread > 9 ? '9+' : unread}</Text>
     </View>}
@@ -121,7 +116,7 @@ export function FloatingAddButton({ onPress, label, hint, busy, tone = 'volt', o
         transform: [{ scale: pressed ? 0.94 : 1 }],
         
       })}>
-      <Plus size={28} strokeWidth={2.6} color={tone === 'neutral' ? Colors.ink : Colors.onVolt} />
+      <Plus size={28} strokeWidth={1.6} color={tone === 'neutral' ? Colors.ink : Colors.onVolt} />
     </Pressable>}
     </>
   );
@@ -217,8 +212,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: OTTO_INK,
-    // Amber ring, like the iPhone's Otto button: ties it to the "+" and keeps the dark coin visible.
-    borderWidth: 3,
-    borderColor: '#f2b23a',
   },
 });

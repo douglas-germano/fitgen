@@ -1,11 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ban, Check, Clock, Flame, Flag, MessageCircle, MoreHorizontal, Timer, UserCheck, UserPlus, Users, Dumbbell, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ActionMenu } from '@/components/action-menu';
 import { CommunityFeed } from '@/components/community-feed';
-import { BackBar, GROUP_RADIUS, GroupTitle, SCREEN_COLUMN, Tile, TileColors, TileRow } from '@/components/grouped';
+import { BackBar, GroupTitle, SCREEN_COLUMN, Tile, TileRow } from '@/components/grouped';
 import { Avatar, Badge, Button, Card, HeaderButton, Page, PageSkeleton, QueryError, Row, Text } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useBlockUser, useCommunityProfile, useFollowUser, useReport, useRespondFriendRequest } from '@/hooks/community';
@@ -36,10 +36,10 @@ export default function UserScreen() {
   const isSelf = p.friendship === 'self';
   const firstName = p.name.split(' ')[0];
   const { month_workouts: workouts, month_minutes: minutes, workout_streak: streak } = p.stats;
-  const highlights: { icon: LucideIcon; color: string; value: string; label: string }[] = [];
-  if (workouts !== undefined) highlights.push({ icon: Dumbbell, color: TileColors.orange, value: String(workouts), label: workouts === 1 ? 'treino no mês' : 'treinos no mês' });
-  if (minutes !== undefined) highlights.push({ icon: Timer, color: TileColors.blue, value: String(minutes), label: 'min no mês' });
-  if (streak !== undefined) highlights.push({ icon: Flame, color: TileColors.red, value: String(streak), label: streak === 1 ? 'dia seguido' : 'dias seguidos' });
+  const highlights: { icon: LucideIcon; value: string; label: string }[] = [];
+  if (workouts !== undefined) highlights.push({ icon: Dumbbell, value: String(workouts), label: workouts === 1 ? 'treino no mês' : 'treinos no mês' });
+  if (minutes !== undefined) highlights.push({ icon: Timer, value: String(minutes), label: 'min no mês' });
+  if (streak !== undefined) highlights.push({ icon: Flame, value: String(streak), label: streak === 1 ? 'dia seguido' : 'dias seguidos' });
 
   const toggleBlock = () => AppAlert.alert(
     p.blocked_by_me ? 'Desbloquear pessoa?' : 'Bloquear pessoa?',
@@ -56,7 +56,7 @@ export default function UserScreen() {
       refreshing={refreshing} onRefresh={refresh} contentStyle={SCREEN_COLUMN}>
 
       <View style={{ alignItems: 'center', gap: Spacing.three }}>
-        <View style={{ padding: 4, borderRadius: 64, borderWidth: 2, borderColor: Colors.volt }}>
+        <View style={{ padding: 4, borderRadius: 64, borderWidth: 1, borderColor: Colors.volt }}>
           <Avatar name={p.name} uri={p.profile_picture} size={104} />
         </View>
         <View style={{ alignItems: 'center', gap: Spacing.two }}>
@@ -68,7 +68,7 @@ export default function UserScreen() {
         </View>
       </View>
 
-      <Row style={{ borderRadius: GROUP_RADIUS, borderCurve: 'continuous', backgroundColor: Colors.surfaceSunken, paddingVertical: Spacing.four }}>
+      <Row style={{ borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: Colors.line, paddingVertical: Spacing.four }}>
         <Count value={p.follower_count} label="Seguidores" />
         <Divider />
         <Count value={p.friend_count} label="Seguindo" />
@@ -76,7 +76,7 @@ export default function UserScreen() {
         <Count value={p.shared_groups} label={isSelf ? 'Clubes' : 'Clubes em comum'} />
       </Row>
 
-      {p.incoming_request_id && <Card style={{ backgroundColor: Colors.voltSoft }}>
+      {p.incoming_request_id && <Card>
         <Text style={{ fontWeight: '600' }} color={Colors.voltInk}>{firstName} quer seguir você</Text>
         <Row style={{ gap: Spacing.three }}>
           <Button title="Aceitar" icon={Check} style={{ flex: 1 }} loading={respond.isPending && respond.variables?.accept === true}
@@ -110,7 +110,7 @@ export default function UserScreen() {
         {!!highlights.length && <View style={{ gap: Spacing.three }}>
           <GroupTitle title="Este mês" />
           <TileRow>
-            {highlights.map(h => <Tile key={h.label} icon={h.icon} color={h.color} value={h.value} title={h.label} />)}
+            {highlights.map(h => <Tile key={h.label} icon={h.icon} value={h.value} title={h.label} />)}
           </TileRow>
         </View>}
 

@@ -6,8 +6,9 @@ import Animated, {
   useSharedValue, withDelay, withRepeat, withSequence, withTiming,
 } from 'react-native-reanimated';
 
+import { useColors } from '@/providers/theme';
+
 const mark = require('../../assets/brand/otto.png');
-const LIME = '#a7ee05';
 const DURATION = 1050;
 const FLIGHT = [0, 0.09, 0.33, 0.73, 0.84, 0.93, 1];
 
@@ -21,6 +22,7 @@ export function OttoAvatar({ size = 28 }: { size?: number }) {
 /** Full-size leap travels in screen coordinates while its destination follows the chat layout. */
 export function OttoArrival({ size, variant }: { size: number; variant: 'chat' | 'welcome' }) {
   const reducedMotion = useReducedMotion();
+  const ink = useColors().ink;
   const { width, height } = useWindowDimensions();
   const anchor = useAnimatedRef<View>();
   const progress = useSharedValue(0);
@@ -92,10 +94,10 @@ export function OttoArrival({ size, variant }: { size: number; variant: 'chat' |
   return (
     <View ref={anchor} collapsable={false} onLayout={() => setLaidOut(true)} style={{ width: size, height: size, zIndex: 2 }} pointerEvents="none">
       <Animated.View style={[StyleSheet.absoluteFill, flightStyle]}>
-        <Animated.View style={[styles.burst, { borderRadius: size }, burstStyle]}>
-          <View style={[styles.streak, { left: '-12%', top: '24%', transform: [{ rotate: '25deg' }] }]} />
-          <View style={[styles.streak, { right: '-12%', top: '32%', transform: [{ rotate: '-35deg' }] }]} />
-          <View style={[styles.streak, { right: '-12%', bottom: '20%', transform: [{ rotate: '25deg' }] }]} />
+        <Animated.View style={[styles.burst, { borderRadius: size, borderColor: ink }, burstStyle]}>
+          <View style={[styles.streak, { backgroundColor: ink, left: '-12%', top: '24%', transform: [{ rotate: '25deg' }] }]} />
+          <View style={[styles.streak, { backgroundColor: ink, right: '-12%', top: '32%', transform: [{ rotate: '-35deg' }] }]} />
+          <View style={[styles.streak, { backgroundColor: ink, right: '-12%', bottom: '20%', transform: [{ rotate: '25deg' }] }]} />
         </Animated.View>
         <OttoAvatar size={size} />
         <View style={[styles.cover, { left: '34.4%' }]} />
@@ -110,8 +112,8 @@ export function OttoArrival({ size, variant }: { size: number; variant: 'chat' |
 }
 
 const styles = StyleSheet.create({
-  cover: { position: 'absolute', top: '45.8%', width: '12.2%', height: '6.8%', borderRadius: 100, backgroundColor: '#0d0d12' },
-  eye: { position: 'absolute', top: '46.17%', width: '11.24%', height: '6.06%', borderRadius: 100, backgroundColor: LIME },
-  burst: { position: 'absolute', left: '-7%', top: '-7%', width: '114%', height: '114%', borderWidth: 1, borderColor: LIME },
-  streak: { position: 'absolute', width: '15%', height: '1.8%', borderRadius: 8, backgroundColor: LIME },
+  cover: { position: 'absolute', top: '45.8%', width: '12.2%', height: '6.8%', borderRadius: 100, backgroundColor: '#000' },
+  eye: { position: 'absolute', top: '46.17%', width: '11.24%', height: '6.06%', borderRadius: 100, backgroundColor: '#fff' },
+  burst: { position: 'absolute', left: '-7%', top: '-7%', width: '114%', height: '114%', borderWidth: 1 },
+  streak: { position: 'absolute', width: '15%', height: '1.8%', borderRadius: 8 },
 });

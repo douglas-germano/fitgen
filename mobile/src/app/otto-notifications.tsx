@@ -38,7 +38,7 @@ export default function OttoNotificationsScreen() {
 
   return <Page clearBar topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={plan.isRefetching} onRefresh={() => void plan.refetch()}>
     <ScreenHeader title="Configurações" />
-    <Text style={{ fontSize: 14, lineHeight: 21, paddingHorizontal: Spacing.two }} color={Colors.inkBody}>
+    <Text style={{ fontSize: 14, lineHeight: 21 }} color={Colors.inkBody}>
       O Otto olha o seu dia (plano, treinos, água, refeições) e só avisa quando faz diferença. Registrou? O lembrete some.
     </Text>
     <Group>
@@ -67,7 +67,7 @@ export default function OttoNotificationsScreen() {
         <GroupRow icon={Sun} title="Voltar a avisar às" value={hhmm(prefs.quiet_end)}
           onPress={() => setPicking({ key: 'quiet_end', title: 'Voltar a avisar às', minutes: prefs.quiet_end })} />
       </Group>
-      <Text muted style={{ fontSize: 12, paddingHorizontal: Spacing.two, marginTop: -Spacing.two }}>Horários de Brasília.</Text>
+      <Text muted style={{ fontSize: 12, marginTop: -Spacing.two }}>Horários de Brasília.</Text>
       <Group title="Ainda hoje">
         {nudges.length === 0 && <GroupRow icon={Bell} title="Nada pendente" />}
         {nudges.map(n => <GroupRow key={n.key} icon={ICONS[n.kind] ?? Bell} title={n.title}
@@ -96,7 +96,7 @@ function TimeSheet({ title, minutes, onSave, onClose }: { title: string; minutes
         style={{ width: 56, height: 44, borderRadius: 22, borderWidth: 1, borderColor: Colors.lineStrong, alignItems: 'center', justifyContent: 'center' }}>
         <ChevronDown size={20} color={Colors.volt} />
       </Pressable>
-      <Text muted style={{ fontSize: 11, fontWeight: '600', letterSpacing: 1.5 }}>{label.toUpperCase()}</Text>
+      <Text muted style={{ fontSize: 11, fontWeight: '600' }}>{label.toUpperCase()}</Text>
     </View>
   );
   return (

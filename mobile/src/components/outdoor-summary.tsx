@@ -27,9 +27,6 @@ export function OutdoorStats({ type, seconds, meters, calories, summary = false 
     <View style={{ gap: Spacing.four }}>
       <View style={{
         alignItems: summary ? 'flex-start' : 'center',
-        padding: Spacing.five,
-        borderRadius: Radius.md, borderCurve: 'continuous',
-        backgroundColor: colors.surfaceSunken,
       }}>
         <Text variant="label" muted>{summary ? 'Distância total' : 'Tempo ativo'}</Text>
         <Text variant="display" style={{
@@ -77,7 +74,7 @@ export function OutdoorTrace({ route, emptyMessage }: { route: OutdoorRoute; emp
             <Polyline key={index} points={segment.map(([x, y]) => `${x},${y}`).join(' ')}
               stroke={colors.voltInk} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
           ))}
-          <Circle cx={first[0]} cy={first[1]} r={5} fill={colors.volt} stroke={colors.ink} strokeWidth={2} />
+          <Circle cx={first[0]} cy={first[1]} r={5} fill={colors.volt} stroke={colors.ink} strokeWidth={1.6} />
           {first !== last && <Circle cx={last[0]} cy={last[1]} r={4} fill={colors.ink} />}
         </Svg>
       </View>
@@ -121,7 +118,7 @@ export function RouteThumbnail({ route, size = 64 }: { route: OutdoorRoute | und
         <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
           {plotted.map((segment, index) => segment.length > 1 && (
             <Polyline key={index} points={segment.map(([x, y]) => `${x},${y}`).join(' ')}
-              stroke={colors.voltInk} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+              stroke={colors.voltInk} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
           ))}
           <Circle cx={plotted[0][0][0]} cy={plotted[0][0][1]} r={3.5} fill={colors.volt} stroke={colors.ink} strokeWidth={1.5} />
         </Svg>

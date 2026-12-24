@@ -5,7 +5,7 @@ import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { track } from '@/lib/analytics';
-import { AuthBackground, AuthTitle } from '@/components/cinematic';
+import { AuthTitle } from '@/components/cinematic';
 import { Button, Input, LinkText, Text } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
@@ -41,14 +41,13 @@ export default function LoginScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: Colors.surface }}>
-      <AuthBackground />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             flexGrow: 1,
             paddingHorizontal: Spacing.five,
-            paddingTop: insets.top + 140,
+            paddingTop: insets.top + 96,
             paddingBottom: insets.bottom + Spacing.six,
           }}>
           <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(Motion.message)} style={{ gap: Spacing.six }}>

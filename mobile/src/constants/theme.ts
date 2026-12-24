@@ -1,106 +1,102 @@
 import { Platform } from 'react-native';
 
 /**
- * FitGen design tokens — "FitGen Cinematic", shared by iPhone, Android and web: near-black screens, one amber accent, condensed
- * uppercase display type (Oswald) over Inter, warm side-lit photos, hairline borders, no shadows.
- * Dark is the signature look; Light is a warm "paper" version with the same amber and type.
+ * FitGen design tokens — "Editorial", shared by iPhone, Android and web: black and white, large light Inter
+ * titles, full-bleed black and white photos, hairlines instead of boxes. The accent is ink itself.
  * Legacy names (volt, surfaceSunken…) are kept so every screen picks up the look.
  */
-const Cinematic = {
-  /** The single accent (amber). Fills: chips, selected day, CTA, active tab. */
-  volt: '#f2b23a',
+const Dark = {
+  /** The accent: white on black. Fills: chips, selected day, main button. */
+  volt: '#ffffff',
   /** Pressed state of an accent surface. */
-  voltStrong: '#ffc95e',
-  /** Dim amber track / soft highlight. */
-  voltSoft: '#3a2d1a',
+  voltStrong: '#d4d4d4',
+  /** Progress track / soft highlight. */
+  voltSoft: '#2a2a2a',
   /** Accent as text and small icons. */
-  voltInk: '#f2b23a',
-  /** Text and icons on top of the accent. Never white on amber. */
-  onVolt: '#1a1208',
+  voltInk: '#ffffff',
+  /** Text and icons on top of the accent. */
+  onVolt: '#000000',
 
-  ink: '#f5f0e8',
-  /** Body copy on cards (warmer, a little dimmer than ink). */
-  inkBody: '#d6cec3',
-  inkMuted: '#a8a096',
-  danger: '#ff8a6b',
-  dangerSoft: '#3a1a12',
+  ink: '#ffffff',
+  /** Body copy, a little softer than ink. */
+  inkBody: '#d9d9d9',
+  inkMuted: '#a3a3a3',
+  danger: '#ff8a7a',
+  dangerSoft: '#33130f',
   /** Live / in-progress dot. */
-  live: '#4ade80',
+  live: '#ffffff',
 
-  ground: '#050504',
+  ground: '#000000',
   /** Screen background, sheets. */
-  surface: '#0a0908',
-  /** Cards and grouped lists. */
-  surfaceSunken: '#141210',
-  /** Inactive chips, inputs, soft buttons, row press. */
-  surfaceChip: '#1e1b18',
-  /** "Inverse" surfaces (user chat bubble, inverse buttons) use the accent, like the iPhone. */
-  surfaceInverse: '#f2b23a',
-  inversePressed: '#ffc95e',
-  onInverse: '#1a1208',
+  surface: '#000000',
+  /** Quiet fill for the few surfaces that need one (inputs, bubbles, cards). */
+  surfaceSunken: '#111111',
+  /** Inactive chips, soft buttons, row press. */
+  surfaceChip: '#1f1f1f',
+  /** "Inverse" surfaces (user chat bubble, inverse buttons). */
+  surfaceInverse: '#ffffff',
+  inversePressed: '#d4d4d4',
+  onInverse: '#000000',
 
-  /** Card borders and dividers. */
-  line: '#24201c',
+  /** Hairlines. */
+  line: '#262626',
   /** Control borders (chips, inputs, round buttons). */
-  lineStrong: '#3a342e',
-  focus: '#f2b23a',
+  lineStrong: '#404040',
+  focus: '#ffffff',
   scrim: 'rgba(0,0,0,0.72)',
-  /** Dark glass behind badges on photos. */
-  badgeBg: 'rgba(10,9,8,0.82)',
-  /** Text on badgeBg (always light: badges sit on dark glass). */
-  onBadge: '#f5f0e8',
-  photoWarmHi: '#b9782a',
-  photoWarmMid: '#5a3412',
-  photoWarmLow: '#1a0f07',
-  /** Glass header buttons (fill, pressed fill, rim, top highlight). */
-  glass: 'rgba(36,32,28,0.62)',
-  glassPressed: 'rgba(60,54,48,0.78)',
+  /** Dark glass behind labels on photos. */
+  badgeBg: 'rgba(0,0,0,0.6)',
+  /** Text on badgeBg and on photos (always light: photos are dark in both themes). */
+  onBadge: '#ffffff',
+  /** Placeholder photo gradient. */
+  photoWarmHi: '#6e6e6e',
+  photoWarmMid: '#333333',
+  photoWarmLow: '#0d0d0d',
+  /** Header buttons (fill, pressed fill, rim, top highlight). */
+  glass: 'rgba(32,32,32,0.7)',
+  glassPressed: 'rgba(64,64,64,0.85)',
   glassRim: 'rgba(255,255,255,0.16)',
   glassHighlight: 'rgba(255,255,255,0.14)',
 } as const;
 
 /** Semantic palette shared by all screens and components. */
-export type ThemeColors = { [Key in keyof typeof Cinematic]: string };
+export type ThemeColors = { [Key in keyof typeof Dark]: string };
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type ColorScheme = 'light' | 'dark';
 
-export const DarkColors: ThemeColors = Cinematic;
+export const DarkColors: ThemeColors = Dark;
 
-/** Cinematic Light: warm off-white paper, white cards, the same amber (darker when used as text). */
 export const LightColors: ThemeColors = {
-  ...Cinematic,
-  volt: '#f2b23a',
-  voltStrong: '#e09e22',
-  voltSoft: '#fbedd0',
-  /** Amber is too light as text on paper: a deeper bronze keeps contrast (≈5:1). */
-  voltInk: '#9a5f00',
-  onVolt: '#1a1208',
+  ...Dark,
+  volt: '#000000',
+  voltStrong: '#333333',
+  voltSoft: '#e5e5e5',
+  voltInk: '#000000',
+  onVolt: '#ffffff',
 
-  ink: '#1a1612',
-  inkBody: '#3b342d',
-  inkMuted: '#6f675e',
-  danger: '#c2410c',
-  dangerSoft: '#fde9df',
-  live: '#16a34a',
+  ink: '#000000',
+  inkBody: '#262626',
+  inkMuted: '#6b6b6b',
+  danger: '#b42318',
+  dangerSoft: '#fdecea',
+  live: '#000000',
 
-  ground: '#ebe5dc',
-  surface: '#f6f3ee',
-  surfaceSunken: '#ffffff',
-  surfaceChip: '#eee8e0',
-  surfaceInverse: '#f2b23a',
-  inversePressed: '#e09e22',
-  onInverse: '#1a1208',
+  ground: '#f2f2f2',
+  surface: '#ffffff',
+  surfaceSunken: '#f7f7f7',
+  surfaceChip: '#ededed',
+  surfaceInverse: '#000000',
+  inversePressed: '#333333',
+  onInverse: '#ffffff',
 
-  line: '#e6dfd5',
-  lineStrong: '#cfc5b8',
-  focus: '#c98a14',
-  scrim: 'rgba(26,22,18,0.45)',
-  // Badges sit on photos, which stay dark: keep the dark glass.
-  badgeBg: 'rgba(10,9,8,0.78)',
+  line: '#e5e5e5',
+  lineStrong: '#c7c7c7',
+  focus: '#000000',
+  scrim: 'rgba(0,0,0,0.5)',
 
-  glass: 'rgba(255,255,255,0.78)',
-  glassPressed: 'rgba(238,232,224,0.95)',
-  glassRim: 'rgba(26,22,18,0.10)',
+  glass: 'rgba(255,255,255,0.88)',
+  glassPressed: 'rgba(235,235,235,0.96)',
+  glassRim: 'rgba(0,0,0,0.10)',
   glassHighlight: 'rgba(255,255,255,0.6)',
 };
 
@@ -114,48 +110,36 @@ export function resolveTheme(preference: ThemePreference, systemScheme: string |
   return systemScheme === 'light' ? 'light' : 'dark';
 }
 
-/** Inter (text family), one file per weight (custom fonts need one family per weight on Android). */
+/** Inter, one file per weight (custom fonts need one family per weight on Android). */
 export const Fonts = {
+  /** Large titles and numbers. */
+  light: 'Inter-Light',
   regular: 'Inter-Regular',
   medium: 'Inter-Medium',
   semibold: 'Inter-SemiBold',
-  bold: 'Inter-Bold',
-  extrabold: 'Inter-Bold',
-} as const;
-
-/** Oswald (display family): screen titles, workout names, metrics. */
-export const DisplayFonts = {
-  medium: 'Oswald-Medium',
-  semibold: 'Oswald-SemiBold',
-  bold: 'Oswald-Bold',
 } as const;
 
 /** Font files loaded at startup (root layout). */
 export const FontAssets = {
+  'Inter-Light': require('../../assets/fonts/Inter-300.ttf'),
   'Inter-Regular': require('../../assets/fonts/Inter-400.ttf'),
   'Inter-Medium': require('../../assets/fonts/Inter-500.ttf'),
   'Inter-SemiBold': require('../../assets/fonts/Inter-600.ttf'),
-  'Inter-Bold': require('../../assets/fonts/Inter-700.ttf'),
-  'Oswald-Medium': require('../../assets/fonts/Oswald-500.ttf'),
-  'Oswald-SemiBold': require('../../assets/fonts/Oswald-600.ttf'),
-  'Oswald-Bold': require('../../assets/fonts/Oswald-700.ttf'),
 };
 
-/** Maps a CSS-like font weight to the matching Inter family. */
+/** Maps a CSS-like font weight to Inter. Weights stay low on purpose: size and space do the emphasis. */
 export function fontFor(weight?: string | number) {
   const w = Number(weight ?? 400);
-  if (w >= 700) return Fonts.bold;
-  if (w >= 600) return Fonts.semibold;
+  if (w >= 700) return Fonts.semibold;
   if (w >= 500) return Fonts.medium;
+  if (w <= 300) return Fonts.light;
   return Fonts.regular;
 }
 
-/** Maps a CSS-like font weight to the matching Oswald family. */
-export function displayFontFor(weight?: string | number) {
-  const w = Number(weight ?? 600);
-  if (w >= 700) return DisplayFonts.bold;
-  if (w >= 600) return DisplayFonts.semibold;
-  return DisplayFonts.medium;
+/** Display type (titles, metrics): light when large, sturdier as it gets small. */
+export function displayFontFor(size = 20) {
+  if (size >= 20) return Fonts.light;
+  return size >= 16 ? Fonts.regular : Fonts.medium;
 }
 
 export function alpha(hex: string, opacity: number) {
@@ -175,12 +159,10 @@ export const Spacing = {
 
 export const Radius = {
   sm: 8,
-  /** Cards, panels and grouped lists. */
-  md: 16,
+  /** Photos, fills and inputs: almost square corners. */
+  md: 8,
   /** Dialogs and bottom sheets. */
   lg: 24,
-  /** Buttons and inputs (rounded rectangles, not pills). */
-  control: 14,
   full: 999,
 } as const;
 

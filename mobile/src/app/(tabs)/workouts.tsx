@@ -1,31 +1,38 @@
 import { AppAlert } from '@/lib/feedback';
 import { QueryError, Button, Dialog, HeaderButton, ListItem, Page, PageSkeleton, TopBar, type DialogHandle } from '@/components/ui';
 import { router, useFocusEffect } from 'expo-router';
-import { BookOpen, Dumbbell, History, Map as MapIcon, Moon, Play, Route, SlidersHorizontal, Sparkles } from 'lucide-react-native';
+import { BookOpen, Dumbbell, History, Play, SlidersHorizontal, Sparkles } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { OTTO_CLEARANCE, OttoButton } from '@/components/action-menu';
-import { coverFor, MetricRow, PhotoCard } from '@/components/cinematic';
-import { RecordsCard } from '@/components/workout-cards';
-import { Group, GroupRow, GroupTitle, SCREEN_COLUMN } from '@/components/grouped';
-import { Spacing } from '@/constants/theme';
+import { coverFor } from '@/components/cinematic';
+import { PhotoAction, PhotoButton, PhotoStory, PlainList, PlainRow, QuietMetrics, SectionTitle } from '@/components/editorial';
+import { SCREEN_COLUMN } from '@/components/grouped';
+import { dayMeta, shortTitle } from '@/components/home-editorial';
+import { BelowMonth, MonthCalendar, MonthTitle, useMonthPull } from '@/components/month-pull';
+import { OttoAvatar } from '@/components/otto';
+import { Control, Spacing } from '@/constants/theme';
 import { useActiveSession, useActiveWorkoutPlan, useGenerateWorkout, useRecentRecords, useStreaks, useWorkoutHistory } from '@/hooks/queries';
 import { errorMessage, isPremiumRequired } from '@/lib/api';
+import { timeAgo } from '@/lib/community';
 import {
-  formatDayMonth,
+  formatDecimal,
   isSameDay,
+  monthWeeks,
   nextWorkout,
   relativeDayLabel,
   sortedDays,
   todaysWorkout,
-  weekCells,
   workoutMinutes,
   workoutTitle,
   DAY_LABELS,
 } from '@/lib/workout';
 import type { WorkoutDay, WorkoutPlan } from '@/types/api';
 import { usePremium } from '@/hooks/use-premium';
+
+/** Otto and history, side by side. */
+const HEADER_ACTIONS = Control.lg * 2 + Spacing.two;
 
 export default function WorkoutsScreen() {
   const { plan, isLoading, refetch, error } = useActiveWorkoutPlan();
@@ -35,11 +42,21 @@ export default function WorkoutsScreen() {
   const streak = useStreaks().data?.workout_streak ?? 0;
   const generate = useGenerateWorkout();
   const { requirePremium } = usePremium();
+  const { width } = useWindowDimensions();
   const [pickerOpen, setPickerOpen] = useState(false);
 
   // A session left open elsewhere (or just finished) must show up when the tab regains focus.
   const refetchActive = active.refetch;
   useFocusEffect(useCallback(() => { void refetchActive(); }, [refetchActive]));
+
+  const month = monthWeeks(plan, (history.data ?? []).filter((session) => !session.outdoor_type));
+  // The pull opens the month, so it also does what pull-to-refresh did here.
+  const pull = useMonthPull(plan ? month.weeks.length : 1, () => {
+    refetch();
+    history.refetch();
+    active.refetch();
+    recent.refetch();
+  });
 
   // The first plan is free; replacing it is a Premium (AI) feature.
   const confirmGenerate = () => (plan && !requirePremium('workout_plan')) ? undefined :
@@ -74,111 +91,129 @@ export default function WorkoutsScreen() {
   };
   const resume = () => activeSession && router.push(`/workout/${activeSession.plan_id}/play/${activeSession.workout_day_id}`);
 
-  const cells = weekCells(plan, sessions.filter((session) => !session.outdoor_type));
+  const cells = month.weeks[month.current];
 
   // The session is re-fetched whenever the tab regains focus, so the snapshot is fresh enough.
   const activeMinutes = activeSession ? Math.floor(activeSession.elapsed_seconds / 60) : 0;
 
-
   const doneByDay = new Map(cells.filter((c) => c.day).map((c) => [c.day!.id, c.done]));
-  const records = recent.data?.length ?? 0;
+  const records = recent.data ?? [];
   const planned = cells.filter((c) => c.day).length;
   const trained = cells.filter((c) => c.done).length;
   const todayDone = !!(today && todaySession) && activeSession?.workout_day_id !== today?.id;
   const todayActive = !!today && activeSession?.workout_day_id === today.id;
 
+  // The carousel opens on today (or the next workout) and runs through the rest of the week.
+  const days = sortedDays(plan);
+  const first = Math.max(0, days.findIndex((day) => day.id === (today ?? next?.day)?.id));
+  const upcoming = [...days.slice(first), ...days.slice(0, first)];
+  const cardWidth = Math.min(340, Math.round(width * 0.78));
+  const cardStyle = { width: cardWidth, height: Math.round(cardWidth * 1.38) };
+
   return (
-    <View style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1 }}>
     <Page
       tab
       clearBar
-      topBar={<TopBar title="Treino" showTitle={false} action={<HeaderButton icon={History} label="Histórico" onPress={() => router.push('/workout/history')} />} />}
-      // Room for the floating Otto button so it never covers the last group.
-      contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.five, paddingBottom: OTTO_CLEARANCE }}
-      refreshing={history.isRefetching}
-      onRefresh={() => {
-        refetch();
-        history.refetch();
-        active.refetch();
-        recent.refetch();
-      }}>
-      {!plan ? (
-        <View style={{ gap: Spacing.four }}>
-          <PhotoCard title="Nenhum plano ativo" category="Coach IA" caption="O Otto cria um plano a partir do seu objetivo e dos dias que você tem livres."
-            meta="Leva 1 minuto" badge="Novo" live={false} icon={Sparkles} bookmark={false} />
-          <Button size="lg" icon={Sparkles} title={generate.isPending ? 'Gerando…' : 'Gerar plano com IA'} onPress={confirmGenerate} loading={generate.isPending} />
+      topBar={<TopBar title="Treino" showTitle={false} actionWidth={HEADER_ACTIONS} action={(
+        <View style={{ flexDirection: 'row', gap: Spacing.two }}>
+          <HeaderButton label="Conversar com o Otto" onPress={() => router.push('/coach')}><OttoAvatar size={26} /></HeaderButton>
+          <HeaderButton icon={History} label="Histórico" onPress={() => router.push('/workout/history')} />
         </View>
-      ) : (
-        <>
-          {/* Today's workout: one photo card and one call to action. */}
-          {today ? (
-            <View style={{ gap: Spacing.three }}>
-              <PhotoCard title={workoutTitle(today)} category={capitalize(today.focus ?? 'Treino de hoje')}
-                caption={today.exercises.slice(0, 3).map((e) => e.name).join(', ')}
-                meta={todayDone && todaySession
-                  ? `Concluído · ${Math.max(1, Math.round(todaySession.duration_seconds / 60))} min${todaySession.calories ? ` · ${Math.round(todaySession.calories)} kcal` : ''}`
-                  : `${today.exercises.length} exercícios · ${workoutMinutes(today)} min`}
-                badge={todayDone ? 'Concluído' : todayActive ? 'Em andamento' : 'Próximo'} live={!todayDone}
-                cover={coverFor(today)} bookmark={false} onPress={() => router.push({ pathname: '/workout/[id]', params: { id: plan.id, day: today.id } })} />
-              {todayDone
-                ? <Button size="lg" variant="outline" title="Escolher outro treino" onPress={() => setPickerOpen(true)} />
-                : <Button size="lg" icon={Play} title={todayActive ? 'Retomar treino' : 'Começar treino'} onPress={todayActive ? resume : () => start(today)} />}
-            </View>
-          ) : (
-            <View style={{ gap: Spacing.three }}>
-              <PhotoCard title="Descanso" category="Recuperação"
-                caption={next ? `Próximo: ${relativeDayLabel(next.date).toLowerCase()} · ${workoutTitle(next.day)}` : 'Aproveite para recuperar.'}
-                meta={formatDayMonth(new Date(), false)} badge="Hoje" live={false} icon={Moon} bookmark={false} />
-              <Button size="lg" variant="outline" title="Treinar mesmo assim" onPress={() => setPickerOpen(true)} />
-            </View>
-          )}
+      )} />}
+      contentStyle={{ ...SCREEN_COLUMN, gap: plan ? Spacing.two : Spacing.six, paddingBottom: Spacing.eight }}
+      pull={pull.page}>
+      <View style={{ gap: Spacing.six }}>
+        <MonthTitle title="Treino" progress={pull.progress} actionsWidth={HEADER_ACTIONS} />
+        {plan ? <MonthCalendar {...month} progress={pull.progress} travel={pull.travel} /> : null}
+      </View>
 
-          <MetricRow items={[
-            { value: String(trained), unit: planned ? `de ${planned}` : undefined, label: 'Treinos na semana', onPress: () => router.push('/workout/history') },
-            { value: String(streak), unit: streak === 1 ? 'dia' : 'dias', label: 'Sequência' },
-            { value: String(records), label: 'Recordes recentes' },
-          ]} />
+      <BelowMonth progress={pull.progress} travel={pull.travel} onToggle={plan ? pull.toggle : undefined}>
+      <View style={{ gap: 48 }}>
+      <View style={{ gap: Spacing.six }}>
 
-          {/* A session left open on another day: one clear way back into it. */}
-          {activeSession && !todayActive && (
-            <Button size="lg" variant="outline" icon={Play}
-              title={`Retomar treino · ${activeMinutes < 1 ? 'iniciado agora' : `há ${activeMinutes} min`}`} onPress={resume} />
-          )}
+        {/* A session left open on another day: one clear way back into it. */}
+        {activeSession && !todayActive && (
+          <Button size="lg" icon={Play}
+            title={`Retomar treino · ${activeMinutes < 1 ? 'iniciado agora' : `há ${activeMinutes} min`}`} onPress={resume} />
+        )}
 
-          <View style={{ gap: Spacing.three }}>
-            <GroupTitle title="Plano da semana" action="Editar" onAction={() => router.push(`/workout/${plan.id}`)} />
-            {sortedDays(plan).map((day) => {
+        {!plan ? (
+          <PhotoStory cover="fullbody" title="Um plano feito para você" meta="O Otto usa o seu objetivo e os dias que você tem livres. Leva 1 minuto."
+            titleSize={32} style={{ height: 460 }}>
+            <PhotoAction icon={Sparkles} title={generate.isPending ? 'Gerando…' : 'Gerar plano com IA'} onPress={confirmGenerate} disabled={generate.isPending} />
+          </PhotoStory>
+        ) : (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToInterval={cardWidth + Spacing.three}
+            style={{ marginHorizontal: -Spacing.five }} contentContainerStyle={{ paddingHorizontal: Spacing.five, gap: Spacing.three }}>
+            {!today && (
+              <PhotoStory cover="mobilidade" over="Hoje" title="Dia de descanso" style={cardStyle}
+                meta={next ? `Próximo treino: ${relativeDayLabel(next.date).toLowerCase()}` : 'Aproveite para recuperar.'}>
+                <PhotoButton title="Treinar mesmo assim" onPress={() => setPickerOpen(true)} />
+              </PhotoStory>
+            )}
+            {upcoming.map((day) => {
               const isToday = day.id === today?.id;
-              const done = doneByDay.get(day.id) ?? false;
+              const minutes = isToday && todayDone && todaySession ? Math.max(1, Math.round(todaySession.duration_seconds / 60)) : workoutMinutes(day);
               return (
-                <PhotoCard key={day.id} title={workoutTitle(day)} category={DAY_LABELS[day.day_of_week] ?? 'Treino'}
-                  caption={day.exercises.slice(0, 3).map((e) => e.name).join(', ')}
-                  meta={`${day.exercises.length} exercícios · ${workoutMinutes(day)} min`}
-                  badge={done ? 'Feito' : isToday ? 'Hoje' : undefined} live={isToday && !done}
-                  cover={coverFor(day)} bookmark={false} onPress={() => router.push({ pathname: '/workout/[id]', params: { id: plan.id, day: day.id } })} />
+                <PhotoStory key={day.id} cover={coverFor(day)} style={cardStyle}
+                  over={isToday ? 'Hoje' : DAY_LABELS[day.day_of_week] ?? 'Treino'}
+                  title={shortTitle(workoutTitle(day))}
+                  meta={dayMeta(day, minutes)}
+                  done={isToday ? todayDone : doneByDay.get(day.id) ?? false}
+                  onPress={() => router.push({ pathname: '/workout/[id]', params: { id: plan.id, day: day.id } })}>
+                  {isToday
+                    ? todayDone
+                      ? <PhotoButton title="Escolher outro treino" onPress={() => setPickerOpen(true)} />
+                      : <PhotoAction icon={Play} title={todayActive ? 'Retomar treino' : 'Começar treino'} onPress={todayActive ? resume : () => start(day)} />
+                    : null}
+                </PhotoStory>
               );
             })}
-          </View>
-        </>
-      )}
+          </ScrollView>
+        )}
+      </View>
 
-      <RecordsCard />
+      {plan ? (
+        <QuietMetrics items={[
+          { value: String(trained), unit: planned ? `de ${planned}` : undefined, label: 'Esta semana', onPress: () => router.push('/workout/history') },
+          { value: String(streak), unit: streak === 1 ? 'dia' : 'dias', label: 'Sequência', onPress: () => router.push('/achievements') },
+          { value: String(records.length), label: 'Recordes' },
+        ]} />
+      ) : null}
 
-      <Group title="Mais">
-        <GroupRow icon={Route} title="Gravar atividade ao ar livre" caption="Corrida, caminhada e pedal com GPS" onPress={() => router.push('/outdoor')} />
-        <GroupRow icon={MapIcon} title="Histórico ao ar livre" caption="Percursos, distância e ritmo" onPress={() => router.push('/outdoor/history')} />
-        <GroupRow icon={BookOpen} title="Biblioteca de exercícios" caption="Como fazer, dicas e erros comuns" onPress={() => router.push('/exercises')} />
-        {plan ? <GroupRow icon={SlidersHorizontal} title="Editar plano" caption="Renomear e ajustar exercícios" onPress={() => router.push(`/workout/${plan.id}`)} /> : null}
-      </Group>
+      <View style={{ gap: Spacing.three }}>
+        <SectionTitle title="Ao ar livre" action="Percursos" onAction={() => router.push('/outdoor/history')} />
+        <PhotoStory cover="cardio" title="Corrida, caminhada ou pedal" meta="Grave seu percurso com GPS" titleSize={24} style={{ height: 220 }} onPress={() => router.push('/outdoor')} />
+      </View>
 
-      {plan && <Button size="lg" variant="outline" icon={Sparkles} title={generate.isPending ? 'Gerando novo plano…' : 'Gerar novo plano com IA'}
-        loading={generate.isPending} onPress={confirmGenerate} />}
+      {records.length ? (
+        <View style={{ gap: Spacing.two }}>
+          <SectionTitle title="Recordes" />
+          <PlainList>
+            {records.map((record) => (
+              <PlainRow key={record.exercise_library_id} title={record.name} caption={timeAgo(record.achieved_at)}
+                value={`${formatDecimal(record.weight_kg)} kg`} note={`+${formatDecimal(record.weight_kg - record.previous_kg)} kg`} />
+            ))}
+          </PlainList>
+        </View>
+      ) : null}
+
+      <View style={{ gap: Spacing.two }}>
+        <SectionTitle title="Mais" />
+        <PlainList>
+          <PlainRow icon={BookOpen} title="Biblioteca de exercícios" caption="Como fazer, dicas e erros comuns" onPress={() => router.push('/exercises')} />
+          {plan ? <PlainRow icon={SlidersHorizontal} title="Editar plano" caption="Renomear e ajustar exercícios" onPress={() => router.push(`/workout/${plan.id}`)} /> : null}
+          {plan ? <PlainRow icon={Sparkles} title={generate.isPending ? 'Gerando novo plano…' : 'Gerar novo plano com IA'} caption="Substitui o plano atual" onPress={generate.isPending ? undefined : confirmGenerate} /> : null}
+        </PlainList>
+      </View>
+      </View>
+      </BelowMonth>
     </Page>
-    <OttoButton />
     {plan && pickerOpen && (
       <WorkoutPicker plan={plan} disabled={!!activeSession} onClose={() => setPickerOpen(false)} onPick={start} />
     )}
-    </View>
+    </GestureHandlerRootView>
   );
 }
 
@@ -212,5 +247,3 @@ function WorkoutPicker({ plan, disabled, onClose, onPick }: {
     </Dialog>
   );
 }
-
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

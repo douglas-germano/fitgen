@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import { ChoiceField } from '@/components/choice-field';
 
-import { PhotoCard } from '@/components/cinematic';
+import { PhotoStory } from '@/components/editorial';
 import { SCREEN_COLUMN } from '@/components/grouped';
 import { Button, Input, Page, Text, TopBar } from '@/components/ui';
 import { useColors } from '@/providers/theme';
@@ -47,8 +47,7 @@ export default function DietPreferencesScreen() {
   };
   return (
     <Page topBar={<TopBar title="Preferências" back />} contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.five }}>
-      <PhotoCard title="Criar plano alimentar" category="Coach IA" caption="Escolha suas preferências e o Otto monta um cardápio para sua rotina."
-        meta="A geração leva alguns instantes" badge="Otto" live={false} icon={Utensils} bookmark={false} />
+      <PhotoStory title="Criar plano alimentar" meta="Escolha suas preferências e o Otto monta um cardápio para sua rotina." icon={Utensils} style={{ height: 260 }} />
       <ChoiceField label="Objetivo" value={goal} onChange={setGoal} options={[{ value: 'saude', label: 'Saúde' }, { value: 'emagrecimento', label: 'Perder peso' }, { value: 'ganho_massa', label: 'Ganhar massa' }, { value: 'manutencao', label: 'Manter peso' }]} />
       <Input label="Meta diária (kcal)" placeholder="Sua meta de calorias" value={calories} onChangeText={setCalories} keyboardType="number-pad" />
       <ChoiceField label="Refeições por dia" value={meals} onChange={setMeals} options={['3', '4', '5', '6'].map((value) => ({ value, label: value }))} />

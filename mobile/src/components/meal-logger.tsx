@@ -7,7 +7,7 @@ import { useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Panel, Ring, Section } from '@/components/cinematic';
-import { GroupTitle, Tile, TileColors, TileRow } from '@/components/grouped';
+import { GroupTitle, Tile, TileRow } from '@/components/grouped';
 import { Button, Chip, Dialog, Row, Text, type DialogHandle } from '@/components/ui';
 import { displayFontFor, fontFor, Radius, Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
@@ -25,11 +25,11 @@ export const MEAL_TYPES: { value: MealType; label: string; short: string }[] = [
   { value: 'dinner', label: 'Jantar', short: 'Jantar' },
 ];
 
-export const MEAL_ICONS: Record<MealType, { icon: LucideIcon; color: string }> = {
-  breakfast: { icon: Coffee, color: TileColors.orange },
-  lunch: { icon: Utensils, color: TileColors.green },
-  snack: { icon: Apple, color: TileColors.red },
-  dinner: { icon: Soup, color: TileColors.purple },
+export const MEAL_ICONS: Record<MealType, { icon: LucideIcon }> = {
+  breakfast: { icon: Coffee },
+  lunch: { icon: Utensils },
+  snack: { icon: Apple },
+  dinner: { icon: Soup },
 };
 
 /** Four tiles to pick the meal type, like the measurement tiles. */
@@ -39,7 +39,7 @@ export function MealTypePicker({ value, onChange }: { value: MealType; onChange:
       <Text variant="label">Tipo de refeição</Text>
       <TileRow>
         {MEAL_TYPES.map((t) => (
-          <Tile key={t.value} role="tab" icon={MEAL_ICONS[t.value].icon} color={MEAL_ICONS[t.value].color}
+          <Tile key={t.value} role="tab" icon={MEAL_ICONS[t.value].icon}
             title={t.short} selected={value === t.value} onPress={() => onChange(t.value)} />
         ))}
       </TileRow>
@@ -197,7 +197,7 @@ export function MealLogger({ visible, onClose, meal, manual: startManual = false
         <Section title="Descreva a refeição">
           <TextInput value={text} onChangeText={setText} placeholder="Ex: arroz, feijão, bife e salada" placeholderTextColor={Colors.inkMuted}
             multiline autoFocus selectionColor={Colors.volt} cursorColor={Colors.volt}
-            style={{ minHeight: 84, padding: 12, borderRadius: Radius.md - 4, borderWidth: 1, borderColor: Colors.lineStrong, backgroundColor: Colors.surface, color: Colors.ink, fontSize: 15, fontFamily: fontFor(400), textAlignVertical: 'top' }} />
+            style={{ minHeight: 84, padding: 12, borderRadius: Radius.sm, borderWidth: 1, borderColor: Colors.lineStrong, backgroundColor: Colors.surface, color: Colors.ink, fontSize: 15, fontFamily: fontFor(400), textAlignVertical: 'top' }} />
           <Row style={{ justifyContent: 'space-between' }}>
             <Pressable onPress={() => void pick('library')} accessibilityRole="button" style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
               <ImagePlus size={16} color={Colors.volt} /><Text style={{ fontSize: 13, fontWeight: '500' }} color={Colors.volt}>Adicionar foto</Text>
@@ -215,7 +215,7 @@ export function MealLogger({ visible, onClose, meal, manual: startManual = false
             {estimateMeal.isPending ? (
               <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', gap: 12 }]}>
                 <ActivityIndicator size="large" color={Colors.volt} />
-                <Text font="display" style={{ fontSize: 18, fontWeight: '600', textTransform: 'uppercase' }}>O Otto está analisando…</Text>
+                <Text font="display" style={{ fontSize: 18, fontWeight: '600' }}>O Otto está analisando…</Text>
               </View>
             ) : (
               <Pressable onPress={() => { setPhoto(null); setStage('start'); }} accessibilityRole="button" accessibilityLabel="Remover foto"
@@ -226,7 +226,7 @@ export function MealLogger({ visible, onClose, meal, manual: startManual = false
           </View>
           <TextInput value={text} onChangeText={setText} placeholder="Detalhes (opcional)" placeholderTextColor={Colors.inkMuted} editable={!estimateMeal.isPending}
             selectionColor={Colors.volt} cursorColor={Colors.volt}
-            style={{ minHeight: 50, paddingHorizontal: 14, borderRadius: Radius.md - 2, borderWidth: 1, borderColor: Colors.lineStrong, backgroundColor: Colors.surfaceSunken, color: Colors.ink, fontSize: 15, fontFamily: fontFor(400) }} />
+            style={{ minHeight: 50, paddingHorizontal: 14, borderRadius: Radius.sm, borderWidth: 1, borderColor: Colors.lineStrong, backgroundColor: Colors.surfaceSunken, color: Colors.ink, fontSize: 15, fontFamily: fontFor(400) }} />
           {ottoButton(true)}
         </View>
       )}
@@ -246,7 +246,7 @@ export function MealLogger({ visible, onClose, meal, manual: startManual = false
       {stage !== 'review' && stage !== 'photo' && !estimateMeal.isPending && recent.length > 0 && (
         <View style={{ gap: 10 }}>
           <GroupTitle title="Recentes" />
-          <View style={{ paddingHorizontal: Spacing.four, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.line, backgroundColor: Colors.surfaceSunken }}>
+          <View>
             {recent.map((m, i) => (
               <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderColor: Colors.line }}>
                 <View style={{ flex: 1, gap: 2 }}>
@@ -255,7 +255,7 @@ export function MealLogger({ visible, onClose, meal, manual: startManual = false
                 </View>
                 <Pressable onPress={() => void logRecent(m)} disabled={!!loggingId} accessibilityRole="button" accessibilityLabel={`Registrar ${m.name}`}
                   style={{ width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: Colors.volt, alignItems: 'center', justifyContent: 'center' }}>
-                  {loggingId === m.id ? <ActivityIndicator size="small" color={Colors.volt} /> : <Plus size={15} color={Colors.volt} strokeWidth={2.8} />}
+                  {loggingId === m.id ? <ActivityIndicator size="small" color={Colors.volt} /> : <Plus size={15} color={Colors.volt} strokeWidth={1.6} />}
                 </Pressable>
               </View>
             ))}
@@ -280,30 +280,30 @@ export function MealLogger({ visible, onClose, meal, manual: startManual = false
           {photo && <Image source={photo} contentFit="cover" style={{ height: 220, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.line }} />}
           <TextInput value={base.name} onChangeText={(name) => setBase((b) => ({ ...b, name }))} placeholder="O que você comeu?" placeholderTextColor={Colors.inkMuted}
             selectionColor={Colors.volt} cursorColor={Colors.volt}
-            style={{ textAlign: 'center', fontSize: 28, fontFamily: displayFontFor(700), color: Colors.ink, paddingHorizontal: 8 }} />
+            style={{ textAlign: 'center', fontSize: 28, fontFamily: displayFontFor(), color: Colors.ink, paddingHorizontal: 8 }} />
           <Panel style={{ alignItems: 'center' }}>
-            <Ring progress={scaled('calories') / 800} size={190} width={12}>
+            <Ring progress={scaled('calories') / 800} size={190} width={3}>
               <NumberField value={scaled('calories')} onChange={(v) => setScaled('calories', v)} size={48} center />
-              <Text muted style={{ fontSize: 11, fontWeight: '600', letterSpacing: 1.5 }}>KCAL</Text>
+              <Text muted style={{ fontSize: 11, fontWeight: '600' }}>kcal</Text>
             </Ring>
           </Panel>
           <Row style={{ gap: 10, alignItems: 'stretch' }}>
             {([['Proteína', 'protein', 50], ['Carbos', 'carbs', 100], ['Gorduras', 'fats', 40]] as const).map(([label, key, ref]) => (
-              <View key={key} style={{ flex: 1, gap: 8, padding: 14, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.line, backgroundColor: Colors.surfaceSunken }}>
-                <Text muted style={{ fontSize: 10, fontWeight: '600', letterSpacing: 1.2, textTransform: 'uppercase' }}>{label}</Text>
+              <View key={key} style={{ flex: 1, gap: 8, paddingVertical: Spacing.two }}>
+                <Text muted style={{ fontSize: 10, fontWeight: '600' }}>{label}</Text>
                 <Row style={{ alignItems: 'baseline', gap: 2 }}>
                   <NumberField value={scaled(key)} onChange={(v) => setScaled(key, v)} size={24} />
                   <Text font="display" muted style={{ fontSize: 13, fontWeight: '500' }}>g</Text>
                 </Row>
-                <View style={{ height: 6, borderRadius: 3, backgroundColor: Colors.voltSoft, overflow: 'hidden' }}>
+                <View style={{ height: 2, backgroundColor: Colors.line, overflow: 'hidden' }}>
                   <View style={{ width: `${Math.min(100, (scaled(key) / ref) * 100)}%`, height: '100%', backgroundColor: Colors.volt }} />
                 </View>
               </View>
             ))}
           </Row>
-          <Row style={{ padding: 16, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.line, backgroundColor: Colors.surfaceSunken }}>
+          <Row style={{ paddingVertical: Spacing.three, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: Colors.line }}>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text font="display" style={{ fontSize: 18, fontWeight: '600' }}>PORÇÃO</Text>
+              <Text font="display" style={{ fontSize: 18, fontWeight: '600' }}>Porção</Text>
               {!!base.portion_size && <Text muted style={{ fontSize: 11 }} numberOfLines={1}>{base.portion_size}</Text>}
             </View>
             <StepButton icon={Minus} label="Diminuir porção" enabled={portion > 0.5} onPress={() => setPortion((p) => Math.max(0.5, p - 0.5))} />
@@ -332,9 +332,9 @@ function StartTile({ icon: Icon, label, onPress }: { icon: LucideIcon; label: st
   const Colors = useColors();
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
-      style={({ pressed }) => ({ flex: 1, height: 112, gap: 12, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.line, backgroundColor: pressed ? Colors.surfaceChip : Colors.surfaceSunken })}>
+      style={({ pressed }) => ({ flex: 1, height: 112, gap: 12, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.lineStrong, backgroundColor: pressed ? Colors.surfaceChip : 'transparent' })}>
       <Icon size={28} color={Colors.volt} strokeWidth={1.6} />
-      <Text font="display" style={{ fontSize: 15, fontWeight: '600', letterSpacing: 1, textTransform: 'uppercase' }} numberOfLines={1}>{label}</Text>
+      <Text font="display" style={{ fontSize: 15, fontWeight: '600' }} numberOfLines={1}>{label}</Text>
     </Pressable>
   );
 }
@@ -344,7 +344,7 @@ function StepButton({ icon: Icon, label, enabled, onPress }: { icon: LucideIcon;
   return (
     <Pressable onPress={onPress} disabled={!enabled} accessibilityRole="button" accessibilityLabel={label}
       style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: enabled ? Colors.volt : Colors.lineStrong, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon size={16} color={enabled ? Colors.volt : Colors.inkMuted} strokeWidth={2.8} />
+      <Icon size={16} color={enabled ? Colors.volt : Colors.inkMuted} strokeWidth={1.6} />
     </Pressable>
   );
 }
@@ -362,7 +362,7 @@ function NumberField({ value, onChange, size, center }: { value: number; onChang
       keyboardType="number-pad"
       selectionColor={Colors.volt}
       cursorColor={Colors.volt}
-      style={{ fontFamily: displayFontFor(size >= 30 ? 700 : 600), fontSize: size, color: Colors.ink, padding: 0, minWidth: 24, textAlign: center ? 'center' : 'left', fontVariant: ['tabular-nums'] }}
+      style={{ fontFamily: displayFontFor(size), fontSize: size, color: Colors.ink, padding: 0, minWidth: 24, textAlign: center ? 'center' : 'left', fontVariant: ['tabular-nums'] }}
     />
   );
 }

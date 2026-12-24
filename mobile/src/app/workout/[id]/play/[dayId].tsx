@@ -1,3 +1,4 @@
+import { PhotoStory } from '@/components/editorial';
 import { track } from '@/lib/analytics';
 import { AppAlert, AppActionSheet } from '@/lib/feedback';
 import { useQueryClient } from '@tanstack/react-query';
@@ -5,14 +6,13 @@ import * as Haptics from 'expo-haptics';
 import { useKeepAwake } from 'expo-keep-awake';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Camera, Check, ChevronDown, ChevronUp, Dumbbell, Flag, Play, Plus, Timer } from 'lucide-react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Confetti } from '@/components/confetti';
-import { coverFor, Eyebrow, Hero, MetricRow, Photo, StatusBadge } from '@/components/cinematic';
+import { coverFor, Eyebrow, Hero, MetricRow } from '@/components/cinematic';
 import { ExerciseFormSheet } from '@/components/exercise-form-sheet';
 import { ExerciseThumbnailImage } from '@/components/exercise-thumbnail';
 import {
@@ -27,7 +27,7 @@ import {
   TopBar,
 } from '@/components/ui';
 import { clock, defaultSets, InlineSets, RestCard, usePreviousSets, volumeOf, type SetEntry } from '@/components/workout-session';
-import { Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
 import { Motion } from '@/constants/motion';
 import { useActiveSession, useStreaks, useWorkoutPlan } from '@/hooks/queries';
@@ -416,18 +416,8 @@ export default function WorkoutScreen() {
 
         {/* Cover photo with the day's name, then time · sets · exercises (iPhone "SessionHeader"). */}
         <View style={{ gap: Spacing.four }}>
-          <View style={{ height: 150, borderRadius: Radius.md, borderCurve: 'continuous', overflow: 'hidden', borderWidth: 1, borderColor: Colors.line }}>
-            <Photo cover={coverFor(day)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-            <LinearGradient colors={[`${Colors.surface}e6`, `${Colors.surface}33`]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-              style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-            <View style={{ flex: 1, justifyContent: 'flex-end', padding: Spacing.four, gap: 4 }}>
-              <StatusBadge label={started ? 'Em andamento' : 'Pronto para começar'} live={started} />
-              <Text font="display" style={{ fontSize: 28, lineHeight: 34, fontWeight: '700', textTransform: 'uppercase' }} numberOfLines={2} adjustsFontSizeToFit>
-                {workoutTitle(day)}
-              </Text>
-              {day.focus ? <Text font="display" color={Colors.volt} style={{ fontSize: 15, lineHeight: 20, fontWeight: '500' }} numberOfLines={1}>{capitalize(day.focus)}</Text> : null}
-            </View>
-          </View>
+          <PhotoStory cover={coverFor(day)} over={started ? 'Em andamento' : 'Pronto para começar'} title={workoutTitle(day)}
+            meta={day.focus ? capitalize(day.focus) : undefined} style={{ height: 200 }} />
           <MetricRow items={[
             { value: started ? clock(elapsed) : `${workoutMinutes(day)}`, unit: started ? undefined : 'min', label: started ? 'Tempo' : 'Estimado' },
             { value: started ? String(doneCount) : String(allSets.length), unit: started ? `/${allSets.length}` : undefined, label: 'Séries' },
@@ -440,7 +430,7 @@ export default function WorkoutScreen() {
 
         {exercises.length === 0 && <EmptyState icon={Dumbbell} message="Nenhum exercício neste treino." />}
 
-        <View style={{ gap: Spacing.two }}>
+        <View>
           {exercises.map((ex) => {
             const sets = setsFor(ex);
             const done = sets.filter((s) => s.done).length;
@@ -450,12 +440,9 @@ export default function WorkoutScreen() {
                 key={ex.id}
                 style={{
                   gap: Spacing.three,
-                  padding: Spacing.four,
-                  borderRadius: Radius.md,
-                  borderCurve: 'continuous',
-                  borderWidth: 1,
-                  borderColor: selectedId === ex.id ? Colors.lineStrong : Colors.line,
-                  backgroundColor: Colors.surfaceSunken,
+                  paddingVertical: Spacing.four,
+                  borderBottomWidth: 1,
+                  borderBottomColor: selectedId === ex.id ? Colors.ink : Colors.line,
                 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three }}>
                   <Pressable
@@ -547,10 +534,10 @@ function WorkoutDone({
       <ScrollView contentContainerStyle={{ paddingBottom: Spacing.six }}>
         <Hero cover={coverFor(day)} badge="Concluído" live={false} height={340} />
         <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(Motion.message)}
-          style={{ paddingHorizontal: Spacing.five, marginTop: -60, gap: Spacing.five }}>
+          style={{ paddingHorizontal: Spacing.five, marginTop: Spacing.six, gap: Spacing.five }}>
           <View style={{ gap: 4 }}>
             <Eyebrow text="Bom trabalho" />
-            <Text font="display" accessibilityRole="header" style={{ fontSize: 42, lineHeight: 44, fontWeight: '700', textTransform: 'uppercase' }}>
+            <Text font="display" accessibilityRole="header" style={{ fontSize: 42, lineHeight: 44, fontWeight: '700' }}>
               {'Treino\nconcluído'}
             </Text>
             <Text font="display" color={Colors.volt} style={{ fontSize: 19, lineHeight: 24, fontWeight: '500' }}>{workoutTitle(day)}</Text>

@@ -1,0 +1,264 @@
+/**
+ * Editorial page kit: full-bleed photos, light Inter titles and hairlines instead of cards.
+ */
+import { LinearGradient } from 'expo-linear-gradient';
+import { Check, ChevronRight, type LucideIcon } from 'lucide-react-native';
+import { Children, Fragment, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+
+import { Photo, type CMetric, type CoverName } from '@/components/cinematic';
+import { Text } from '@/components/ui';
+import { Control, DarkColors, Radius, Spacing } from '@/constants/theme';
+import type { WeekCell } from '@/lib/workout';
+import { useColors } from '@/providers/theme';
+
+/** Photos stay dark in both themes, so text on them always uses the dark palette. */
+const ON_PHOTO = DarkColors.ink;
+const ON_PHOTO_MUTED = DarkColors.inkBody;
+
+// ---------- Type ----------
+
+export function LightTitle({ children, size = 34, color, lines }: { children: ReactNode; size?: number; color?: string; lines?: number }) {
+  return (
+    <Text accessibilityRole="header" color={color} numberOfLines={lines}
+      style={{ fontSize: size, lineHeight: Math.round(size * 1.14), fontWeight: '300', letterSpacing: -size * 0.025 }}>{children}</Text>
+  );
+}
+
+/** Big title of a tab, beside its floating header buttons instead of under them. */
+export function TabTitle({ title, actionsWidth = Control.lg }: { title: string; actionsWidth?: number }) {
+  return (
+    <View style={{ marginTop: -(Control.lg + Spacing.three), paddingRight: actionsWidth + Spacing.two }}>
+      <LightTitle size={40} lines={1}>{title}</LightTitle>
+    </View>
+  );
+}
+
+/** Section title with an optional quiet link on the right. */
+export function SectionTitle({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: Spacing.three }}>
+      <View style={{ flex: 1 }}><LightTitle size={24}>{title}</LightTitle></View>
+      {action ? (
+        <Pressable accessibilityRole="button" onPress={onAction} hitSlop={12} style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}>
+          <Text muted style={{ fontSize: 14, lineHeight: 20 }}>{action}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+// ---------- Photos ----------
+
+/** Text at the bottom of a photo: small line, light title, meta and an optional action. */
+function PhotoCopy({ over, title, meta, size, children }: { over?: string; title: string; meta?: string; size: number; children?: ReactNode }) {
+  return (
+    <View style={{ gap: Spacing.two }}>
+      {over ? <Text color={ON_PHOTO_MUTED} style={{ fontSize: 15, lineHeight: 21 }}>{over}</Text> : null}
+      <LightTitle size={size} color={ON_PHOTO} lines={3}>{title}</LightTitle>
+      {meta ? <Text color={ON_PHOTO_MUTED} style={{ fontSize: 14, lineHeight: 20 }} numberOfLines={2}>{meta}</Text> : null}
+      {children ? <View style={{ marginTop: Spacing.three }}>{children}</View> : null}
+    </View>
+  );
+}
+
+/** Darkens the lower part of a photo so the copy stays readable. */
+function Scrim() {
+  return (
+    <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.88)']} locations={[0, 0.5, 1]}
+      style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '65%' }} />
+  );
+}
+
+/** Edge-to-edge opening photo of a screen. */
+export function PhotoHero({ height, cover, over, title, meta, onPress, children }: {
+  height: number;
+  cover: CoverName;
+  over?: string;
+  title: string;
+  meta?: string;
+  onPress?: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <View style={{ height, justifyContent: 'flex-end' }}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={onPress ? `Ver ${title}` : undefined}>
+        <Photo cover={cover} style={StyleSheet.absoluteFill} />
+        <Scrim />
+      </Pressable>
+      <View pointerEvents="box-none" style={{ width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: Spacing.five, paddingBottom: Spacing.six }}>
+        <PhotoCopy over={over} title={title} meta={meta} size={40}>{children}</PhotoCopy>
+      </View>
+    </View>
+  );
+}
+
+/** Photo with its copy inside: a tall one in the week carousel, a wide one between lists. */
+export function PhotoStory({ cover, icon, over, title, meta, done, onPress, children, titleSize = 28, style }: {
+  cover?: CoverName;
+  /** Glyph on a plain dark photo when there is no cover. */
+  icon?: LucideIcon;
+  over?: string;
+  title: string;
+  meta?: string;
+  done?: boolean;
+  onPress?: () => void;
+  children?: ReactNode;
+  titleSize?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View style={[{ borderRadius: Radius.sm, borderCurve: 'continuous', overflow: 'hidden', justifyContent: 'flex-end' }, style]}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}
+        accessibilityLabel={[over, title, meta, done ? 'Feito' : null].filter(Boolean).join('. ')}>
+        <Photo cover={cover} icon={icon} style={StyleSheet.absoluteFill} />
+        <Scrim />
+      </Pressable>
+      {done ? (
+        <View pointerEvents="none" style={{ position: 'absolute', top: Spacing.four, right: Spacing.four, width: 28, height: 28, borderRadius: 14, backgroundColor: ON_PHOTO, alignItems: 'center', justifyContent: 'center' }}>
+          <Check size={16} color={DarkColors.surface} strokeWidth={1.6} />
+        </View>
+      ) : null}
+      <View pointerEvents="box-none" style={{ padding: Spacing.five }}>
+        <PhotoCopy over={over} title={title} meta={meta} size={titleSize}>{children}</PhotoCopy>
+      </View>
+    </View>
+  );
+}
+
+/** Main action on a photo: white with black text, in both themes. */
+export function PhotoAction({ title, icon: Icon, onPress, disabled }: { title: string; icon?: LucideIcon; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled} accessibilityState={{ disabled: !!disabled }}
+      style={({ pressed }) => ({ height: 56, flexDirection: 'row', gap: Spacing.two, borderRadius: Radius.full, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.five, backgroundColor: pressed ? DarkColors.voltStrong : ON_PHOTO, opacity: disabled ? 0.6 : 1 })}>
+      {Icon ? <Icon size={18} color={DarkColors.onVolt} strokeWidth={1.8} /> : null}
+      <Text color={DarkColors.onVolt} style={{ fontSize: 16, lineHeight: 22, fontWeight: '500' }}>{title}</Text>
+    </Pressable>
+  );
+}
+
+/** Secondary action on a photo: white outline. */
+export function PhotoButton({ title, onPress }: { title: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress}
+      style={({ pressed }) => ({ height: 56, borderRadius: Radius.full, borderWidth: 1, borderColor: ON_PHOTO, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.five, opacity: pressed ? 0.6 : 1 })}>
+      <Text color={ON_PHOTO} style={{ fontSize: 16, lineHeight: 22, fontWeight: '500' }}>{title}</Text>
+    </Pressable>
+  );
+}
+
+// ---------- Numbers ----------
+
+export type QuietMetric = CMetric & { /** 0–1: draws a thin progress line under the number. */ progress?: number; /** Second muted line ("meta 1.400"). */ note?: string };
+
+/** Three light numbers side by side, no boxes. */
+export function QuietMetrics({ items }: { items: QuietMetric[] }) {
+  const colors = useColors();
+  return (
+    <View style={{ flexDirection: 'row', gap: Spacing.five }}>
+      {items.map((item) => (
+        <Pressable key={item.label} onPress={item.onPress} disabled={!item.onPress} accessibilityRole={item.onPress ? 'button' : undefined}
+          accessibilityLabel={`${item.label}: ${item.value}${item.unit ? ` ${item.unit}` : ''}${item.note ? `, ${item.note}` : ''}`}
+          style={({ pressed }) => ({ flex: 1, minWidth: 0, gap: Spacing.one, opacity: pressed ? 0.5 : 1 })}>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
+            <Text style={{ fontSize: 32, lineHeight: 40, fontWeight: '300', letterSpacing: -0.8, fontVariant: ['tabular-nums'], flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit>{item.value}</Text>
+            {item.unit ? <Text muted style={{ fontSize: 13, lineHeight: 18 }}>{item.unit}</Text> : null}
+          </View>
+          {item.progress !== undefined ? (
+            <View style={{ height: 2, backgroundColor: colors.line, marginBottom: Spacing.one }}>
+              <View style={{ height: 2, width: `${Math.round(Math.max(0, Math.min(1, item.progress)) * 100)}%`, backgroundColor: colors.volt }} />
+            </View>
+          ) : null}
+          <Text muted style={{ fontSize: 13, lineHeight: 18 }} numberOfLines={1}>{item.label}</Text>
+          {item.note ? <Text muted style={{ fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] }} numberOfLines={1}>{item.note}</Text> : null}
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+// ---------- Week ----------
+
+/** Number of a day: trained days are filled, planned days have a dot, today is underlined. */
+export function DayMark({ cell }: { cell: WeekCell }) {
+  const colors = useColors();
+  return (
+    <View style={{ width: 40, alignItems: 'center', gap: Spacing.two }}>
+      <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: cell.done ? colors.ink : 'transparent' }}>
+        {cell.done
+          ? <Check size={17} color={colors.surface} strokeWidth={1.6} />
+          : <Text muted={!cell.day && !cell.today} style={{ fontSize: 18, lineHeight: 24, fontWeight: cell.today ? '500' : '300', fontVariant: ['tabular-nums'] }}>{cell.date.getDate()}</Text>}
+      </View>
+      <View style={{ height: 3, width: cell.today ? 20 : 3, borderRadius: 2, backgroundColor: cell.today ? colors.volt : cell.day && !cell.done ? colors.inkMuted : 'transparent' }} />
+    </View>
+  );
+}
+
+export function dayLabel(cell: WeekCell) {
+  const state = cell.done ? 'treino feito' : cell.day ? 'treino planejado' : 'sem treino';
+  return `${cell.weekday}, ${cell.date.getDate()}, ${state}${cell.today ? ', hoje' : ''}`;
+}
+
+/** Monday to Sunday of this week. */
+export function WeekStrip({ cells }: { cells: WeekCell[] }) {
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      {cells.map((cell) => (
+        <View key={cell.date.toISOString()} accessible accessibilityLabel={dayLabel(cell)} style={{ alignItems: 'center', gap: Spacing.two }}>
+          <Text muted={!cell.today} style={{ fontSize: 12, lineHeight: 16, fontWeight: cell.today ? '600' : '400' }}>{cell.weekday}</Text>
+          <DayMark cell={cell} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+// ---------- Lists ----------
+
+/** Rows split by hairlines, straight on the page. */
+export function PlainList({ children }: { children: ReactNode }) {
+  const colors = useColors();
+  const rows = Children.toArray(children).filter(Boolean);
+  return (
+    <View>
+      {rows.map((row, i) => (
+        <Fragment key={i}>
+          {i > 0 && <View style={{ height: 1, backgroundColor: colors.line }} />}
+          {row}
+        </Fragment>
+      ))}
+    </View>
+  );
+}
+
+export function PlainRow({ icon: Icon, title, caption, value, note, onPress, trailing }: {
+  icon?: LucideIcon;
+  title: string;
+  caption?: string | null;
+  value?: string | null;
+  /** Second line under the value ("+2 kg"). */
+  note?: string | null;
+  onPress?: () => void;
+  /** Replaces the chevron (a "+" on rows that act in place). */
+  trailing?: ReactNode;
+}) {
+  const colors = useColors();
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={[title, value, note, caption].filter(Boolean).join('. ')}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: Spacing.four, minHeight: 64, paddingVertical: Spacing.three, opacity: pressed ? 0.5 : 1 })}>
+      {Icon ? <Icon size={22} color={colors.ink} strokeWidth={1.4} /> : null}
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Text style={{ fontSize: 16, lineHeight: 22 }} numberOfLines={1}>{title}</Text>
+        {caption ? <Text muted style={{ fontSize: 13, lineHeight: 18 }} numberOfLines={2}>{caption}</Text> : null}
+      </View>
+      {value ? (
+        <View style={{ alignItems: 'flex-end', gap: 2 }}>
+          <Text style={{ fontSize: 16, lineHeight: 22, fontVariant: ['tabular-nums'] }}>{value}</Text>
+          {note ? <Text color={colors.voltInk} style={{ fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] }}>{note}</Text> : null}
+        </View>
+      ) : null}
+      {trailing ?? (onPress ? <ChevronRight size={18} color={colors.inkMuted} strokeWidth={1.4} /> : null)}
+    </Pressable>
+  );
+}

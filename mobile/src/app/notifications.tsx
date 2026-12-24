@@ -77,21 +77,21 @@ export default function NotificationsScreen() {
   </Page>;
 }
 
-/** iPhone notification row: outlined icon, title, message, time and an amber unread dot. */
+/** iPhone notification row: outlined icon, title, message, time and an ink unread dot. */
 function NotificationRow({ notification: n, time, onPress }: { notification: AppNotification; time: string; onPress?: () => void }) {
   const Colors = useColors();
   const Icon = ICONS[n.type] ?? Bell;
   return (
     <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={`${n.is_read ? '' : 'Não lida. '}${n.title}. ${n.message}`}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14, backgroundColor: pressed ? Colors.surfaceChip : 'transparent' })}>
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three, paddingVertical: Spacing.four, paddingHorizontal: Spacing.four, backgroundColor: pressed ? Colors.surfaceChip : 'transparent' })}>
       <View style={{ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: Colors.lineStrong, alignItems: 'center', justifyContent: 'center' }}>
         <Icon size={16} color={Colors.volt} />
       </View>
       <View style={{ flex: 1, gap: 3 }}>
-        <Text style={{ fontSize: 13, fontWeight: '600' }}>{n.title}</Text>
-        {!!n.message && <Text muted style={{ fontSize: 12 }}>{n.message}</Text>}
-        <Text muted style={{ fontSize: 11 }}>{time}</Text>
+        <Text style={{ fontSize: 16, lineHeight: 22 }}>{n.title}</Text>
+        {!!n.message && <Text muted style={{ fontSize: 14, lineHeight: 20 }}>{n.message}</Text>}
+        <Text muted style={{ fontSize: 12 }}>{time}</Text>
       </View>
       {!n.is_read && <View style={{ width: 9, height: 9, borderRadius: 5, marginTop: 6, backgroundColor: Colors.volt }} />}
     </Pressable>

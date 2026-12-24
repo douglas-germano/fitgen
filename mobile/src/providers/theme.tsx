@@ -59,6 +59,12 @@ export function AppThemeProvider({ children }: PropsWithChildren) {
   return <ThemeContext value={{ preference, scheme, colors, ready, setPreference }}>{children}</ThemeContext>;
 }
 
+/** Always-dark palette for screens built over a full-screen photo (welcome). */
+export function DarkTheme({ children }: PropsWithChildren) {
+  const theme = useAppTheme();
+  return <ThemeContext value={{ ...theme, scheme: 'dark', colors: DarkColors }}>{children}</ThemeContext>;
+}
+
 export function useAppTheme() {
   return useContext(ThemeContext);
 }

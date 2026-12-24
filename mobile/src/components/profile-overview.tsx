@@ -3,7 +3,7 @@ import { BadgeCheck, CalendarDays, Droplets, Dumbbell, Flame, Trophy, Users, Ute
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { HeaderCard, Tile, TileColors, TileRow } from '@/components/grouped';
+import { HeaderCard, Tile, TileRow } from '@/components/grouped';
 import { Dialog, ListItem, Text } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAchievements, useWorkoutHistory } from '@/hooks/queries';
@@ -14,18 +14,15 @@ import type { Achievement } from '@/types/api';
 
 const dateWithMonth = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long' });
 
-/** Medal finishes, newest first: gold, silver, bronze, volt, steel. */
+/** Medal finishes, newest first: from black to white. */
 type MedalFinish = { light: string; dark: string; rim: string; ink: string };
 const MEDALS: MedalFinish[] = [
-  { light: '#ffe58a', dark: '#c9971c', rim: '#f6d35b', ink: '#5a3d00' },
-  { light: '#f4f6f8', dark: '#9aa3ad', rim: '#d5dbe1', ink: '#323a42' },
-  { light: '#ffd2a8', dark: '#b8692e', rim: '#e9a26b', ink: '#4a2307' },
-  { light: '#e4ff9c', dark: '#7fbf00', rim: '#bfef3c', ink: '#243400' },
-  { light: '#cfe3ff', dark: '#4f7fc4', rim: '#93b9ee', ink: '#10284d' },
+  { light: '#111111', dark: '#000000', rim: '#4d4d4d', ink: '#ffffff' },
+  { light: '#3d3d3d', dark: '#262626', rim: '#707070', ink: '#ffffff' },
+  { light: '#7a7a7a', dark: '#5c5c5c', rim: '#a3a3a3', ink: '#ffffff' },
+  { light: '#c7c7c7', dark: '#a3a3a3', rim: '#e5e5e5', ink: '#000000' },
+  { light: '#f7f7f7', dark: '#c7c7c7', rim: '#dedede', ink: '#000000' },
 ];
-
-/** Shortcut tile glyph colors (fixed, like the rest of the medal art). */
-const TILE = { week: TileColors.orange, community: TileColors.purple, premium: TileColors.blue };
 
 export function activeTime(seconds: number) {
   const minutes = Math.floor(seconds / 60);
@@ -57,9 +54,9 @@ export function ProfileTiles({ planTitle, planCaption }: { planTitle: string; pl
   return (
     <>
       <TileRow>
-        <Tile icon={CalendarDays} color={TILE.week} title="Sua semana" caption={weekCaption} onPress={() => setWeekOpen(true)} />
-        <Tile icon={Users} color={TILE.community} title="Comunidade" caption="Pessoas e grupos" onPress={() => router.push('/(tabs)/social')} />
-        <Tile icon={BadgeCheck} color={TILE.premium} title={planTitle} caption={planCaption} onPress={() => router.push('/paywall')} />
+        <Tile icon={CalendarDays} title="Sua semana" caption={weekCaption} onPress={() => setWeekOpen(true)} />
+        <Tile icon={Users} title="Comunidade" caption="Pessoas e grupos" onPress={() => router.push('/(tabs)/social')} />
+        <Tile icon={BadgeCheck} title={planTitle} caption={planCaption} onPress={() => router.push('/paywall')} />
       </TileRow>
       {weekOpen && (
         <Dialog visible title="Sua semana" description={range} onClose={() => setWeekOpen(false)}>

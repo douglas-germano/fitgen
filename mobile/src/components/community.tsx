@@ -15,11 +15,10 @@ import {
   Trophy,
   UserPlus,
   Users,
-  type LucideIcon,
-} from 'lucide-react-native';
+  type LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 
-import { Group, GROUP_RADIUS, GroupRow, GroupTitle, TileColors } from '@/components/grouped';
+import { Group, GroupRow, GroupTitle } from '@/components/grouped';
 import { Avatar, Badge, ProgressBar, Row, Text } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { imageQueryOptions, imageUri, useBlockUser, useChallenges, useDeleteActivity, useReact, useReport, type ImagePayload } from '@/hooks/community';
@@ -29,14 +28,14 @@ import { AppActionSheet, AppAlert } from '@/lib/feedback';
 import { useColors } from '@/providers/theme';
 import type { Challenge, CommunityActivity, ReactionKind } from '@/types/api';
 
-const TYPE_ICONS: Record<string, { icon: LucideIcon; color: string }> = {
-  workout_completed: { icon: Dumbbell, color: TileColors.orange },
-  streak: { icon: Flame, color: TileColors.red },
-  achievement: { icon: Award, color: TileColors.purple },
-  hydration_goal: { icon: Droplets, color: TileColors.blue },
-  challenge_completed: { icon: Trophy, color: TileColors.green },
-  group_joined: { icon: UserPlus, color: TileColors.blue },
-  post: { icon: PenLine, color: TileColors.green },
+const TYPE_ICONS: Record<string, { icon: LucideIcon }> = {
+  workout_completed: { icon: Dumbbell },
+  streak: { icon: Flame },
+  achievement: { icon: Award },
+  hydration_goal: { icon: Droplets },
+  challenge_completed: { icon: Trophy },
+  group_joined: { icon: UserPlus },
+  post: { icon: PenLine },
 };
 
 export const staticUrl = (path: string) =>
@@ -149,7 +148,7 @@ export function ActivityCard({ activity: a, showGroup = true, detail = false }: 
   const { title, detail: line } = describeActivity(a);
   const open = detail ? undefined : () => router.push(`/community/activity/${a.id}`);
   const isPost = a.type === 'post';
-  const kind = TYPE_ICONS[a.type] ?? { icon: Users, color: TileColors.blue };
+  const kind = TYPE_ICONS[a.type] ?? { icon: Users };
   const KindIcon = kind.icon;
 
   return (
@@ -175,10 +174,9 @@ export function ActivityCard({ activity: a, showGroup = true, detail = false }: 
 
       {!isPost && (
         <Pressable onPress={open} disabled={!open} accessibilityRole={open ? 'button' : undefined} accessibilityLabel={open ? 'Abrir publicação' : undefined}
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.three, paddingHorizontal: Spacing.three,
-            borderRadius: GROUP_RADIUS, borderCurve: 'continuous', backgroundColor: pressed ? Colors.surfaceChip : Colors.surfaceSunken })}>
-          <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.surface }}>
-            <KindIcon size={18} color={kind.color} strokeWidth={2.2} />
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two, opacity: pressed ? 0.5 : 1 })}>
+          <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Colors.lineStrong }}>
+            <KindIcon size={18} color={Colors.ink} strokeWidth={1.6} />
           </View>
           <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
             <Text style={{ fontSize: 15, lineHeight: 20 }} numberOfLines={3}>{title}</Text>
@@ -231,7 +229,7 @@ export function ChallengeCard({ challenge: c, onPress, largeCover = false }: {
   const Icon = c.completed ? Trophy : c.is_public ? Globe : Users;
   return (
     <Pressable onPress={onPress ?? (() => router.push(`/community/challenge/${c.id}`))} accessibilityRole="button" accessibilityLabel={`Desafio ${c.title}`}
-      style={({ pressed }) => ({ backgroundColor: pressed ? Colors.surfaceChip : Colors.surfaceSunken, borderRadius: GROUP_RADIUS, borderCurve: 'continuous', padding: Spacing.four, gap: Spacing.three })}>
+      style={({ pressed }) => ({ paddingVertical: Spacing.four, gap: Spacing.three, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.line, opacity: pressed ? 0.5 : 1 })}>
       {uri && largeCover && (
         <Image source={{ uri }} contentFit="cover" cachePolicy={cover.data?.url ? 'disk' : 'none'}
           style={{ width: '100%', aspectRatio: 1.8, borderRadius: Radius.md }} />
@@ -310,25 +308,26 @@ export function workoutOf(a: Pick<CommunityActivity, 'payload'>): PostWorkout | 
 /** "TREINO · Treino A · 45 min · 320 kcal · 18 séries": over the bottom of the photo, or as a card without one. */
 export function WorkoutOverlay({ workout, overlay = false }: { workout: PostWorkout; overlay?: boolean }) {
   const Colors = useColors();
+  const ink = overlay ? Colors.onBadge : Colors.ink;
   const stats = [
     workout.minutes != null ? { value: String(workout.minutes), label: 'min' } : null,
     workout.kcal != null ? { value: String(workout.kcal), label: 'kcal' } : null,
     workout.sets != null ? { value: String(workout.sets), label: workout.sets === 1 ? 'série' : 'séries' } : null,
   ].filter(Boolean) as { value: string; label: string }[];
   return <View accessible accessibilityLabel={`Treino concluído: ${workout.title}. ${stats.map((s) => `${s.value} ${s.label}`).join(', ')}`}
-    style={[{ gap: 6, padding: Spacing.four, borderRadius: Radius.md, borderCurve: 'continuous' },
+    style={[{ gap: 6 },
       overlay
-        ? { position: 'absolute', left: Spacing.three, right: Spacing.three, bottom: Spacing.three, backgroundColor: 'rgba(10,9,8,0.78)' }
-        : { backgroundColor: Colors.surfaceSunken, borderWidth: 1, borderColor: Colors.line }]}>
+        ? { position: 'absolute', left: Spacing.three, right: Spacing.three, bottom: Spacing.three, padding: Spacing.four, borderRadius: Radius.md, backgroundColor: Colors.badgeBg }
+        : { paddingVertical: Spacing.three, borderTopWidth: 1, borderTopColor: Colors.volt }]}>
     <Row style={{ justifyContent: 'space-between' }}>
-      <Text style={{ fontSize: 11, fontWeight: '700', letterSpacing: 1.5 }} color={Colors.volt}>TREINO CONCLUÍDO</Text>
-      <Text style={{ fontSize: 11, fontWeight: '700', letterSpacing: 1 }} color="#f4efe6">FITGEN</Text>
+      <Text style={{ fontSize: 11, fontWeight: '700' }} color={ink}>Treino concluído</Text>
+      <Text style={{ fontSize: 11, fontWeight: '700' }} color={ink}>FitGen</Text>
     </Row>
-    <Text font="display" style={{ fontSize: 20, lineHeight: 25, fontWeight: '700', textTransform: 'uppercase' }} color="#f4efe6" numberOfLines={2}>{workout.title}</Text>
+    <Text font="display" style={{ fontSize: 20, lineHeight: 25, fontWeight: '700' }} color={ink} numberOfLines={2}>{workout.title}</Text>
     {stats.length > 0 && <Row style={{ gap: Spacing.five }}>
       {stats.map((st) => <Row key={st.label} style={{ alignItems: 'baseline', gap: 3 }}>
-        <Text font="display" style={{ fontSize: 22, lineHeight: 26, fontWeight: '700' }} color="#f4efe6">{st.value}</Text>
-        <Text style={{ fontSize: 12, fontWeight: '600' }} color="#bdb3a3">{st.label}</Text>
+        <Text font="display" style={{ fontSize: 22, lineHeight: 26, fontWeight: '700' }} color={ink}>{st.value}</Text>
+        <Text style={{ fontSize: 12, fontWeight: '600' }} color={ink}>{st.label}</Text>
       </Row>)}
     </Row>}
   </View>;

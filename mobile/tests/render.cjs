@@ -85,11 +85,14 @@ const stubs = {
     if (props.accessibilityHint === 'Abre o resumo com o trajeto') latestOutdoorButton = props;
     return React.createElement(RN.Pressable, props);
   } },
-  'react-native-reanimated': { __esModule:true, default:{ View:RN.View }, FadeIn:chain, FadeInDown:chain, useReducedMotion:()=>false, useSharedValue:(value)=>({value}), useAnimatedRef:()=>React.useRef(null), useAnimatedStyle:()=>({}), withTiming:()=>0,withRepeat:()=>0,withDelay:()=>0,Easing:{out:()=>0,quad:0} },
+  'react-native-reanimated': { __esModule:true, default:{ View:RN.View }, FadeIn:chain, FadeInDown:chain, interpolate:()=>0, withSpring:()=>0, useAnimatedReaction:()=>{}, useReducedMotion:()=>false, useSharedValue:(value)=>({value,get(){return this.value},set(next){this.value=next}}), useAnimatedRef:()=>React.useRef(null), useAnimatedStyle:()=>({}), withTiming:()=>0,withRepeat:()=>0,withDelay:()=>0,Easing:{out:()=>0,quad:0} },
+  'react-native-worklets': { scheduleOnRN:()=>{} },
+  'react-native-gesture-handler': { GestureHandlerRootView:RN.View, GestureDetector:({children})=>children, GestureStateManager:{}, usePanGesture:()=>({}), useNativeGesture:()=>({}), useCompetingGestures:()=>({}) },
   'react-native-safe-area-context': {useSafeAreaInsets:()=>({top:0,bottom:0,left:0,right:0})},
   'react-native-svg': svg,
   'lucide-react-native':icons,
   'expo-router':{router:{push:(href)=>pushedRoutes.push(href),dismissTo:(href)=>dismissedRoutes.push(href)},useFocusEffect:()=>{},useLocalSearchParams:()=>exerciseRouteParams ?? {id:'plan',dayId:'day'},Link:({children})=>children},
+  'expo-linear-gradient':{LinearGradient:({children})=>React.createElement('div',null,children)},
   'expo-blur':{BlurView:({children})=>React.createElement('div',null,children)},
   'expo-image':{Image:({accessibilityLabel,source})=>React.createElement('img',{alt:accessibilityLabel,src:typeof source === 'string' ? source : source?.uri})},
   'expo-keep-awake':{useKeepAwake(){}},
@@ -125,6 +128,7 @@ function load(file) {
   const mod = {exports:{}};cache.set(file,mod);
   const code = ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
   const req=(id)=>{
+    if (/\.(ttf|otf)$/.test(id)) return id;
     if (id === '@/components/action-menu' && file.endsWith('/app/(tabs)/workouts.tsx')) {
       const actionMenu = load(path.join(root, 'components/action-menu.tsx'));
       return {

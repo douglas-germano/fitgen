@@ -12,7 +12,7 @@ import { SuggestedPeople, WeeklyRankCard } from '@/components/community-discover
 import { ChallengeSection, openProfile } from '@/components/community';
 import { Group, GroupRow, MediaRow, SCREEN_COLUMN } from '@/components/grouped';
 import { Avatar, Button, HeaderButton, Page, Row, Segmented, Text, TopBar } from '@/components/ui';
-import { tabBarClearance, Spacing } from '@/constants/theme';
+import { tabBarClearance, Radius, Spacing } from '@/constants/theme';
 import { useUnreadMessages } from '@/hooks/messages';
 import { useChallenges, useFriends, useGroups, useJoinGroup, usePublicGroups } from '@/hooks/community';
 import { usePremium } from '@/hooks/use-premium';
@@ -66,7 +66,7 @@ export default function SocialScreen() {
         {!groups.isLoading && !groups.error && !groups.data?.length && !publicGroups.isLoading && !publicGroups.data?.length && <View style={{ minHeight: Math.max(420, height - insets.top - bottom - 200), justifyContent: 'center', alignItems: 'center', paddingVertical: 36, gap: 24 }}>
           <RankingIllustration />
           <View style={{ gap: 12, alignItems: 'center', maxWidth: 340 }}>
-            <Text font="display" style={{ fontSize: 30, lineHeight: 38, fontWeight: '700', textTransform: 'uppercase', textAlign: 'center' }}>Seu treino tem turma.</Text>
+            <Text font="display" style={{ fontSize: 30, lineHeight: 38, fontWeight: '700', textAlign: 'center' }}>Seu treino tem turma.</Text>
             <Text muted style={{ textAlign: 'center', fontSize: 15, lineHeight: 24, paddingHorizontal: 8 }}>Entre em um clube para compartilhar os treinos, incentivar outras pessoas e acompanhar o ranking da semana.</Text>
           </View>
           <Row style={{ gap: 10, width: '100%', maxWidth: 370, flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -114,13 +114,13 @@ function FeedPicker({ value, onChange }: { value: FeedKind; onChange: (v: FeedKi
   const MENU = 260;
   return <>
     <Pressable ref={ref} onPress={show} accessibilityRole="button" accessibilityLabel={`Feed: ${current.label}`} accessibilityHint="Escolhe entre Para você e Seguindo" hitSlop={8}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 16, borderRadius: 20, backgroundColor: Colors.surfaceSunken, borderWidth: 1, borderColor: Colors.lineStrong, opacity: pressed ? 0.8 : 1 })}>
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 16, borderRadius: 20, backgroundColor: Colors.glass, borderWidth: 1, borderColor: Colors.line, opacity: pressed ? 0.8 : 1 })}>
       <Text style={{ fontSize: 15, fontWeight: '700' }}>{current.label}</Text>
       <ChevronDown size={16} color={Colors.inkMuted} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
     </Pressable>
     <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)} statusBarTranslucent>
       <Pressable style={{ flex: 1 }} onPress={() => setOpen(false)} accessibilityLabel="Fechar">
-        <View style={{ position: 'absolute', top: anchor.y, left: anchor.x - MENU / 2, width: MENU, borderRadius: 18, backgroundColor: Colors.surfaceSunken, borderWidth: 1, borderColor: Colors.lineStrong, padding: 6, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 12 }}>
+        <View style={{ position: 'absolute', top: anchor.y, left: anchor.x - MENU / 2, width: MENU, borderRadius: Radius.md, backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.line, padding: 6, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 12 }}>
           {FEED_KINDS.map(k => {
             const selected = k.value === value;
             return <Pressable key={k.value} onPress={() => { onChange(k.value); setOpen(false); }} accessibilityRole="menuitem" accessibilityState={{ selected }}
@@ -142,7 +142,7 @@ function FeedPicker({ value, onChange }: { value: FeedKind; onChange: (v: FeedKi
 function RankingIllustration() {
   const Colors = useColors();
   return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: '100%', maxWidth: 270, height: 206, overflow: 'hidden' }}>
-    <View style={{ marginHorizontal: 8, borderRadius: 28, borderWidth: 1, borderColor: Colors.line, backgroundColor: Colors.surfaceSunken, padding: 18, paddingBottom: 0, height: 206 }}>
+    <View style={{ marginHorizontal: 8, borderRadius: 28, backgroundColor: Colors.surfaceSunken, padding: 18, paddingBottom: 0, height: 206 }}>
       <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
         <Text style={{ fontSize: 13, fontWeight: '700' }}>Ranking semanal</Text>
         <View style={{ padding: 7, borderRadius: 20, backgroundColor: Colors.voltSoft }}><Trophy size={15} color={Colors.voltInk} /></View>

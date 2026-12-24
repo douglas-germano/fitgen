@@ -5,15 +5,14 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { BackBar, SCREEN_COLUMN } from '@/components/grouped';
 import { Button, Input, Page, Text } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
 import { useCreateGroup } from '@/hooks/community';
 import { errorMessage } from '@/lib/api';
 import { AppAlert } from '@/lib/feedback';
 export default function CreateGroup() {
   const [name, setName] = useState(''); const [description, setDescription] = useState(''); const create = useCreateGroup(); const [isPublic, setIsPublic] = useState(false); const [imageUri, setImageUri] = useState<string | null>(null);
   return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN}>
-    <View style={{ gap: 2, paddingHorizontal: Spacing.two }}>
-      <Text accessibilityRole="header" font="display" style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', textTransform: 'uppercase' }}>Criar clube</Text>
+    <View style={{ gap: 2 }}>
+      <Text accessibilityRole="header" font="display" style={{ fontSize: 40, lineHeight: 48 }}>Criar clube</Text>
       <Text muted style={{ fontSize: 13 }}>Reúna sua turma para acompanhar os treinos e se incentivar.</Text>
     </View>
     <GroupPhotoPicker name={name} uri={imageUri} onPick={setImageUri} onRemove={() => setImageUri(null)} busy={create.isPending} />

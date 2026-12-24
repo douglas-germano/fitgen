@@ -1,7 +1,6 @@
 import { G, Image, Line, Polyline, Rect, Text } from 'react-native-svg';
 
 import { projectRoute } from '@/components/outdoor-summary';
-import { LightColors } from '@/constants/theme';
 import { distanceLabel, elapsedLabel, OUTDOOR_NAMES, paceLabel, speedLabel } from '@/lib/outdoor';
 import type { OutdoorRecord } from '@/lib/outdoor-recording';
 
@@ -17,7 +16,7 @@ export const outdoorShareModels = [
 export type OutdoorShareModel = (typeof outdoorShareModels)[number]['id'];
 
 const ink = '#fff';
-const accent = LightColors.volt;
+const accent = ink;
 
 type Metric = { label: string; value: string };
 
@@ -113,7 +112,7 @@ export function OutdoorShareArtwork({ model, record, height, showRoute, mark }: 
       <G x={28} y={height - 138}>
         <Brand mark={mark} x={0} y={0} />
         <Text x={304} textAnchor="end" fill={accent} fontSize={13} fontWeight="700">{title}</Text>
-        <Line y1={16} x2={304} y2={16} stroke={accent} strokeWidth={2} />
+        <Line y1={16} x2={304} y2={16} stroke={accent} strokeWidth={1.6} />
         {metrics.slice(0, 3).map((metric, index) => (
           <Stat key={metric.label} x={index * 103} y={43} metric={metric} size={18} />
         ))}
@@ -137,7 +136,7 @@ export function OutdoorShareArtwork({ model, record, height, showRoute, mark }: 
         </G>
       )}
       <G y={route.length ? height - 151 : 143}>
-        <Line x2={296} stroke={accent} strokeWidth={2} />
+        <Line x2={296} stroke={accent} strokeWidth={1.6} />
         <Stat x={0} y={26} metric={time} />
         <Stat x={150} y={26} metric={average} />
       </G>

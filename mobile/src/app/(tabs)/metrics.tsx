@@ -20,6 +20,7 @@ import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { BodyMetricRow, METRIC_KEYS, orderedHistory, type Metric } from '@/components/body-metrics';
+import { TabTitle } from '@/components/editorial';
 import { Group, GroupRow, HeaderCard } from '@/components/grouped';
 import { useDayDashboard } from '@/components/dashboard-sections';
 import { MetricRow, Panel, TrendBadge, WeekChart } from '@/components/cinematic';
@@ -67,9 +68,10 @@ export default function MetricsScreen() {
       tab
       clearBar
       topBar={<TopBar title="Progresso" showTitle={false} action={<HeaderButton icon={Plus} label="Registrar medidas" onPress={() => setSheet({ mode: 'new' })} />} />}
-      contentStyle={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: Spacing.six, paddingBottom: Spacing.four }}
+      contentStyle={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: 40, paddingBottom: Spacing.eight }}
       refreshing={weight.isRefetching || day.isRefetching}
       onRefresh={refresh}>
+      <TabTitle title="Progresso" />
       <WeeklyReport day={day} currentWeight={currentWeight} />
 
       <Group title="Medidas">
@@ -116,8 +118,8 @@ function GoalCard({ start, current, target }: { start?: number; current?: number
             <Text muted>{left > 0 ? 'para perder' : 'para ganhar'}</Text>
           </Row>
         )}
-        <View style={{ height: 10, borderRadius: 5, backgroundColor: Colors.voltSoft, overflow: 'hidden' }}>
-          <View style={{ width: `${done * 100}%`, height: '100%', backgroundColor: Colors.volt, borderRadius: 5 }} />
+        <View style={{ height: 2, backgroundColor: Colors.voltSoft, overflow: 'hidden' }}>
+          <View style={{ width: `${done * 100}%`, height: '100%', backgroundColor: Colors.volt }} />
         </View>
         <Row style={{ justifyContent: 'space-between' }}>
           <Text variant="label" muted>Início {formatDecimal(start)} kg</Text>
@@ -149,7 +151,7 @@ function PhotosGroup() {
           <Pressable onPress={open} accessibilityRole="button" accessibilityLabel="Abrir fotos de progresso" style={{ flexDirection: 'row', gap: Spacing.two }}>
             {[0, 1, 2].map((i) => latest[i] ? (
               <Image key={latest[i].id} source={latest[i].url ?? undefined} contentFit="cover"
-                style={{ flex: 1, aspectRatio: 3 / 4, borderRadius: Radius.sm + 2, backgroundColor: Colors.surfaceChip }} />
+                style={{ flex: 1, aspectRatio: 3 / 4, borderRadius: Radius.sm, backgroundColor: Colors.surfaceChip }} />
             ) : <View key={i} style={{ flex: 1, aspectRatio: 3 / 4 }} />)}
           </Pressable>
         )}
@@ -316,8 +318,8 @@ function MetricsSheet({ sheet: mode, latestWeight, onClose }: { sheet: Sheet; la
   ]);
 
   const field = (key: 'weight' | 'fat' | 'muscle' | 'waist', label: string, unit: string) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: Spacing.four, gap: Spacing.two }}>
-      <Text style={{ flex: 1, fontSize: 15, fontWeight: '500' }}>{label}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: Spacing.three, paddingHorizontal: Spacing.four, gap: Spacing.two }}>
+      <Text style={{ flex: 1, fontSize: 16 }}>{label}</Text>
       <Input value={form[key]} onChangeText={(v) => { setForm({ ...form, [key]: v }); setError(''); }} keyboardType="decimal-pad" placeholder="—"
         containerStyle={{ width: 100 }} style={{ textAlign: 'right', fontSize: 20 }} />
       <Text font="display" muted style={{ width: 30, fontSize: 14, fontWeight: '500' }}>{unit}</Text>
@@ -327,9 +329,9 @@ function MetricsSheet({ sheet: mode, latestWeight, onClose }: { sheet: Sheet; la
   return (
     <Dialog ref={ref} sheet sheetSize="registration" visible onClose={onClose} title={editing ? 'Editar registro' : 'Registrar medidas'}
       footer={<Button size="lg" title={busy ? 'Salvando…' : 'Salvar'} onPress={submit} loading={logMetrics.isPending || update.isPending} disabled={busy} />}>
-      <Text muted style={{ fontSize: 11, fontWeight: '600', letterSpacing: 1.5 }}>OBRIGATÓRIO</Text>
+      <Text muted style={{ fontSize: 13 }}>Obrigatório</Text>
       <Group>{field('weight', 'Peso', 'kg')}</Group>
-      <Text muted style={{ fontSize: 11, fontWeight: '600', letterSpacing: 1.5 }}>OPCIONAL</Text>
+      <Text muted style={{ fontSize: 13 }}>Opcional</Text>
       <Group>
         {field('fat', 'Gordura', '%')}
         {field('muscle', 'Músculo', 'kg')}

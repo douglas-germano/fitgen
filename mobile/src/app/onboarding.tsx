@@ -256,7 +256,7 @@ export default function OnboardingScreen() {
       {reviewing ? <Animated.View key="review" entering={reducedMotion ? undefined : FadeIn.duration(240)} style={{ flex: 1 }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 16 }}>
         <Text variant="display" style={{ fontSize: 30, lineHeight: 34 }}>Tudo do seu jeito?</Text>
         <Text muted style={{ fontSize: 13 }}>Confira as respostas. Toque em qualquer uma para ajustar antes de salvar.</Text>
-        {onboardingSteps.map((s, i) => <Pressable key={s.key} accessibilityRole="button" accessibilityLabel={`Editar: ${s.question}`} onPress={() => edit(i)} disabled={busy} style={{ padding: 16, gap: 8, borderRadius: 16, borderWidth: 1, borderColor: Colors.line, backgroundColor: Colors.surfaceSunken }}>
+        {onboardingSteps.map((s, i) => <Pressable key={s.key} accessibilityRole="button" accessibilityLabel={`Editar: ${s.question}`} onPress={() => edit(i)} disabled={busy} style={{ paddingVertical: 14, gap: 6, borderBottomWidth: 1, borderBottomColor: Colors.line }}>
           <Text variant="caption">{s.question}</Text><Row><Text style={{ flex: 1 }}>{displayAnswer(s, answers[s.key])}</Text><Pencil size={16} color={Colors.inkMuted} /></Row>
         </Pressable>)}
       </ScrollView></Animated.View> : <FlatList ref={list} inverted keyExtractor={item => item.id}

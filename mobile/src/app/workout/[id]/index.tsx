@@ -123,7 +123,7 @@ export default function WorkoutPlanScreen() {
         <>
           <Pressable onPress={() => setRenaming({ kind: 'day', id: activeDay.id, name: workoutTitle(activeDay) })} accessibilityRole="button"
             accessibilityHint="Renomear treino" style={({ pressed }) => ({ gap: 4, opacity: pressed ? 0.7 : 1 })}>
-            <Text accessibilityRole="header" font="display" style={{ fontSize: 40, lineHeight: 46, fontWeight: '700', textTransform: 'uppercase' }} numberOfLines={2} adjustsFontSizeToFit>
+            <Text accessibilityRole="header" font="display" style={{ fontSize: 40, lineHeight: 46, fontWeight: '700' }} numberOfLines={2} adjustsFontSizeToFit>
               {workoutTitle(activeDay)}
             </Text>
             <Text font="display" color={Colors.volt} style={{ fontSize: 19, lineHeight: 24, fontWeight: '500' }}>

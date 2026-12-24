@@ -16,13 +16,13 @@ export default function JoinGroup() {
   const preview = useGroupPreview(previewCode); const join = useJoinGroup();
   const p = preview.data;
   return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN}>
-    <View style={{ gap: 2, paddingHorizontal: Spacing.two }}>
-      <Text accessibilityRole="header" font="display" style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', textTransform: 'uppercase' }}>Entrar com código</Text>
+    <View style={{ gap: 2 }}>
+      <Text accessibilityRole="header" font="display" style={{ fontSize: 40, lineHeight: 48 }}>Entrar com código</Text>
       <Text muted style={{ fontSize: 13 }}>Use o código de convite que alguém do clube compartilhou com você.</Text>
     </View>
     <Input label="Código de convite" autoCapitalize="characters" value={code} onChangeText={v => { setCode(normalizeCode(v)); setPreviewCode(undefined); }} maxLength={12} />
     <Button size="lg" variant="soft" title="Ver clube" disabled={!code} loading={preview.isFetching} onPress={() => setPreviewCode(code)} />
-    {preview.error && <Text muted style={{ paddingHorizontal: Spacing.two }}>{errorMessage(preview.error)}</Text>}
+    {preview.error && <Text muted>{errorMessage(preview.error)}</Text>}
     {p && <HeaderCard title="Clube encontrado">
       <MediaRow leading={<GroupAvatar group={{ id: p.id, name: p.name }} size={44} />} title={p.name} captionLines={3}
         caption={[`${p.member_count} ${p.member_count === 1 ? 'pessoa' : 'pessoas'}`, p.description].filter(Boolean).join(' · ')} />

@@ -1,11 +1,11 @@
 import { QueryError, Page, PageSkeleton, Text, TopBar } from '@/components/ui';
 import { router } from 'expo-router';
 import { CalendarDays } from 'lucide-react-native';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { coverForText, MetricRow, PlanRow } from '@/components/cinematic';
 import { Group, GroupRow, SCREEN_COLUMN } from '@/components/grouped';
-import { Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useWorkoutHistory } from '@/hooks/queries';
 import { distanceLabel } from '@/lib/outdoor';
 import { formatDayMonth, isSameDay, WEEKDAY_LONG } from '@/lib/workout';
@@ -70,8 +70,8 @@ export default function WorkoutHistoryScreen() {
         const minutes = list.reduce((sum, s) => sum + minutesOf(s.duration_seconds), 0);
         return (
           <View key={start} style={{ gap: Spacing.three }}>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', paddingHorizontal: Spacing.two }}>
-              <Text font="display" accessibilityRole="header" style={{ flex: 1, fontSize: 18, lineHeight: 24, fontWeight: '600' }}>{weekTitle(new Date(start))}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+              <Text font="display" accessibilityRole="header" style={{ flex: 1, fontSize: 24, lineHeight: 30 }}>{weekTitle(new Date(start))}</Text>
               <Text muted style={{ fontSize: 12, fontWeight: '500' }}>{list.length} {list.length === 1 ? 'treino' : 'treinos'} · {minutes} min</Text>
             </View>
             {list.map((s) => {
@@ -84,7 +84,7 @@ export default function WorkoutHistoryScreen() {
                 s.from_health ? s.source : null,
               ].filter(Boolean).join(' · ');
               return (
-                <View key={s.id} style={{ padding: Spacing.three, borderRadius: Radius.md, borderCurve: 'continuous', borderWidth: 1, borderColor: Colors.line, backgroundColor: Colors.surfaceSunken }}>
+                <View key={s.id} style={{ paddingVertical: Spacing.two, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.line }}>
                   <PlanRow title={s.workout_name} subtitle={details} cover={s.outdoor_type ? 'cardio' : coverForText(s.workout_name)}
                     onPress={s.outdoor_type ? () => router.push({ pathname: '/outdoor/[id]', params: { id: s.id } }) : s.from_health ? undefined : () => router.push({ pathname: '/workout/session/[id]', params: { id: s.id } })} />
                 </View>

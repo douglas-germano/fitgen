@@ -25,7 +25,7 @@ export default function ChallengeScreen() {
   return <Page clearBar topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={query.isRefetching} onRefresh={query.refetch}
     footer={canToggle ? <Button size="lg" title={c.joined ? 'Sair do desafio' : 'Participar'} variant={c.joined ? 'soft' : 'primary'} loading={join.isPending} onPress={toggle} /> : undefined}>
     <ChallengeCard challenge={c} largeCover onPress={() => {}} />
-    {c.description ? <Text style={{ paddingHorizontal: Spacing.two }}>{c.description}</Text> : null}
+    {c.description ? <Text>{c.description}</Text> : null}
     <Group>
       <GroupRow icon={CalendarDays} title="Período" value={`${formatDayMonth(`${c.start_date}T12:00:00`, false)} a ${formatDayMonth(`${c.end_date}T12:00:00`, false)}`} />
       <GroupRow icon={Users} title="Progresso visível" caption="Calculado pelos registros do FitGen. Quem participa vê o progresso dos outros." captionLines={3} />

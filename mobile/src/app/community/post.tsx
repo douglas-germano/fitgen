@@ -116,7 +116,7 @@ export default function PostScreen() {
           <Button size="lg" icon={Send} title="Publicar" disabled={!canPublish} loading={create.isPending} onPress={publish} />
         </>
       }>
-      <Text accessibilityRole="header" font="display" style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', textTransform: 'uppercase', paddingHorizontal: Spacing.two }}>{workout ? 'Compartilhar treino' : 'Nova publicação'}</Text>
+      <Text accessibilityRole="header" font="display" style={{ fontSize: 40, lineHeight: 48 }}>{workout ? 'Compartilhar treino' : 'Nova publicação'}</Text>
       {/* Author */}
       <Row style={{ gap: Spacing.three }}>
         <Avatar name={profile.data?.name} uri={profile.data?.profile_picture} size={44} />
@@ -152,10 +152,9 @@ export default function PostScreen() {
           style={{
             borderRadius: Radius.md,
             borderCurve: 'continuous',
-            borderWidth: 1.5,
+            borderWidth: 1,
             borderStyle: 'dashed',
             borderColor: Colors.lineStrong,
-            backgroundColor: Colors.surfaceSunken,
             paddingVertical: Spacing.six,
             paddingHorizontal: Spacing.four,
             alignItems: 'center',
@@ -201,12 +200,10 @@ export default function PostScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: Spacing.three,
-                padding: Spacing.four,
-                borderRadius: Radius.md,
-                borderCurve: 'continuous',
-                borderWidth: 2,
-                borderColor: on ? Colors.ink : 'transparent',
-                backgroundColor: on ? Colors.voltSoft : pressed ? Colors.surfaceChip : Colors.surfaceSunken,
+                paddingVertical: Spacing.four,
+                borderBottomWidth: 1,
+                borderBottomColor: Colors.line,
+                opacity: pressed ? 0.5 : 1,
               })}>
               <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? Colors.volt : Colors.surfaceChip }}>
                 <a.icon size={18} color={on ? Colors.onVolt : Colors.inkMuted} />
@@ -215,7 +212,7 @@ export default function PostScreen() {
                 <Text variant="titleSm">{a.title}</Text>
                 <Text variant="caption">{a.caption}</Text>
               </View>
-              <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: on ? Colors.ink : Colors.lineStrong, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: on ? Colors.ink : Colors.lineStrong, alignItems: 'center', justifyContent: 'center' }}>
                 {on && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: Colors.ink }} />}
               </View>
             </Pressable>

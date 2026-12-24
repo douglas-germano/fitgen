@@ -64,7 +64,7 @@ export function GroupPhotoPicker({ group, name, uri, onPick, onRemove, busy = fa
       </View>}
       <View style={{ position: 'absolute', right: 0, bottom: 0, width: badge, height: badge, borderRadius: badge / 2, alignItems: 'center', justifyContent: 'center',
         backgroundColor: Colors.volt, borderWidth: 3, borderColor: Colors.surface }}>
-        <Camera size={Math.round(badge * 0.5)} color={Colors.onVolt} strokeWidth={2.4} />
+        <Camera size={Math.round(badge * 0.5)} color={Colors.onVolt} strokeWidth={1.6} />
       </View>
     </Pressable>
     <Text muted style={{ fontSize: 13 }}>{busy ? 'Enviando foto…' : hasPhoto ? 'Toque para alterar' : 'Adicionar foto'}</Text>

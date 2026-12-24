@@ -1,14 +1,18 @@
 import { router } from 'expo-router';
+import { useWindowDimensions } from 'react-native';
 
-import { DashboardOverview, useDayDashboard } from '@/components/dashboard-sections';
+import { useDayDashboard } from '@/components/dashboard-sections';
+import { HomeBody, HomeHero } from '@/components/home-editorial';
 import { Avatar, BellButton, HeaderButton, Page, QueryError, TopBar } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useUnreadNotifications } from '@/hooks/queries';
 
-/** Início: the day summary ("Resumo"), the same layout as the iPhone app. The public feed lives on Comunidade. */
+/** Início: today's workout as a full-bleed photo with one action, then the day in light type. The public feed lives on Comunidade. */
 export default function HomeScreen() {
   const day = useDayDashboard();
   const { data: unread } = useUnreadNotifications();
+  // The photo leaves a glimpse of the next block, so the page reads as scrollable.
+  const heroHeight = Math.round(Math.min(640, useWindowDimensions().height * 0.7));
 
   if (day.error && !day.dashboard.data) return <QueryError title="FitGen" tab error={day.error} onRetry={day.refetch} />;
 
@@ -16,6 +20,7 @@ export default function HomeScreen() {
     <Page
       tab
       clearBar
+      hero={<HomeHero d={day} height={heroHeight} />}
       topBar={<TopBar
         title="FitGen"
         showTitle={false}
@@ -25,8 +30,8 @@ export default function HomeScreen() {
         action={<BellButton unread={unread?.length ?? 0} />} />}
       refreshing={day.isRefetching}
       onRefresh={day.refetch}
-      contentStyle={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: Spacing.six }}>
-      <DashboardOverview d={day} />
+      contentStyle={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: 48, paddingTop: Spacing.two, paddingBottom: Spacing.eight }}>
+      <HomeBody d={day} />
     </Page>
   );
 }

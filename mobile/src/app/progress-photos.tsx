@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { Modal, PanResponder, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Panel, PhotoCard } from '@/components/cinematic';
+import { Panel } from '@/components/cinematic';
+import { PhotoStory } from '@/components/editorial';
 import { SCREEN_COLUMN } from '@/components/grouped';
 import { Button, Chips, Dialog, HeaderButton, IconButton, ListItem, Page, PageSkeleton, QueryError, Row, Text, TopBar } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
@@ -87,8 +88,7 @@ export default function ProgressPhotosScreen() {
 
         {all.length === 0 ? (
           <View style={{ gap: 18 }}>
-            <PhotoCard title="Sua evolução" category="Fotos de progresso" caption="Compare o antes e o agora lado a lado, sempre na mesma pose."
-              meta="Privadas, só você vê" badge="Novo" live={false} cover="costas" bookmark={false} />
+            <PhotoStory title="Sua evolução" meta="Compare o antes e o agora na mesma pose. Só você vê." cover="costas" style={{ height: 380 }} />
             <Button size="lg" title="Tirar primeira foto" onPress={() => void pick('camera')} />
             <Panel>
               {[
@@ -129,13 +129,13 @@ export default function ProgressPhotosScreen() {
 
             {[...months.entries()].map(([key, items]) => (
               <View key={key} style={{ gap: Spacing.three }}>
-                <Text font="display" style={{ fontSize: 18, lineHeight: 24, fontWeight: '600', textTransform: 'uppercase' }}>
+                <Text font="display" style={{ fontSize: 18, lineHeight: 24, fontWeight: '600' }}>
                   {new Date(`${key}-15T12:00:00`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}
                 </Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }}>
                   {items.map((p) => (
                     <Pressable key={p.id} onPress={() => setViewing(p)} accessibilityRole="button" accessibilityLabel={`Foto de ${formatDayMonth(p.taken_at, false)}`}
-                      style={{ width: '31.5%', aspectRatio: 3 / 4, borderRadius: Radius.sm + 2, overflow: 'hidden', backgroundColor: Colors.surfaceChip }}>
+                      style={{ width: '31.5%', aspectRatio: 3 / 4, borderRadius: Radius.sm, overflow: 'hidden', backgroundColor: Colors.surfaceChip }}>
                       <Image source={p.url ?? undefined} contentFit="cover" style={StyleSheet.absoluteFill} />
                     </Pressable>
                   ))}
@@ -193,19 +193,19 @@ function ComparisonSlider({ before, now }: { before: ProgressPhoto; now: Progres
   const x = width * split;
   const label = (title: string, p: ProgressPhoto) => (
     <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: Radius.sm, borderWidth: 1, borderColor: Colors.volt, backgroundColor: Colors.badgeBg }}>
-      <Text style={{ fontSize: 10, fontWeight: '600', letterSpacing: 1.2, textTransform: 'uppercase' }} color={Colors.onBadge}>{title} · {formatDayMonth(p.taken_at, false)}</Text>
+      <Text style={{ fontSize: 10, fontWeight: '600' }} color={Colors.onBadge}>{title} · {formatDayMonth(p.taken_at, false)}</Text>
     </View>
   );
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} {...responder.panHandlers} accessible accessibilityLabel="Comparação antes e agora"
-      style={{ aspectRatio: 3 / 4, borderRadius: Radius.md, overflow: 'hidden', borderWidth: 1, borderColor: Colors.line, backgroundColor: Colors.surfaceSunken }}>
+      style={{ aspectRatio: 3 / 4, borderRadius: Radius.md, overflow: 'hidden', backgroundColor: Colors.surfaceSunken }}>
       <Image source={now.url ?? undefined} contentFit="cover" style={StyleSheet.absoluteFill} />
       <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: x, overflow: 'hidden' }}>
         <Image source={before.url ?? undefined} contentFit="cover" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width }} />
       </View>
       <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: x - 1, width: 2, backgroundColor: Colors.volt }} />
       <View pointerEvents="none" style={{ position: 'absolute', top: '50%', marginTop: -18, left: x - 18, width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.volt, alignItems: 'center', justifyContent: 'center' }}>
-        <ArrowLeftRight size={14} color={Colors.onVolt} strokeWidth={2.6} />
+        <ArrowLeftRight size={14} color={Colors.onVolt} strokeWidth={1.6} />
       </View>
       <View pointerEvents="none" style={{ position: 'absolute', left: 10, right: 10, bottom: 10, flexDirection: 'row', justifyContent: 'space-between' }}>
         {label('Antes', before)}

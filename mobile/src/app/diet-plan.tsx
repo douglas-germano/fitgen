@@ -5,7 +5,8 @@ import { ChevronDown, RefreshCw, ShoppingBasket, Sparkles, Utensils } from 'luci
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
-import { Eyebrow, MetricRow, Panel, PhotoCard } from '@/components/cinematic';
+import { Eyebrow, MetricRow, Panel } from '@/components/cinematic';
+import { PhotoStory } from '@/components/editorial';
 import { Group, GroupRow, GroupTitle, SCREEN_COLUMN } from '@/components/grouped';
 import { Button, Chip, Page, PageSkeleton, QueryError, Row, Text, TopBar } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -51,8 +52,7 @@ export default function DietPlanScreen() {
   if (!plan?.weekly_plan) {
     return (
       <Page tab={false} topBar={<TopBar title="Plano alimentar" back />} contentStyle={SCREEN_COLUMN}>
-        <PhotoCard title="Seu cardápio" category="Coach IA" caption="Defina suas preferências para o Otto montar o cardápio da semana."
-          meta="Leva 1 minuto" badge="Novo" live={false} icon={Utensils} bookmark={false} />
+        <PhotoStory title="Seu cardápio" meta="Defina suas preferências e o Otto monta a semana. Leva 1 minuto." icon={Utensils} style={{ height: 300 }} />
         <Button size="lg" title="Criar plano alimentar" onPress={() => router.push('/diet-preferences')} />
       </Page>
     );
@@ -120,7 +120,7 @@ export default function DietPlanScreen() {
                 accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityHint={open ? 'Recolher detalhes' : 'Mostrar ingredientes e preparo'}
                 style={{ flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two }}>
                 <View style={{ flex: 1, gap: 3 }}>
-                  <Text font="display" style={{ fontSize: 17, lineHeight: 22, fontWeight: '600', textTransform: 'uppercase' }}>{label}</Text>
+                  <Text font="display" style={{ fontSize: 17, lineHeight: 22, fontWeight: '600' }}>{label}</Text>
                   {meal.nome ? <Text muted style={{ fontSize: 13 }}>{meal.nome}</Text> : null}
                 </View>
                 <View style={{ alignItems: 'flex-end', gap: 2 }}>

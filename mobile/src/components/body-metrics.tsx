@@ -3,7 +3,6 @@ import { ChevronRight, Droplet, Dumbbell, Ruler, Scale, type LucideIcon } from '
 import { Pressable, View } from 'react-native';
 import Svg, { Polyline } from 'react-native-svg';
 
-import { TileColors } from '@/components/grouped';
 import { Text } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { formatDayMonth, formatDecimal } from '@/lib/workout';
@@ -13,11 +12,11 @@ import type { HistoryPoint } from '@/types/api';
 /** Body measurements shown on Progresso, one detail screen each (Apple Health style). */
 export type Metric = 'weight' | 'fat' | 'muscle' | 'waist';
 export const METRIC_KEYS: Metric[] = ['weight', 'fat', 'muscle', 'waist'];
-export const METRICS: Record<Metric, { title: string; unit: string; icon: LucideIcon; color: string }> = {
-  weight: { title: 'Peso', unit: 'kg', icon: Scale, color: TileColors.orange },
-  fat: { title: 'Gordura', unit: '%', icon: Droplet, color: TileColors.purple },
-  muscle: { title: 'Músculo', unit: 'kg', icon: Dumbbell, color: TileColors.blue },
-  waist: { title: 'Cintura', unit: 'cm', icon: Ruler, color: TileColors.green },
+export const METRICS: Record<Metric, { title: string; unit: string; icon: LucideIcon }> = {
+  weight: { title: 'Peso', unit: 'kg', icon: Scale },
+  fat: { title: 'Gordura', unit: '%', icon: Droplet },
+  muscle: { title: 'Músculo', unit: 'kg', icon: Dumbbell },
+  waist: { title: 'Cintura', unit: 'cm', icon: Ruler },
 };
 export const isMetric = (v: unknown): v is Metric => typeof v === 'string' && (METRIC_KEYS as string[]).includes(v);
 
@@ -56,7 +55,7 @@ export function Sparkline({ values, color, width = 64, height = 26 }: { values: 
   }).join(' ');
   return (
     <Svg width={width} height={height} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Polyline points={points} fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Polyline points={points} fill="none" stroke={color} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }
@@ -64,7 +63,7 @@ export function Sparkline({ values, color, width = 64, height = 26 }: { values: 
 /** One measurement in the Progresso list, laid out like an Apple Health card: name and date on top, value and sparkline below. */
 export function BodyMetricRow({ metric, points, fallback, loading }: { metric: Metric; points: HistoryPoint[]; fallback?: number; loading?: boolean }) {
   const colors = useColors();
-  const { title, unit, icon: Icon, color } = METRICS[metric];
+  const { title, unit, icon: Icon } = METRICS[metric];
   const last = points.at(-1);
   const value = last?.value ?? fallback;
   const when = loading ? 'Carregando…' : last ? formatDayMonth(last.date, false) : 'Sem registro';
@@ -73,8 +72,8 @@ export function BodyMetricRow({ metric, points, fallback, loading }: { metric: M
       accessibilityLabel={`${title}: ${value !== undefined ? formatMetric(metric, value) : 'sem registro'}. ${last ? `Último registro ${when}` : when}`}
       style={({ pressed }) => ({ gap: Spacing.two, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three, backgroundColor: pressed ? colors.surfaceChip : 'transparent' })}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
-        <Icon size={16} color={color} strokeWidth={2.2} />
-        <Text style={{ flex: 1, fontSize: 14, lineHeight: 19, fontWeight: '700' }} color={color} numberOfLines={1}>{title}</Text>
+        <Icon size={16} color={colors.ink} strokeWidth={1.6} />
+        <Text style={{ flex: 1, fontSize: 14, lineHeight: 19 }} numberOfLines={1}>{title}</Text>
         <Text muted style={{ fontSize: 12, lineHeight: 17 }}>{when}</Text>
         <ChevronRight size={16} color={colors.inkMuted} />
       </View>
@@ -83,7 +82,7 @@ export function BodyMetricRow({ metric, points, fallback, loading }: { metric: M
           <Text font="display" style={{ fontSize: 28, lineHeight: 34, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{value !== undefined ? formatDecimal(value) : '—'}</Text>
           {value !== undefined && <Text font="display" muted style={{ fontSize: 15, fontWeight: '500' }}>{unit}</Text>}
         </View>
-        <Sparkline values={points.slice(-12).map((p) => p.value)} color={color} width={88} height={30} />
+        <Sparkline values={points.slice(-12).map((p) => p.value)} color={colors.ink} width={88} height={30} />
       </View>
     </Pressable>
   );

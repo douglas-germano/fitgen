@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 const htmlPath = new URL('../dist/index.html', import.meta.url);
 const html = (await readFile(htmlPath, 'utf8'))
   .replace('lang="en"', 'lang="pt-BR"')
-  .replace('</head>', `<meta name="theme-color" content="#a1ec03">
+  .replace('</head>', `<meta name="theme-color" content="#000000">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/fitgen-192.png">
 <style>

@@ -3,7 +3,7 @@ import { Apple, CalendarCheck, Check, Droplets, Dumbbell, Timer, Users, type Luc
 import { useState } from 'react';
 import { View } from 'react-native';
 import { GroupAvatar } from '@/components/group-photo';
-import { BackBar, Group, GroupRow, HeaderCard, MediaRow, SCREEN_COLUMN, TileColors } from '@/components/grouped';
+import { BackBar, Group, GroupRow, HeaderCard, MediaRow, SCREEN_COLUMN } from '@/components/grouped';
 import { Button, Input, Page, Row, Text } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useCreateChallenge, useGroups } from '@/hooks/community';
@@ -13,12 +13,12 @@ import { AppAlert } from '@/lib/feedback';
 import { useColors } from '@/providers/theme';
 import type { ChallengeMetric } from '@/types/api';
 
-const METRIC_ICONS: Record<ChallengeMetric, { icon: LucideIcon; color: string; caption: string }> = {
-  workouts: { icon: Dumbbell, color: TileColors.orange, caption: 'Treinos concluídos no FitGen' },
-  active_days: { icon: CalendarCheck, color: TileColors.green, caption: 'Dias com algum treino' },
-  workout_minutes: { icon: Timer, color: TileColors.blue, caption: 'Minutos somados de treino' },
-  hydration_days: { icon: Droplets, color: TileColors.blue, caption: 'Dias batendo a meta de água' },
-  meals: { icon: Apple, color: TileColors.red, caption: 'Refeições registradas' },
+const METRIC_ICONS: Record<ChallengeMetric, { icon: LucideIcon; caption: string }> = {
+  workouts: { icon: Dumbbell, caption: 'Treinos concluídos no FitGen' },
+  active_days: { icon: CalendarCheck, caption: 'Dias com algum treino' },
+  workout_minutes: { icon: Timer, caption: 'Minutos somados de treino' },
+  hydration_days: { icon: Droplets, caption: 'Dias batendo a meta de água' },
+  meals: { icon: Apple, caption: 'Refeições registradas' },
 };
 
 /** Round selection mark at the end of a choice row. */
@@ -31,6 +31,7 @@ function Choice({ on }: { on: boolean }) {
 }
 
 export default function CreateChallenge() {
+  const colors = useColors();
   const params = useLocalSearchParams<{ groupId?: string }>();
   const groups = useGroups(); const create = useCreateChallenge();
   const [group, setGroup] = useState(params.groupId ?? ''); const [title, setTitle] = useState('');
@@ -47,8 +48,8 @@ export default function CreateChallenge() {
 
   return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN}
     footer={<Button size="lg" title="Criar desafio" disabled={!valid} loading={create.isPending} onPress={submit} />}>
-    <View style={{ gap: 2, paddingHorizontal: Spacing.two }}>
-      <Text accessibilityRole="header" font="display" style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', textTransform: 'uppercase' }}>Novo desafio</Text>
+    <View style={{ gap: 2 }}>
+      <Text accessibilityRole="header" font="display" style={{ fontSize: 40, lineHeight: 48 }}>Novo desafio</Text>
       <Text muted style={{ fontSize: 13 }}>O progresso é atualizado pelos registros do FitGen, e quem participa vê o progresso dos outros.</Text>
     </View>
 
@@ -68,7 +69,7 @@ export default function CreateChallenge() {
       {METRICS.map(m => {
         const meta = METRIC_ICONS[m.value];
         return <MediaRow key={m.value} title={m.label} caption={meta.caption}
-          leading={<View style={{ width: 36, alignItems: 'center' }}><meta.icon size={22} color={meta.color} strokeWidth={2.2} /></View>}
+          leading={<View style={{ width: 36, alignItems: 'center' }}><meta.icon size={22} color={colors.ink} strokeWidth={1.6} /></View>}
           accessibilityLabel={`${m.label}${m.value === metric ? ', selecionado' : ''}`}
           trailing={<Choice on={m.value === metric} />}
           onPress={() => { setMetric(m.value); setTarget(String(m.defaultTarget)); }} />;
@@ -79,8 +80,8 @@ export default function CreateChallenge() {
       <Input containerStyle={{ flex: 1 }} label={`Meta (${unit})`} keyboardType="number-pad" value={target} onChangeText={setTarget} maxLength={4} />
       <Input containerStyle={{ flex: 1 }} label="Duração (dias)" keyboardType="number-pad" value={days} onChangeText={setDays} maxLength={2} />
     </Row>
-    {!numbersOk && <Text muted style={{ fontSize: 13, paddingHorizontal: Spacing.two }}>A meta vai de 1 a 1000 e a duração de 1 a 90 dias.</Text>}
-    {numbersOk && !daysOk && <Text muted style={{ fontSize: 13, paddingHorizontal: Spacing.two }}>A meta não pode ter mais dias do que a duração do desafio.</Text>}
+    {!numbersOk && <Text muted style={{ fontSize: 13 }}>A meta vai de 1 a 1000 e a duração de 1 a 90 dias.</Text>}
+    {numbersOk && !daysOk && <Text muted style={{ fontSize: 13 }}>A meta não pode ter mais dias do que a duração do desafio.</Text>}
 
     {valid && <HeaderCard title="Resumo">
       <Text muted style={{ paddingHorizontal: Spacing.four, paddingBottom: Spacing.four }}>

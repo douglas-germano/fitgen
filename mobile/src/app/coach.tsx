@@ -171,7 +171,7 @@ function CoachChat() {
               </View>
             </View>
             <Eyebrow text="Seu coach com IA" />
-            <Text font="display" style={{ fontSize: 28, lineHeight: 34, fontWeight: '700', textTransform: 'uppercase', textAlign: 'center' }}>
+            <Text font="display" style={{ fontSize: 28, lineHeight: 34, fontWeight: '700', textAlign: 'center' }}>
               {profile?.name ? `Oi, ${profile.name.split(' ')[0]}! Eu sou o Otto.` : 'Oi! Eu sou o Otto.'}
             </Text>
             <Text muted style={{ fontSize: 14 }}>Como posso te ajudar hoje?</Text>
@@ -180,7 +180,7 @@ function CoachChat() {
                 <Pressable key={suggestion} onPress={() => void send(suggestion)} accessibilityRole="button"
                   style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: Colors.lineStrong, backgroundColor: pressed ? Colors.surfaceChip : Colors.surfaceSunken })}>
                   <Text style={{ flex: 1, fontSize: 14, fontWeight: '500' }}>{suggestion}</Text>
-                  <ArrowUpRight size={15} color={Colors.volt} strokeWidth={2.4} />
+                  <ArrowUpRight size={15} color={Colors.volt} strokeWidth={1.6} />
                 </Pressable>
               ))}
             </View>
@@ -225,7 +225,7 @@ function CoachChat() {
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.two, paddingHorizontal: Spacing.five, paddingBottom: Spacing.two, zIndex: 2 }}>
             <OttoArrival size={38} variant="chat" />
             <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(360).delay(OTTO_GREETING_DELAY)}
-              style={{ flexShrink: 1, backgroundColor: Colors.surfaceSunken, borderWidth: 1, borderColor: Colors.line, borderRadius: 20, borderBottomLeftRadius: 6, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three }}>
+              style={{ flexShrink: 1, backgroundColor: Colors.surfaceSunken, borderRadius: 20, borderBottomLeftRadius: 6, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three }}>
               <Text>Como posso te ajudar hoje?</Text>
             </Animated.View>
           </View>

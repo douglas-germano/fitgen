@@ -8,20 +8,11 @@ import { displayFontFor, Radius, Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
 
 /**
- * Screen kit (same as the iPhone app's `Volt.swift`, Cinematic look): rounded bordered groups of rows
- * with inset dividers and amber outline glyphs, square shortcut tiles and header cards.
+ * Screen kit: lists straight on the page, split by hairlines, with light section titles and outline
+ * glyphs. Groups bleed by the row padding, so their text lines up with the page gutter.
  */
 
-/** Glyph colors for tiles and metrics: warm, low-saturation tones around the one amber accent. */
-export const TileColors = {
-  orange: '#f2b23a',
-  purple: '#c9a27a',
-  blue: '#9db0b8',
-  green: '#d9c29a',
-  red: '#e0794f',
-} as const;
-
-export const GROUP_RADIUS = Radius.md;
+export const GROUP_RADIUS = Radius.sm;
 
 /** Centered column used by every screen in this layout. */
 export const SCREEN_COLUMN: ViewStyle = { width: '100%', maxWidth: 480, alignSelf: 'center', gap: Spacing.four };
@@ -36,39 +27,38 @@ export function BackBar({ children }: { children?: ReactNode }) {
   );
 }
 
-/** Big uppercase page title under a floating BackBar (pushed screens), with an optional muted line. */
+/** Big page title under a floating BackBar (pushed screens), with an optional muted line. */
 export function ScreenTitle({ title, subtitle }: { title: string; subtitle?: string | null }) {
   return (
-    <View style={{ gap: 2, paddingHorizontal: Spacing.two }}>
-      <Text accessibilityRole="header" font="display" style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', textTransform: 'uppercase' }}>{title}</Text>
+    <View style={{ gap: Spacing.one }}>
+      <Text accessibilityRole="header" font="display" style={{ fontSize: 36, lineHeight: 42 }}>{title}</Text>
       {subtitle ? <Text muted style={{ fontSize: 13 }}>{subtitle}</Text> : null}
     </View>
   );
 }
 
-/** Bold section title that sits outside a group or card. */
+/** Light section title that sits outside a group or card. */
 export function GroupTitle({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
-  const colors = useColors();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.two, gap: Spacing.two }}>
-      <Text accessibilityRole="header" font="display" style={{ flex: 1, fontSize: 18, lineHeight: 24, fontWeight: '600' }}>{title}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: Spacing.three }}>
+      <Text accessibilityRole="header" font="display" style={{ flex: 1, fontSize: 24, lineHeight: 30 }}>{title}</Text>
       {action ? (
         <Pressable accessibilityRole="button" onPress={onAction} hitSlop={8} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-          <Text style={{ fontSize: 12, fontWeight: '500' }} color={colors.voltInk}>{action}</Text>
+          <Text muted style={{ fontSize: 14, lineHeight: 20 }}>{action}</Text>
         </Pressable>
       ) : null}
     </View>
   );
 }
 
-/** Small uppercase label over a group (iPhone grouped-list section header). */
+/** Section label over a group. */
 export function SectionLabel({ text }: { text: string }) {
   return (
-    <Text muted style={{ fontSize: 11, lineHeight: 14, fontWeight: '600', letterSpacing: 1.5, textTransform: 'uppercase', paddingHorizontal: Spacing.four, marginBottom: -Spacing.two }}>{text}</Text>
+    <Text accessibilityRole="header" font="display" style={{ fontSize: 24, lineHeight: 30, marginTop: Spacing.four, marginBottom: -Spacing.two }}>{text}</Text>
   );
 }
 
-/** Group row with a label on the left and a right-aligned number field with its unit (iPhone form rows). */
+/** Group row with a label on the left and a right-aligned number field with its unit . */
 export function FieldRow({ label, value, onChangeText, unit, decimal = true, placeholder = '—' }: {
   label: string;
   value: string;
@@ -83,7 +73,7 @@ export function FieldRow({ label, value, onChangeText, unit, decimal = true, pla
       <Text style={{ flex: 1, fontSize: 15, fontWeight: '500' }}>{label}</Text>
       <TextInput value={value} onChangeText={onChangeText} keyboardType={decimal ? 'decimal-pad' : 'number-pad'} placeholder={placeholder}
         placeholderTextColor={colors.inkMuted} selectionColor={colors.volt} cursorColor={colors.volt} accessibilityLabel={label}
-        style={{ minWidth: 70, textAlign: 'right', color: colors.ink, fontSize: 20, fontFamily: displayFontFor(600), padding: 0 }} />
+        style={{ minWidth: 70, textAlign: 'right', color: colors.ink, fontSize: 20, fontFamily: displayFontFor(20), padding: 0 }} />
       {unit ? <Text font="display" muted style={{ width: 36, fontSize: 14, fontWeight: '500' }}>{unit}</Text> : null}
     </View>
   );
@@ -102,10 +92,10 @@ export function Group({ title, action, onAction, children, nativeID }: {
   return (
     <View nativeID={nativeID} style={{ gap: Spacing.three }}>
       {title ? <GroupTitle title={title} action={action} onAction={onAction} /> : null}
-      <View style={[styles.group, { backgroundColor: colors.surfaceSunken, borderColor: colors.line }]}>
+      <View style={styles.group}>
         {rows.map((row, i) => (
           <Fragment key={i}>
-            {i > 0 && <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.line, marginLeft: 56, marginRight: Spacing.four }} />}
+            {i > 0 && <View style={{ height: 1, backgroundColor: colors.line, marginHorizontal: Spacing.four }} />}
             {row}
           </Fragment>
         ))}
@@ -134,19 +124,19 @@ export function GroupRow({ icon: Icon, leading, title, caption, captionLines = 2
   const colors = useColors();
   return (
     <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={accessibilityLabel} disabled={!onPress} onPress={onPress}
-      style={({ pressed }) => [styles.row, { backgroundColor: pressed ? colors.surfaceChip : 'transparent' }]}>
+      style={({ pressed }) => [styles.row, { opacity: pressed ? 0.5 : 1 }]}>
       <View style={{ width: 24, alignItems: 'center' }}>
-        {leading ?? (Icon && <Icon size={22} color={colors.volt} strokeWidth={1.6} />)}
+        {leading ?? (Icon && <Icon size={22} color={colors.ink} strokeWidth={1.4} />)}
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
-          <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '500', flexShrink: 1 }} numberOfLines={1}>{title}</Text>
+          <Text style={{ fontSize: 16, lineHeight: 22, flexShrink: 1 }} numberOfLines={1}>{title}</Text>
           {dot && <View style={[styles.dot, { backgroundColor: colors.danger }]} />}
         </View>
-        {caption ? <Text muted style={{ fontSize: 12, lineHeight: 17 }} numberOfLines={captionLines}>{caption}</Text> : null}
+        {caption ? <Text muted style={{ fontSize: 13, lineHeight: 18 }} numberOfLines={captionLines}>{caption}</Text> : null}
       </View>
       {value ? <Text muted style={{ fontSize: 14, maxWidth: '50%', fontVariant: ['tabular-nums'] }} numberOfLines={1}>{value}</Text> : null}
-      {onPress && chevron && <ChevronRight size={16} color={colors.inkMuted} />}
+      {onPress && chevron && <ChevronRight size={18} color={colors.inkMuted} strokeWidth={1.4} />}
     </Pressable>
   );
 }
@@ -167,14 +157,14 @@ export function MediaRow({ leading, title, caption, captionLines = 2, value, tra
   const colors = useColors();
   return (
     <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={accessibilityLabel} disabled={!onPress} onPress={onPress}
-      style={({ pressed }) => [styles.mediaRow, { backgroundColor: pressed ? colors.surfaceChip : 'transparent' }]}>
+      style={({ pressed }) => [styles.mediaRow, { opacity: pressed ? 0.5 : 1 }]}>
       {leading}
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Text style={{ fontSize: 16, lineHeight: 22 }} numberOfLines={1}>{title}</Text>
         {caption ? <Text muted style={{ fontSize: 13, lineHeight: 18 }} numberOfLines={captionLines}>{caption}</Text> : null}
       </View>
       {value ? <Text muted style={{ fontSize: 14, maxWidth: '40%', fontVariant: ['tabular-nums'] }} numberOfLines={1}>{value}</Text> : null}
-      {trailing ?? (onPress && chevron && <ChevronRight size={16} color={colors.inkMuted} />)}
+      {trailing ?? (onPress && chevron && <ChevronRight size={18} color={colors.inkMuted} strokeWidth={1.4} />)}
     </Pressable>
   );
 }
@@ -183,10 +173,9 @@ export function TileRow({ children }: { children: ReactNode }) {
   return <View style={{ flexDirection: 'row', gap: Spacing.three, alignItems: 'stretch' }}>{children}</View>;
 }
 
-/** Square shortcut tile: colored glyph, optional big value, title and caption. */
-export function Tile({ icon: Icon, color, title, value, caption, selected, onPress, role = 'button' }: {
+/** Square shortcut tile: outline glyph, optional big value, title and caption. */
+export function Tile({ icon: Icon, title, value, caption, selected, onPress, role = 'button' }: {
   icon: LucideIcon;
-  color: string;
   title: string;
   value?: string;
   caption?: string;
@@ -195,25 +184,25 @@ export function Tile({ icon: Icon, color, title, value, caption, selected, onPre
   role?: 'button' | 'tab';
 }) {
   const colors = useColors();
+  const ink = selected ? colors.onVolt : colors.ink;
   return (
     <Pressable accessibilityRole={role} aria-selected={role === 'tab' ? !!selected : undefined}
       accessibilityLabel={[title, value, caption].filter(Boolean).join('. ')} onPress={onPress} disabled={!onPress}
       style={({ pressed }) => [styles.tile, {
-        backgroundColor: pressed ? colors.surfaceChip : colors.surfaceSunken,
-        borderColor: selected ? colors.volt : colors.line,
-        borderWidth: selected ? 1.5 : 1,
+        backgroundColor: selected ? colors.volt : pressed ? colors.surfaceChip : 'transparent',
+        borderTopWidth: 1, borderTopColor: colors.ink, borderRadius: 0,
       }]}>
-      <Icon size={28} color={color} strokeWidth={1.8} />
+      <Icon size={24} color={ink} strokeWidth={1.3} />
       {value ? (
-        <Text font="display" style={{ textAlign: 'center', fontSize: 22, lineHeight: 28, fontWeight: '600', fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+        <Text font="display" color={ink} style={{ textAlign: 'center', fontSize: 28, lineHeight: 34, fontWeight: '600', fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
       ) : null}
-      <Text variant="titleSm" style={{ textAlign: 'center', fontSize: 14, lineHeight: 18 }} numberOfLines={2}>{title}</Text>
-      {caption ? <Text muted style={{ textAlign: 'center', fontSize: 12, lineHeight: 16 }} numberOfLines={3}>{caption}</Text> : null}
+      <Text variant="titleSm" color={ink} style={{ textAlign: 'center', fontSize: 14, lineHeight: 18 }} numberOfLines={2}>{title}</Text>
+      {caption ? <Text color={selected ? colors.voltSoft : colors.inkMuted} style={{ textAlign: 'center', fontSize: 12, lineHeight: 16 }} numberOfLines={3}>{caption}</Text> : null}
     </Pressable>
   );
 }
 
-/** Card with a "Title  value >" header row, like "Minhas medalhas  13 >". */
+/** Block with a "Title  value >" header row, like "Minhas medalhas  13 >". */
 export function HeaderCard({ title, value, onPress, action, children }: {
   title: string;
   value?: string | null;
@@ -224,12 +213,12 @@ export function HeaderCard({ title, value, onPress, action, children }: {
 }) {
   const colors = useColors();
   return (
-    <View style={[styles.group, { backgroundColor: colors.surfaceSunken, borderColor: colors.line }]}>
+    <View style={styles.group}>
       <Pressable accessibilityRole={onPress ? 'button' : undefined} disabled={!onPress} onPress={onPress}
         style={({ pressed }) => [styles.headerRow, { opacity: pressed ? 0.7 : 1 }]}>
-        <Text font="display" style={{ flex: 1, fontSize: 18, lineHeight: 24, fontWeight: '600' }} accessibilityRole="header" numberOfLines={1}>{title}</Text>
+        <Text font="display" style={{ flex: 1, fontSize: 24, lineHeight: 30 }} accessibilityRole="header" numberOfLines={1}>{title}</Text>
         {value ? <Text muted style={{ fontSize: 15, lineHeight: 20, flexShrink: 1 }} numberOfLines={1}>{value}</Text> : null}
-        {action ?? (onPress && <ChevronRight size={18} color={colors.inkMuted} />)}
+        {action ?? (onPress && <ChevronRight size={18} color={colors.inkMuted} strokeWidth={1.4} />)}
       </Pressable>
       {children}
     </View>
@@ -237,22 +226,22 @@ export function HeaderCard({ title, value, onPress, action, children }: {
 }
 
 const styles = StyleSheet.create({
-  group: { borderRadius: GROUP_RADIUS, borderCurve: 'continuous', overflow: 'hidden', borderWidth: 1 },
+  group: { marginHorizontal: -Spacing.four },
   row: {
-    flexDirection: 'row', alignItems: 'center', gap: Spacing.four, minHeight: 56,
+    flexDirection: 'row', alignItems: 'center', gap: Spacing.four, minHeight: 60,
     paddingHorizontal: Spacing.four, paddingVertical: Spacing.three,
   },
   mediaRow: {
     flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 64,
-    paddingLeft: Spacing.three, paddingRight: Spacing.four, paddingVertical: Spacing.three,
+    paddingHorizontal: Spacing.four, paddingVertical: Spacing.three,
   },
   dot: { width: 7, height: 7, borderRadius: 4 },
   tile: {
-    flex: 1, minWidth: 0, borderRadius: Radius.md - 4, borderCurve: 'continuous', borderWidth: 1, alignItems: 'center',
-    paddingVertical: Spacing.four, paddingHorizontal: Spacing.two, gap: Spacing.one,
+    flex: 1, minWidth: 0, borderRadius: Radius.sm, borderCurve: 'continuous', alignItems: 'center',
+    paddingVertical: Spacing.five, paddingHorizontal: Spacing.two, gap: Spacing.one,
   },
   headerRow: {
     flexDirection: 'row', alignItems: 'center', gap: Spacing.two,
-    paddingHorizontal: Spacing.four, paddingTop: Spacing.four, paddingBottom: Spacing.three,
+    paddingHorizontal: Spacing.four, paddingBottom: Spacing.three,
   },
 });

@@ -59,14 +59,14 @@ export default function OutdoorDetailScreen() {
       <OutdoorMap route={record.route} emptyMessage="Nenhum ponto de GPS foi registrado nesta sessão." />
 
       <View style={{ gap: 4 }}>
-        <Text font="display" color={Colors.volt} style={{ fontSize: 18, lineHeight: 23, fontWeight: '600', textTransform: 'uppercase' }}>
+        <Text font="display" color={Colors.volt} style={{ fontSize: 18, lineHeight: 23, fontWeight: '600' }}>
           {record.outdoor_type ? OUTDOOR_NAMES[record.outdoor_type].title : record.workout_name}
         </Text>
         <Row style={{ alignItems: 'baseline', gap: 4 }}>
           <Text font="display" accessibilityRole="header" style={{ fontSize: 64, lineHeight: 72, fontWeight: '700', fontVariant: ['tabular-nums'] }}>
             {(record.distance_meters / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </Text>
-          <Text font="display" muted style={{ fontSize: 22, fontWeight: '500' }}>KM</Text>
+          <Text font="display" muted style={{ fontSize: 22, fontWeight: '500' }}>km</Text>
         </Row>
         <Text muted style={{ fontSize: 13 }}>{date.charAt(0).toUpperCase() + date.slice(1)}</Text>
       </View>

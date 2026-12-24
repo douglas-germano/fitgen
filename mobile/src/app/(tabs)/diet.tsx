@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { MetricRow, Panel, WeekChart } from '@/components/cinematic';
+import { TabTitle } from '@/components/editorial';
 import { Group, GroupRow, GroupTitle, HeaderCard, SCREEN_COLUMN } from '@/components/grouped';
 import { MEAL_ICONS, MEAL_TYPES, MealLogger } from '@/components/meal-logger';
 import { OttoAvatar } from '@/components/otto';
@@ -87,7 +88,7 @@ function WaterCard() {
         <ProgressBar value={goal ? (total / goal) * 100 : 0} trackColor={colors.voltSoft} />
         <Row style={{ gap: Spacing.two }}>
           {[200, 300, 500].map((ml) => (
-            <Button key={ml} size="sm" title={`+${ml} ml`} style={{ flex: 1, borderRadius: 999 }} disabled={log.isPending}
+            <Button key={ml} size="sm" variant="soft" title={`+${ml} ml`} style={{ flex: 1, borderRadius: 999 }} disabled={log.isPending}
               onPress={() => log.mutate(ml, {
                 onSuccess: () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
                 onError: (e) => AppAlert.alert('Não foi possível registrar a água', errorMessage(e)),
@@ -123,20 +124,21 @@ export default function DietScreen() {
       clearBar
       topBar={<TopBar title="Dieta" showTitle={false} action={<HeaderButton icon={Plus} label="Registrar refeição" onPress={() => setLoggerOpen(true)} />} />}
       // Room for the floating "+" so it never covers the last meal.
-      contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.six, paddingBottom: Spacing.four }}
+      contentStyle={{ ...SCREEN_COLUMN, gap: 40, paddingBottom: Spacing.eight }}
       refreshing={daily.isRefetching}
       onRefresh={() => {
         daily.refetch();
         plan.refetch();
       }}>
+      <TabTitle title="Dieta" />
       <CaloriesPanel calories={calories} goal={target} hasGoal={!!(plan.data?.calories || t)} />
 
-      <View style={{ gap: Spacing.two }}>
+      <View style={{ gap: Spacing.four }}>
         <GroupTitle title="Macronutrientes" action={plan.data ? 'Ver plano' : 'Criar plano'} onAction={() => router.push(plan.data ? '/diet-plan' : '/diet-preferences')} />
         <MetricRow items={[
-          { value: formatInt(totals.protein ?? 0), unit: 'g', label: t ? `Proteína · ${formatInt(t.protein)}` : 'Proteína' },
-          { value: formatInt(totals.carbs ?? 0), unit: 'g', label: t ? `Carbo · ${formatInt(t.carbs)}` : 'Carboidratos' },
-          { value: formatInt(totals.fats ?? 0), unit: 'g', label: t ? `Gordura · ${formatInt(t.fats)}` : 'Gorduras' },
+          { value: formatInt(totals.protein ?? 0), unit: 'g', label: 'Proteína', note: t ? `meta ${formatInt(t.protein)}` : undefined },
+          { value: formatInt(totals.carbs ?? 0), unit: 'g', label: 'Carboidratos', note: t ? `meta ${formatInt(t.carbs)}` : undefined },
+          { value: formatInt(totals.fats ?? 0), unit: 'g', label: 'Gorduras', note: t ? `meta ${formatInt(t.fats)}` : undefined },
         ]} />
       </View>
 

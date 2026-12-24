@@ -66,9 +66,9 @@ export function AppTabBar({ state, descriptors, emitter, navigateToTab, insets, 
                   gap: 5,
                   paddingHorizontal: 2,
                 }}>
-                {Icon && <Icon size={24} color={focused ? Colors.volt : Colors.inkMuted} strokeWidth={focused ? 2.2 : 1.6} />}
+                {Icon && <Icon size={24} color={focused ? Colors.voltInk : Colors.inkMuted} strokeWidth={focused ? 1.9 : 1.4} />}
                 <Text variant="caption" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} maxFontSizeMultiplier={1.3}
-                  color={focused ? Colors.volt : Colors.inkMuted} style={{ fontSize: 11, fontWeight: focused ? '600' : '500' }}>
+                  color={focused ? Colors.voltInk : Colors.inkMuted} style={{ fontSize: 11, fontWeight: focused ? '600' : '500' }}>
                   {title}
                 </Text>
               </PlatformPressable>

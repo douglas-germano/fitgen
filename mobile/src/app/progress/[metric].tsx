@@ -8,6 +8,7 @@ import { Eyebrow, MetricRow, Panel } from '@/components/cinematic';
 import { BackBar, Group, GroupRow, SCREEN_COLUMN } from '@/components/grouped';
 import { Page, PageSkeleton, QueryError, Row, Segmented, Text } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { useColors } from '@/providers/theme';
 import { useMetricHistory } from '@/hooks/queries';
 import { formatDayMonth, formatDecimal } from '@/lib/workout';
 
@@ -24,7 +25,8 @@ export default function BodyMetricScreen() {
   const history = useMetricHistory(metric);
   const [period, setPeriod] = useState<Period>('3M');
   const [now] = useState(() => Date.now());
-  const { title, unit, color } = METRICS[metric];
+  const Colors = useColors();
+  const { title, unit } = METRICS[metric];
 
   if (history.isLoading) return <PageSkeleton title={title} back tab={false} />;
   if (history.error) return <QueryError title={title} back error={history.error} onRetry={history.refetch} />;
@@ -43,7 +45,7 @@ export default function BodyMetricScreen() {
 
   return (
     <Page clearBar topBar={<BackBar />} contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.five }} refreshing={history.isRefetching} onRefresh={history.refetch}>
-      <Text accessibilityRole="header" font="display" style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', textTransform: 'uppercase', paddingHorizontal: Spacing.two }}>{title}</Text>
+      <Text accessibilityRole="header" font="display" style={{ fontSize: 40, lineHeight: 48 }}>{title}</Text>
 
       <Segmented options={PERIODS.map((p) => ({ value: p, label: p }))} value={period} onChange={setPeriod} />
 
@@ -59,10 +61,10 @@ export default function BodyMetricScreen() {
           </Text>
         </View>
         {points.length ? <>
-          <TrendDotsChart points={points} color={color} formatValue={(v) => formatDecimal(v)} />
+          <TrendDotsChart points={points} color={Colors.ink} formatValue={(v) => formatDecimal(v)} />
           <Row style={{ gap: Spacing.four }}>
-            <Row style={{ gap: 6 }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color, opacity: 0.35 }} /><Text variant="caption">Registros</Text></Row>
-            <Row style={{ gap: 6 }}><View style={{ width: 16, height: 3, borderRadius: 2, backgroundColor: color }} /><Text variant="caption">Tendência</Text></Row>
+            <Row style={{ gap: 6 }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.ink, opacity: 0.35 }} /><Text variant="caption">Registros</Text></Row>
+            <Row style={{ gap: 6 }}><View style={{ width: 16, height: 3, borderRadius: 2, backgroundColor: Colors.ink }} /><Text variant="caption">Tendência</Text></Row>
           </Row>
         </> : (
           <Text muted style={{ textAlign: 'center', paddingVertical: Spacing.six }}>

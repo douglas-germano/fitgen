@@ -3,14 +3,16 @@ import { View } from 'react-native';
 
 import { Text } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { useColors } from '@/providers/theme';
 
 export const BRAND_MARK_ASSET = require('../../assets/images/logo-mark.png');
-/** Mark artwork is 717×690. */
-const MARK_RATIO = 690 / 717;
+/** Mark artwork is 895×860. */
+const MARK_RATIO = 860 / 895;
 
-/** The FitGen "F" mark (transparent, works on light and dark surfaces). */
+/** The FitGen "F" mark (white artwork, tinted with the theme ink). */
 export function BrandMark({ size = 56 }: { size?: number }) {
-  return <Image source={BRAND_MARK_ASSET} style={{ width: size, height: size * MARK_RATIO }} contentFit="contain" accessibilityLabel="FitGen" />;
+  const Colors = useColors();
+  return <Image source={BRAND_MARK_ASSET} tintColor={Colors.ink} style={{ width: size, height: size * MARK_RATIO }} contentFit="contain" accessibilityLabel="FitGen" />;
 }
 
 /** Mark + name. The wordmark is live text so it follows the light/dark theme. */

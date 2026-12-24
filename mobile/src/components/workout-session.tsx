@@ -52,13 +52,13 @@ export function RestCard({ restLeft, restTotal, onAdjust, onSkip }: {
   return (
     <View
       accessibilityLiveRegion="polite"
-      style={{ gap: Spacing.three, padding: 14, borderRadius: Radius.md, borderCurve: 'continuous', borderWidth: 1, borderColor: Colors.lineStrong, backgroundColor: Colors.surfaceSunken }}>
+      style={{ gap: Spacing.three, paddingVertical: Spacing.three, borderTopWidth: 1, borderTopColor: Colors.ink }}>
       <Row style={{ gap: Spacing.three }}>
-        <View style={{ width: 46, height: 46, borderRadius: 23, borderWidth: 4, borderColor: Colors.volt, alignItems: 'center', justifyContent: 'center' }}>
-          <Timer size={16} color={Colors.volt} strokeWidth={2.4} />
+        <View style={{ width: 46, height: 46, borderRadius: 23, borderWidth: 1, borderColor: Colors.volt, alignItems: 'center', justifyContent: 'center' }}>
+          <Timer size={16} color={Colors.volt} strokeWidth={1.6} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text muted style={{ fontSize: 10, lineHeight: 13, fontWeight: '600', letterSpacing: 1.5 }}>DESCANSO</Text>
+          <Text muted style={{ fontSize: 13, lineHeight: 18 }}>Descanso</Text>
           <Text font="display" accessibilityLabel={`Descanso, faltam ${restLeft} segundos`}
             style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', fontVariant: ['tabular-nums'] }}>
             {clock(restLeft)}
@@ -168,9 +168,9 @@ export function SetsSheet({
           if (i === focusIdx) {
             const correcting = editingSet === i;
             return (
-              <View key={i} style={{ gap: Spacing.three, padding: Spacing.four, borderRadius: Radius.md, borderCurve: 'continuous', borderWidth: 1.5, borderColor: Colors.volt, backgroundColor: Colors.surfaceSunken }}>
+              <View key={i} style={{ gap: Spacing.three, paddingVertical: Spacing.four, borderTopWidth: 1, borderBottomWidth: 1, borderColor: Colors.volt }}>
                 <Row style={{ justifyContent: 'space-between' }}>
-                  <Text font="display" style={{ fontSize: 17, lineHeight: 22, fontWeight: '600', textTransform: 'uppercase' }} color={Colors.volt}>{correcting ? `Corrigindo série ${i + 1}` : `Série ${i + 1} de ${sets.length}`}</Text>
+                  <Text font="display" style={{ fontSize: 17, lineHeight: 22, fontWeight: '600' }} color={Colors.volt}>{correcting ? `Corrigindo série ${i + 1}` : `Série ${i + 1} de ${sets.length}`}</Text>
                   {correcting && <LinkText title="Cancelar" onPress={() => onEdit(null)} />}
                 </Row>
                 <Stepper size="lg" label="Carga" suffix="kg" decimal step={2.5} value={s.weight} onChange={(weight) => onChange(i, { weight })} />
@@ -263,7 +263,7 @@ export function InlineSets({ exercise, sets, previous, started, editing, saving,
   const Colors = useColors();
   const next = sets.findIndex((s) => !s.done);
   const field = { height: 40, borderRadius: Radius.sm, borderWidth: 1, borderColor: Colors.lineStrong, backgroundColor: Colors.surface, color: Colors.ink, textAlign: 'center' as const, fontSize: 17, fontFamily: displayFontFor(500), padding: 0 };
-  const head = { fontSize: 10, lineHeight: 13, fontWeight: '600' as const, letterSpacing: 1.5 };
+  const head = { fontSize: 10, lineHeight: 13, fontWeight: '600' as const };
   const fallback = previous ? previous[Math.max(...Object.keys(previous).map(Number))] : undefined;
   return (
     <View style={{ gap: Spacing.two }}>
@@ -273,10 +273,10 @@ export function InlineSets({ exercise, sets, previous, started, editing, saving,
         </View>
       ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: 4 }}>
-        <Text muted style={[head, { width: 36 }]}>SÉRIE</Text>
-        <Text muted style={[head, { flex: 1 }]}>ANTERIOR</Text>
-        <Text muted style={[head, { width: 70, textAlign: 'center' }]}>KG</Text>
-        <Text muted style={[head, { width: 56, textAlign: 'center' }]}>REPS</Text>
+        <Text muted style={[head, { width: 36 }]}>Série</Text>
+        <Text muted style={[head, { flex: 1 }]}>Anterior</Text>
+        <Text muted style={[head, { width: 70, textAlign: 'center' }]}>kg</Text>
+        <Text muted style={[head, { width: 56, textAlign: 'center' }]}>Reps</Text>
         <View style={{ width: 50 }} />
       </View>
       {sets.map((s, i) => {
@@ -286,7 +286,7 @@ export function InlineSets({ exercise, sets, previous, started, editing, saving,
         const prev = previous?.[i + 1] ?? fallback;
         return (
           <Pressable key={i} disabled={!locked} onPress={() => onEdit(i)} accessibilityHint={locked ? 'Toque para corrigir' : undefined}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: 3, paddingHorizontal: 4, borderRadius: Radius.md - 4, backgroundColor: locked ? `${Colors.voltSoft}99` : 'transparent' }}>
+            style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: 3, paddingHorizontal: 4, borderRadius: Radius.sm, backgroundColor: locked ? `${Colors.voltSoft}99` : 'transparent' }}>
             <Text font="display" style={{ width: 36, fontSize: 17, fontWeight: '600' }} color={isNext ? Colors.volt : Colors.ink}>{i + 1}</Text>
             <Text muted style={{ flex: 1, fontSize: 13 }} numberOfLines={1}>{previousLabel(prev)}</Text>
             <TextInput value={s.weight} onChangeText={(weight) => onChange(i, { weight })} editable={!locked} keyboardType="decimal-pad" placeholder="—"

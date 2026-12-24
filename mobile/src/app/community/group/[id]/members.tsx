@@ -17,14 +17,14 @@ export default function GroupMembersScreen() {
   if (query.error || !query.data) return <QueryError title="Membros e ranking" back error={query.error} onRetry={query.refetch} />;
   const g = query.data;
   return <Page clearBar topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={refreshing} onRefresh={refresh}>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.two }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three }}>
       <GroupAvatar group={g} size={52} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Text accessibilityRole="header" font="display" style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', textTransform: 'uppercase' }} numberOfLines={2}>{g.name}</Text>
+        <Text accessibilityRole="header" font="display" style={{ fontSize: 40, lineHeight: 48 }} numberOfLines={2}>{g.name}</Text>
         <Text muted style={{ fontSize: 13 }}>{g.is_public ? 'Público' : 'Privado'} · {g.member_count} {g.member_count === 1 ? 'pessoa' : 'pessoas'}</Text>
       </View>
     </View>
-    {g.description ? <Text muted style={{ paddingHorizontal: Spacing.two }}>{g.description}</Text> : null}
+    {g.description ? <Text muted>{g.description}</Text> : null}
     <Group title="Ranking da semana">
       {!g.my_role && <GroupRow icon={Trophy} title="Entre no clube para ver os membros e o ranking" />}
       {g.members.filter(m => !m.blocked).map(m => <MediaRow key={m.user.id}

@@ -23,7 +23,7 @@ export default function DeleteAccountScreen() {
         <View style={{ width: 64, height: 64, borderRadius: 32, borderWidth: 1, borderColor: Colors.danger, alignItems: 'center', justifyContent: 'center' }}>
           <Trash2 size={26} color={Colors.danger} />
         </View>
-        <Text font="display" accessibilityRole="header" style={{ fontSize: 24, lineHeight: 30, fontWeight: '700', textTransform: 'uppercase' }}>Solicitação de exclusão</Text>
+        <Text font="display" accessibilityRole="header" style={{ fontSize: 24, lineHeight: 30, fontWeight: '700' }}>Solicitação de exclusão</Text>
         <Text muted style={{ fontSize: 13, textAlign: 'center' }}>Envie a solicitação pelo email cadastrado na sua conta. O botão abre uma mensagem para você revisar e enviar no seu aplicativo de email.</Text>
       </View>
       <SectionLabel text="Seus dados de treino e alimentação" />
@@ -35,7 +35,7 @@ export default function DeleteAccountScreen() {
           <Row style={{ gap: Spacing.two }}><Mail size={18} color={Colors.danger} /><Text style={{ fontSize: 15, fontWeight: '600' }} color={Colors.danger}>Abrir email de solicitação</Text></Row>
         </Pressable>
       </Group>
-      <Text muted style={{ fontSize: 12, paddingHorizontal: Spacing.four, marginTop: -Spacing.three }}>Sua conta continua ativa até o atendimento da solicitação pelo suporte.</Text>
+      <Text muted style={{ fontSize: 13, marginTop: -Spacing.three }}>Sua conta continua ativa até o atendimento da solicitação pelo suporte.</Text>
     </Page>
   );
 }

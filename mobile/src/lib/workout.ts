@@ -138,6 +138,33 @@ export function weekCells(plan: WorkoutPlan | undefined, sessions: { started_at:
   }));
 }
 
+/** A calendar day of the month grid; days of the neighbouring months only complete the first and last weeks. */
+export type MonthCell = WeekCell & { inMonth: boolean };
+
+/** Every Monday → Sunday week that touches this month, and which one is the current week. */
+export function monthWeeks(plan: WorkoutPlan | undefined, sessions: { started_at: string; from_health?: boolean }[] = []): { weeks: MonthCell[][]; current: number } {
+  const now = new Date();
+  const trained = new Set(sessions.filter((s) => !s.from_health).map((s) => new Date(s.started_at).toDateString()));
+  const last = new Date(now.getFullYear(), now.getMonth() + 1, 0, 12);
+  const thisMonday = currentWeek(now)[0];
+  const weeks: MonthCell[][] = [];
+  let current = 0;
+  for (let monday = currentWeek(new Date(now.getFullYear(), now.getMonth(), 1, 12))[0]; monday <= last;
+    monday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 7, 12)) {
+    if (isSameDay(monday, thisMonday)) current = weeks.length;
+    weeks.push(currentWeek(monday).map((date) => ({
+      date,
+      weekday: WEEKDAY_SHORT[date.getDay()],
+      // The plan only speaks for this week on: it may not have existed in the earlier ones.
+      day: monday < thisMonday && !isSameDay(monday, thisMonday) ? undefined : plan?.days?.find((d) => d.day_of_week === DAYS[date.getDay()]),
+      done: trained.has(date.toDateString()),
+      today: isSameDay(date, now),
+      inMonth: date.getMonth() === now.getMonth(),
+    })));
+  }
+  return { weeks, current };
+}
+
 /** First planned workout after today, with its date ("Amanhã", "Quinta"…). */
 export function nextWorkout(plan: WorkoutPlan | undefined): { date: Date; day: WorkoutDay } | undefined {
   for (let i = 1; i <= 7; i++) {

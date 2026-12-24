@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Group, GroupRow, GroupTitle, SCREEN_COLUMN } from '@/components/grouped';
-import { Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useAchievements, useGamificationProgress, useStreaks } from '@/hooks/queries';
 import { formatDayMonth, formatInt } from '@/lib/workout';
 import type { Achievement } from '@/types/api';
@@ -60,18 +60,17 @@ export default function AchievementsScreen() {
     const Icon = a.unlocked ? ICONS[categoryOf(a)] : Lock;
     return (
       <View key={a.id} accessible accessibilityLabel={`${a.name}. ${a.description}. ${a.unlocked ? 'Desbloqueada' : 'Bloqueada'}`}
-        style={{ width: '48.5%', minHeight: 170, gap: Spacing.two, padding: Spacing.four, borderRadius: Radius.md, borderCurve: 'continuous', borderWidth: 1,
-          borderColor: a.unlocked ? `${Colors.volt}80` : Colors.line, backgroundColor: Colors.surfaceSunken }}>
+        style={{ width: '48.5%', minHeight: 150, gap: Spacing.two, paddingVertical: Spacing.four, borderTopWidth: 1, borderTopColor: a.unlocked ? Colors.volt : Colors.line }}>
         <View style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: a.unlocked ? Colors.volt : Colors.surface, borderWidth: a.unlocked ? 0 : 1, borderColor: Colors.lineStrong }}>
           <Icon size={20} color={a.unlocked ? Colors.onVolt : Colors.inkMuted} />
         </View>
         <Text font="display" color={a.unlocked ? Colors.ink : Colors.inkMuted} style={{ fontSize: 16, lineHeight: 21, fontWeight: '600' }} numberOfLines={2}>{a.name}</Text>
-        <Text muted style={{ fontSize: 11, lineHeight: 15 }} numberOfLines={3}>{a.description}</Text>
+        <Text muted style={{ fontSize: 13, lineHeight: 18 }} numberOfLines={3}>{a.description}</Text>
         <View style={{ flex: 1 }} />
         {a.unlocked && a.unlocked_at ? (
-          <Text color={Colors.volt} style={{ fontSize: 10, fontWeight: '600', letterSpacing: 1.2, textTransform: 'uppercase' }}>{formatDayMonth(a.unlocked_at, false)}</Text>
+          <Text color={Colors.volt} style={{ fontSize: 12, fontWeight: '500' }}>{formatDayMonth(a.unlocked_at, false)}</Text>
         ) : !a.unlocked && a.xp_reward ? (
-          <Text muted style={{ fontSize: 10, fontWeight: '600', letterSpacing: 1.2 }}>+{a.xp_reward} XP</Text>
+          <Text muted style={{ fontSize: 12, fontWeight: '500' }}>+{a.xp_reward} XP</Text>
         ) : null}
       </View>
     );

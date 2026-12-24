@@ -55,11 +55,11 @@ const html = (accent: string, background: string, bottomInset: number) => `<!doc
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <style>
   html, body, #map { margin: 0; height: 100%; background: ${background}; }
-  .maplibregl-ctrl-attrib { background: rgba(10,9,8,.7) !important; font: 9px sans-serif; }
-  .maplibregl-ctrl-attrib a { color: #a8a096 !important; }
+  .maplibregl-ctrl-attrib { background: rgba(0,0,0,.7) !important; font: 9px sans-serif; }
+  .maplibregl-ctrl-attrib a { color: #a3a3a3 !important; }
   .maplibregl-ctrl-attrib-button { filter: invert(1); }
   .maplibregl-ctrl-bottom-right, .maplibregl-ctrl-bottom-left { bottom: ${bottomInset}px; }
-  .me { width: 18px; height: 18px; border-radius: 50%; background: ${accent}; border: 3px solid #0a0908; box-shadow: 0 0 0 6px ${accent}40; }
+  .me { width: 18px; height: 18px; border-radius: 50%; background: ${accent}; border: 3px solid #ffffff; box-shadow: 0 0 0 6px ${accent}40; }
 </style>
 </head><body><div id="map"></div>
 <script>

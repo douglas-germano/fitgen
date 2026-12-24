@@ -8,7 +8,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-const COLORS = ['#f2b23a', '#ffc95e', '#f5f0e8', '#e0794f', '#c9a27a'];
+const COLORS = ['#000000', '#404040', '#7a7a7a', '#c7c7c7', '#ffffff'];
 const { width: W, height: H } = Dimensions.get('window');
 
 type Piece = { x: number; drift: number; delay: number; rotate: number; color: string; size: number };

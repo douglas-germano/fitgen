@@ -73,11 +73,11 @@ export default function ReferralsScreen() {
           </Ring>
         </Row>
         <View style={{ flexDirection: 'row', alignItems: 'center', height: 48, paddingLeft: 18, paddingRight: 6, borderRadius: 24, borderWidth: 1, borderColor: Colors.lineStrong, backgroundColor: Colors.surface }}>
-          <Text font="display" selectable style={{ flex: 1, fontSize: 22, fontWeight: '600', letterSpacing: 2 }} numberOfLines={1} adjustsFontSizeToFit
+          <Text font="display" selectable style={{ flex: 1, fontSize: 22, fontWeight: '600' }} numberOfLines={1} adjustsFontSizeToFit
             accessibilityLabel={`Seu código: ${p.code}`}>{p.code}</Text>
           <Pressable onPress={() => void copy()} accessibilityRole="button" accessibilityLabel={copied ? 'Código copiado' : 'Copiar código'}
             style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
-            {copied ? <Check size={16} color={Colors.volt} strokeWidth={2.6} /> : <Copy size={16} color={Colors.ink} />}
+            {copied ? <Check size={16} color={Colors.volt} strokeWidth={1.6} /> : <Copy size={16} color={Colors.ink} />}
           </Pressable>
         </View>
         <Button size="lg" icon={Share2} title="Convidar amigos" style={{ borderRadius: 999 }}
@@ -85,7 +85,7 @@ export default function ReferralsScreen() {
       </Panel>
 
       <Panel>
-        <Text muted style={{ fontSize: 11, fontWeight: '600', letterSpacing: 1.5 }}>COMO FUNCIONA</Text>
+        <Text muted style={{ fontSize: 11, fontWeight: '600' }}>Como funciona</Text>
         <Row style={{ alignItems: 'flex-start', gap: Spacing.two }}>
           {['Envie o convite', 'Amigo assina', '+30 dias para você'].map((caption, i) => (
             <View key={caption} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
@@ -135,7 +135,7 @@ export default function ReferralsScreen() {
           {partnerOpen && (
             <View style={{ gap: 10 }}>
               {partner.data.enabled
-                ? <Text font="display" selectable color={Colors.volt} style={{ fontSize: 15, fontWeight: '600', letterSpacing: 1.5 }}>{partner.data.code}</Text>
+                ? <Text font="display" selectable color={Colors.volt} style={{ fontSize: 15, fontWeight: '600' }}>{partner.data.code}</Text>
                 : <Text muted style={{ fontSize: 12 }}>Convite desativado.</Text>}
               <Text style={{ fontSize: 12 }}>{partner.data.signups} cadastros · {partner.data.qualified} assinantes com pagamento</Text>
               {partner.data.commissions.map((row) => (

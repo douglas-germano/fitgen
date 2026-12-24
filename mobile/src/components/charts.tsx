@@ -8,7 +8,7 @@ import { useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Rect } from 'react-native-svg';
 
 import { Text } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
 
 export type ChartPoint = { label: string; value: number };
@@ -62,7 +62,7 @@ export function TrendChart({ data, formatValue, title }: {
           <Svg width={plotWidth} height={height}>
             {ticks.map((tick) => <Line key={tick} x1={0} x2={plotWidth} y1={y(tick)} y2={y(tick)} stroke={Colors.line} />)}
             {points.length > 1 && (
-              <Polyline points={points.map(({ x, y: py }) => `${x},${py}`).join(' ')} fill="none" stroke={Colors.voltInk} strokeWidth={2.5} strokeLinejoin="round" />
+              <Polyline points={points.map(({ x, y: py }) => `${x},${py}`).join(' ')} fill="none" stroke={Colors.voltInk} strokeWidth={1.6} strokeLinejoin="round" />
             )}
             {points.map(({ x, y: py }, index) => (
               <Circle key={index} cx={x} cy={py} r={index === points.length - 1 ? 4 : 2.5} fill={Colors.voltInk} />
@@ -110,7 +110,7 @@ export function WeekChart({
       accessibilityLabel={
         accessibilityLabel ?? data.map((d) => `${d.label}: ${formatTick(d.value)}`).join(', ')
       }
-      style={{ backgroundColor: Colors.surfaceSunken, borderRadius: Radius.md, borderCurve: 'continuous', padding: Spacing.four, paddingTop: Spacing.five }}>
+      style={{ paddingTop: Spacing.two }}>
       <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height }}>
         {width > 0 && (
           <>

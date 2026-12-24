@@ -1,6 +1,6 @@
 /**
  * FitGen UI kit — React Native versions of the "FitGen Cinematic" design system (same as the
- * native iPhone app: near-black surfaces, one amber accent, Oswald titles over Inter, hairline
+ * native iPhone app: black and white, light Inter titles, hairline
  * borders, no shadows). Component names come from the earlier "Volt Fit" kit
  * components (Button, IconButton, Chip, ProgressBar, MetricTile, OverviewCard,
  * DayPicker, ScheduleItem, TopBar…) plus the app pieces drawn on the
@@ -12,9 +12,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
 import {
   ArrowDownRight,
-  ArrowUpRight,
   Bell,
   ChevronLeft,
+  ChevronRight,
   CircleAlert,
   MoreHorizontal,
   X,
@@ -31,6 +31,7 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text as RNText,
   TextInput,
@@ -50,6 +51,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
+import { GestureDetector, type useCompetingGestures } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tabBarClearance, Control, displayFontFor, fontFor, Radius, Spacing } from '@/constants/theme';
@@ -72,24 +74,22 @@ export type TextVariant =
   | 'caption';
 
 const text = StyleSheet.create({
-  // Screen titles: condensed uppercase, like the iPhone's cScreenTitle.
-  display: { fontSize: 36, lineHeight: 40, fontWeight: '700', textTransform: 'uppercase' },
-  metric: { fontSize: 26, lineHeight: 32, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  titleLg: { fontSize: 22, lineHeight: 28, fontWeight: '600' },
-  titleMd: { fontSize: 18, lineHeight: 24, fontWeight: '600' },
-  titleSm: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
+  display: { fontSize: 36, lineHeight: 42 },
+  metric: { fontSize: 28, lineHeight: 34, fontVariant: ['tabular-nums'] },
+  titleLg: { fontSize: 24, lineHeight: 30 },
+  titleMd: { fontSize: 18, lineHeight: 24 },
+  titleSm: { fontSize: 15, lineHeight: 21, fontWeight: '400' },
   body: { fontSize: 14, lineHeight: 20 },
   label: { fontSize: 13, lineHeight: 18, fontWeight: '500' },
   caption: { fontSize: 11, lineHeight: 15 },
 });
 
-/** Variants set in Oswald (display family); the rest use Inter. */
+/** Variants set as display type (light, tight); the rest are text. */
 const DISPLAY_VARIANTS: ReadonlySet<TextVariant> = new Set(['display', 'metric', 'titleLg', 'titleMd']);
 
 /**
- * Text in Inter, or in Oswald for display variants (`display`, `metric`, `titleLg`, `titleMd`) or
- * `font="display"`. The weight in the style picks the font file (custom fonts need one family per
- * weight on Android).
+ * Text in Inter. Display variants (`display`, `metric`, `titleLg`, `titleMd`) and `font="display"` get
+ * lighter and tighter as they grow; for the rest, the weight in the style picks the font file.
  */
 export function Text({
   variant = 'body',
@@ -109,7 +109,9 @@ export function Text({
   ]) as TextStyle;
   const { fontWeight, ...restStyle } = flat;
   const display = font ? font === 'display' : DISPLAY_VARIANTS.has(variant);
-  return <RNText style={[restStyle, { fontFamily: display ? displayFontFor(fontWeight) : fontFor(fontWeight) }]} {...rest} />;
+  if (!display) return <RNText style={[restStyle, { fontFamily: fontFor(fontWeight) }]} {...rest} />;
+  const size = flat.fontSize ?? 14;
+  return <RNText style={[restStyle, { fontFamily: displayFontFor(size), letterSpacing: size >= 20 ? -size * 0.025 : 0 }]} {...rest} />;
 }
 
 // ---------- Layout ----------
@@ -132,11 +134,14 @@ export function Page({
   footer,
   hero,
   clearBar = false,
+  pull,
 }: {
+  /** A gesture that takes the pull at the top of the page, instead of pull-to-refresh. */
+  pull?: { gesture: ReturnType<typeof useCompetingGestures>; onScrollY: (y: number) => void };
   /** Tab roots like the iPhone: the bar has no fill or blur, only a dark fade under the status bar. */
   clearBar?: boolean;
   children: ReactNode;
-  /** Full-bleed photo at the top (Cinematic detail screens): it runs under the status bar and top bar, the bar stays clear until the page scrolls, and the content overlaps its faded bottom. */
+  /** Full-bleed photo at the top (Cinematic detail screens): it runs under the status bar and top bar, with light status bar icons while it is there, and the bar stays clear until the page scrolls. */
   hero?: ReactNode;
   /** Floats over the scroll view with a blur so content passes behind it (usually a <TopBar />). */
   topBar?: ReactNode;
@@ -159,13 +164,24 @@ export function Page({
   const [barHeight, setBarHeight] = useState(insets.top + Spacing.three + Control.lg + Spacing.three);
   const inset = topBar ? barHeight : 0;
   const [scrolled, setScrolled] = useState(false);
+  /** The content went under the header buttons, so a clear bar needs its fill. */
+  const [passed, setPassed] = useState(false);
+  const [heroHeight, setHeroHeight] = useState(0);
+  const [overHero, setOverHero] = useState(true);
+  // A filled bar covers the photo as soon as the page scrolls; a clear one leaves it visible until it is gone.
+  const lightStatus = !!hero && (clearBar ? overHero : !scrolled);
+  const [focused, setFocused] = useState(true);
+  // Tab screens stay mounted, so the status bar override must follow focus.
+  useFocusEffect(useCallback(() => {
+    setFocused(true);
+    return () => setFocused(false);
+  }, []));
   useFocusEffect(useCallback(() => {
     if (!tab) return;
     scroll.current?.scrollTo({ y: ios ? -inset : 0, animated: false });
   }, [tab, ios, inset]));
 
-  return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: Colors.surface }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
+  const list = (
       <ScrollView
         ref={scroll}
         style={{ flex: 1 }}
@@ -175,7 +191,13 @@ export function Page({
         contentOffset={ios ? { x: 0, y: -inset } : undefined}
         scrollIndicatorInsets={ios ? { top: inset } : undefined}
         scrollEventThrottle={16}
-        onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > (ios ? -inset : 0) + 2)}
+        onScroll={(e) => {
+          const y = e.nativeEvent.contentOffset.y + (ios ? inset : 0);
+          pull?.onScrollY(y);
+          setScrolled(y > 2);
+          setPassed(y > Spacing.eight);
+          if (hero) setOverHero(y < heroHeight - inset - Control.lg - Spacing.eight);
+        }}
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingHorizontal: Spacing.five, // Without a top bar the content clears the status bar itself.
         paddingTop: hero ? 0 : topBar ? Spacing.three + (ios ? 0 : inset) : insets.top + Spacing.four, paddingBottom: bottom }}
@@ -185,22 +207,28 @@ export function Page({
             <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={Colors.inkMuted} />
           ) : undefined
         }>
-        {hero ? <View style={{ marginHorizontal: -Spacing.five, marginTop: ios ? -inset : 0 }}>{hero}</View> : null}
-        <View style={[{ gap: Spacing.six }, contentStyle, hero ? { marginTop: -Spacing.six } : null]}>
+        {hero ? <View onLayout={(e) => setHeroHeight(e.nativeEvent.layout.height)} style={{ marginHorizontal: -Spacing.five, marginTop: ios ? -inset : 0 }}>{hero}</View> : null}
+        <View style={[{ gap: Spacing.eight }, contentStyle, hero ? { marginTop: Spacing.six } : null]}>
           {children}
         </View>
       </ScrollView>
+  );
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: Colors.surface }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
+      {lightStatus && focused ? <StatusBar barStyle="light-content" /> : null}
+      {pull ? <GestureDetector gesture={pull.gesture}>{list}</GestureDetector> : list}
       {topBar ? (
         <View
           onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}
           pointerEvents="box-none"
           style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, paddingTop: insets.top + Spacing.three, paddingHorizontal: Spacing.five, paddingBottom: Spacing.three, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: scrolled && !clearBar ? Colors.line : 'transparent' }}>
-          {clearBar && (
-            <LinearGradient pointerEvents="none" colors={[Colors.surface, Colors.surface, `${Colors.surface}00`]} locations={[0, 0.6, 1]}
-              style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 10 }} />
+          {clearBar && !lightStatus && (
+            <LinearGradient pointerEvents="none" colors={[Colors.surface, Colors.surface, `${Colors.surface}00`]} locations={[0, passed ? 0.85 : 0.6, 1]}
+              style={{ position: 'absolute', top: 0, left: 0, right: 0, height: passed ? inset + Spacing.two : insets.top + 10 }} />
           )}
           {!clearBar && (!hero || scrolled) && <BlurView pointerEvents="none" intensity={5} tint={scheme === 'dark' ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />}
-          {!clearBar && (!hero || scrolled) && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: Colors.surface + (ios ? '14' : 'f0') }]} />}
+          {!clearBar && (!hero || scrolled) && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: Colors.surface + (ios ? '14' : 'ff') }]} />}
           {topBar}
         </View>
       ) : null}
@@ -253,8 +281,8 @@ export function TopBar({
       </View>
       {center ? <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}>{center}</View> : titleAccessory ? <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', gap: Spacing.two, alignItems: 'center', justifyContent: 'center' }}>
         {titleAccessory}
-        <Text variant="titleMd" style={{ flexShrink: 1, fontSize: 20, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 }} accessibilityRole="header" numberOfLines={1}>{title}</Text>
-      </View> : <Text variant="titleMd" style={{ flex: 1, textAlign: 'center', fontSize: 20, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4, opacity: showTitle ? 1 : 0 }} accessibilityRole="header" numberOfLines={1}>
+        <Text variant="titleMd" style={{ flexShrink: 1, fontSize: 18 }} accessibilityRole="header" numberOfLines={1}>{title}</Text>
+      </View> : <Text variant="titleMd" style={{ flex: 1, textAlign: 'center', fontSize: 18, opacity: showTitle ? 1 : 0 }} accessibilityRole="header" numberOfLines={1}>
         {title}
       </Text>}
       <View style={{ width: actionWidth, alignItems: 'flex-end' }}>{action}</View>
@@ -284,7 +312,7 @@ export function HeaderButton({ icon: IconCmp, label, onPress, dot = false, hint,
         <>
           <Glass pressed={pressed} />
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-            {children ?? (IconCmp && <IconCmp size={21} color={Colors.ink} strokeWidth={1.9} />)}
+            {children ?? (IconCmp && <IconCmp size={21} color={Colors.ink} strokeWidth={1.5} />)}
           </View>
           {dot && <View pointerEvents="none" style={{ position: 'absolute', top: 8, right: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.volt }} />}
         </>
@@ -356,12 +384,9 @@ export function LinkText({ title, onPress, style }: { title: string; onPress?: (
 export function Card({ style, children, onPress, ...rest }: ViewProps & { onPress?: () => void }) {
   const Colors = useColors();
   const base: ViewStyle = {
-    backgroundColor: Colors.surfaceSunken,
-    borderRadius: Radius.md,
-    borderCurve: 'continuous',
-    borderWidth: 1,
-    borderColor: Colors.line,
-    padding: Spacing.four,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Colors.line,
+    paddingVertical: Spacing.four,
     gap: Spacing.three,
   };
   if (onPress) {
@@ -403,7 +428,7 @@ export function BadgeIcon({
         alignItems: 'center',
         justifyContent: 'center',
       }}>
-      <IconCmp size={Math.round(size * 0.54)} strokeWidth={2.4} color={tone === 'volt' ? Colors.onVolt : Colors.inkMuted} />
+      <IconCmp size={Math.round(size * 0.54)} strokeWidth={1.6} color={tone === 'volt' ? Colors.onVolt : Colors.inkMuted} />
     </View>
   );
 }
@@ -464,7 +489,7 @@ export function Button({
   const Colors = useColors();
   const inactive = disabled || loading;
   const height = { sm: 38, md: Control.lg + 4, lg: 56 }[size];
-  const fg = { primary: Colors.onVolt, soft: Colors.ink, inverse: Colors.onInverse, outline: Colors.volt }[variant];
+  const fg = { primary: Colors.onVolt, soft: Colors.ink, inverse: Colors.onInverse, outline: Colors.ink }[variant];
 
   return (
     <Pressable
@@ -481,13 +506,13 @@ export function Button({
           justifyContent: 'center',
           gap: Spacing.two,
           paddingHorizontal: size === 'sm' ? Spacing.four : Spacing.five,
-          borderRadius: size === 'sm' ? Radius.sm + 4 : Radius.control,
+          borderRadius: Radius.full,
           borderCurve: 'continuous',
           borderWidth: variant === 'soft' || variant === 'outline' ? 1 : 0,
           borderColor: variant === 'outline' ? (pressed ? Colors.voltStrong : Colors.volt) : Colors.lineStrong,
           backgroundColor: {
             primary: pressed ? Colors.voltStrong : Colors.volt,
-            soft: pressed ? Colors.surfaceChip : Colors.surfaceSunken,
+            soft: pressed ? Colors.surfaceChip : 'transparent',
             inverse: pressed ? Colors.inversePressed : Colors.surfaceInverse,
             outline: 'transparent',
           }[variant],
@@ -549,20 +574,20 @@ export function IconButton({
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: {
-          chip: pressed ? Colors.surfaceChip : Colors.surfaceSunken,
+          chip: pressed ? Colors.surfaceChip : Colors.surface,
           volt: pressed ? Colors.voltStrong : Colors.volt,
           surface: pressed ? Colors.surfaceChip : Colors.surface,
           inverse: Colors.surfaceInverse,
         }[variant],
         borderWidth: variant === 'chip' || variant === 'surface' ? 1 : 0,
-        borderColor: Colors.lineStrong,
+        borderColor: Colors.line,
         transform: [{ scale: pressed ? 0.95 : 1 }],
         opacity: disabled ? 0.45 : 1,
       })}>
       {loading ? (
         <ActivityIndicator size="small" color={fg} />
       ) : (
-        <IconCmp size={size === 'sm' ? 15 : 20} strokeWidth={size === 'sm' ? 2.4 : 2} color={fg} />
+        <IconCmp size={size === 'sm' ? 15 : 20} strokeWidth={size === 'sm' ? 1.8 : 1.5} color={fg} />
       )}
     </Pressable>
   );
@@ -589,7 +614,7 @@ export function Chip({ label, selected, onPress, width }: { label: string; selec
         justifyContent: 'center',
         borderWidth: selected ? 0 : 1,
         borderColor: Colors.lineStrong,
-        backgroundColor: selected ? (pressed ? Colors.voltStrong : Colors.volt) : pressed ? Colors.surfaceChip : Colors.surfaceSunken,
+        backgroundColor: selected ? (pressed ? Colors.voltStrong : Colors.volt) : pressed ? Colors.surfaceChip : 'transparent',
       })}>
       <Text variant="label" color={selected ? Colors.onVolt : Colors.ink} style={selected && { fontWeight: '600' }}>
         {label}
@@ -602,13 +627,13 @@ export function Chip({ label, selected, onPress, width }: { label: string; selec
 export function Segmented<T extends string>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
   const Colors = useColors();
   return (
-    <View accessibilityRole="tablist" style={{ flexDirection: 'row', padding: 3, borderRadius: 10, backgroundColor: Colors.surfaceChip }}>
+    <View accessibilityRole="tablist" style={{ flexDirection: 'row', padding: 3, borderRadius: Radius.full, backgroundColor: Colors.surfaceChip }}>
       {options.map((o) => {
         const on = o.value === value;
         return (
           <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="tab" accessibilityState={{ selected: on }}
-            style={{ flex: 1, minHeight: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? Colors.lineStrong : 'transparent' }}>
-            <Text style={{ fontSize: 13, fontWeight: on ? '600' : '500' }}>{o.label}</Text>
+            style={{ flex: 1, minHeight: 34, borderRadius: Radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? Colors.volt : 'transparent' }}>
+            <Text color={on ? Colors.onVolt : Colors.ink} style={{ fontSize: 13, fontWeight: on ? '500' : '400' }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -649,7 +674,7 @@ export function ProgressBar({
 }) {
   const Colors = useColors();
   const pct = Math.max(0, Math.min(100, value || 0));
-  const h = thin ? 3 : 4;
+  const h = 2;
   return (
     <View
       accessibilityRole="progressbar"
@@ -715,7 +740,7 @@ export function Input({
           backgroundColor: Colors.surface,
           borderWidth: 1,
           borderColor: error ? Colors.danger : focused ? Colors.focus : Colors.lineStrong,
-          borderRadius: Radius.md - 4,
+          borderRadius: Radius.sm,
           borderCurve: 'continuous',
           minHeight: multiline ? 96 : 48,
           opacity: disabled ? 0.6 : 1,
@@ -763,7 +788,6 @@ export function Input({
 export function Badge({ label, tone = 'volt' }: { label: string; tone?: 'volt' | 'chip' | 'inverse' | 'soft' }) {
   const Colors = useColors();
   const bg = { volt: Colors.volt, chip: Colors.surfaceChip, inverse: Colors.surfaceInverse, soft: Colors.voltSoft }[tone];
-  // Cinematic tags: outlined chip, amber outline for the accent tones.
   const fg = { volt: Colors.onVolt, chip: Colors.ink, inverse: Colors.onInverse, soft: Colors.voltInk }[tone];
   return (
     <View style={{ alignSelf: 'flex-start', backgroundColor: bg, borderRadius: Radius.full, paddingHorizontal: 10, paddingVertical: 4 }}>
@@ -920,14 +944,12 @@ export function DayPicker({
               borderCurve: 'continuous',
               alignItems: 'center',
               gap: Spacing.two,
-              backgroundColor: on ? Colors.volt : Colors.surfaceSunken,
-              borderWidth: on ? 0 : 1,
-              borderColor: Colors.line,
+              backgroundColor: on ? Colors.volt : 'transparent',
             }}>
             <Text variant="label" color={on ? Colors.onVolt : Colors.inkMuted} style={on && { fontWeight: '700' }}>
               {d.weekday}
             </Text>
-            <View style={{ width: '60%', height: 1, backgroundColor: on ? 'rgba(26,18,8,0.35)' : Colors.line }} />
+            <View style={{ width: '60%', height: 1, backgroundColor: on ? Colors.inkMuted : Colors.line }} />
             <Text variant="label" color={on ? Colors.onVolt : Colors.inkMuted} style={[{ fontVariant: ['tabular-nums'] }, on && { fontWeight: '700' }]}>
               {d.day}
             </Text>
@@ -962,7 +984,7 @@ export function ScheduleItem({
 }) {
   const Colors = useColors();
   const fg = active ? Colors.onVolt : Colors.ink;
-  const muted = active ? 'rgba(26,18,8,0.75)' : Colors.inkMuted;
+  const muted = active ? Colors.voltSoft : Colors.inkMuted;
   return (
     <Pressable
       onPress={onPress}
@@ -1008,7 +1030,12 @@ export function ScheduleItem({
   );
 }
 
-/** Row card: badge icon + title + caption (+ optional right element / arrow). */
+function IconGlyph({ icon: Icon, muted }: { icon: LucideIcon; muted?: boolean }) {
+  const Colors = useColors();
+  return <Icon size={22} strokeWidth={1.4} color={muted ? Colors.inkMuted : Colors.ink} />;
+}
+
+/** Row: outline icon, title, caption (+ optional right element / chevron) over a hairline. */
 export function ListItem({
   icon,
   iconTone = 'volt',
@@ -1026,7 +1053,7 @@ export function ListItem({
   caption?: string;
   right?: ReactNode;
   onPress?: () => void;
-  /** Show the ↗ arrow on the right. */
+  /** Show a chevron on the right. */
   arrow?: boolean;
 }) {
   const Colors = useColors();
@@ -1040,20 +1067,17 @@ export function ListItem({
         alignItems: 'center',
         gap: Spacing.three,
         paddingVertical: Spacing.three + 2,
-        paddingHorizontal: Spacing.four,
-        borderRadius: Radius.md,
-        borderCurve: 'continuous',
-        borderWidth: 1,
+        borderBottomWidth: 1,
         borderColor: Colors.line,
-        backgroundColor: pressed ? Colors.surfaceChip : Colors.surfaceSunken,
+        opacity: pressed ? 0.5 : 1,
       })}>
-      {leading ?? (icon && <BadgeIcon icon={icon} tone={iconTone} size={iconTone === 'chip' ? 32 : 30} />)}
+      {leading ?? (icon && <View style={{ width: 28 }}><IconGlyph icon={icon} muted={iconTone === 'chip'} /></View>)}
       <View style={{ flex: 1, gap: 2 }}>
         <Text variant="titleSm">{title}</Text>
-        {caption ? <Text variant="caption">{caption}</Text> : null}
+        {caption ? <Text muted style={{ fontSize: 13, lineHeight: 18 }}>{caption}</Text> : null}
       </View>
       {right}
-      {arrow && <ArrowUpRight size={18} color={Colors.volt} />}
+      {arrow && <ChevronRight size={18} color={Colors.inkMuted} strokeWidth={1.4} />}
     </Pressable>
   );
 }
@@ -1067,7 +1091,7 @@ export function Skeleton({ style }: { style?: StyleProp<ViewStyle> }) {
     opacity.value = withRepeat(withTiming(1, { duration: 900 }), -1, true);
   }, [opacity]);
   const animated = useAnimatedStyle(() => ({ opacity: opacity.value }));
-  return <Animated.View style={[{ backgroundColor: Colors.surfaceChip, borderRadius: Radius.md }, animated, style]} />;
+  return <Animated.View style={[{ backgroundColor: Colors.surfaceChip, borderRadius: Radius.sm }, animated, style]} />;
 }
 
 /** Generic page skeleton: a title bar, one large block and two tiles. */
@@ -1099,10 +1123,8 @@ export function EmptyState({
 }) {
   const Colors = useColors();
   return (
-    <Card style={{ alignItems: 'center', paddingVertical: Spacing.eight, paddingHorizontal: Spacing.six, gap: Spacing.three }}>
-      <View style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: Colors.surfaceChip, alignItems: 'center', justifyContent: 'center' }}>
-        <IconCmp size={22} color={Colors.inkMuted} />
-      </View>
+    <Card style={{ alignItems: 'center', paddingVertical: Spacing.eight, paddingHorizontal: Spacing.six, gap: Spacing.three, borderTopWidth: 0 }}>
+      <IconCmp size={28} color={Colors.ink} strokeWidth={1.2} />
       {title && <Text variant="titleMd">{title}</Text>}
       <Text muted style={{ textAlign: 'center', fontSize: 13, lineHeight: 18 }}>
         {message}
@@ -1221,7 +1243,7 @@ export function Dialog({
             {sheet && <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: Colors.lineStrong }} />}
             <Row style={{ alignItems: 'flex-start', gap: Spacing.three }}>
               <View style={{ flex: 1, gap: 4 }}>
-                <Text variant={sheet ? 'titleLg' : 'titleMd'} style={[{ textTransform: 'uppercase' }, sheet && { fontSize: 24, lineHeight: 30 }]}>
+                <Text variant={sheet ? 'titleLg' : 'titleMd'} style={{ fontSize: sheet ? 28 : 24, lineHeight: sheet ? 34 : 30 }}>
                   {title}
                 </Text>
                 {description && <Text muted style={{ fontSize: 13, lineHeight: 18 }}>{description}</Text>}

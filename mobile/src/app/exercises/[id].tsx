@@ -61,7 +61,7 @@ export default function ExerciseDetailScreen() {
       ) : null}
       <View style={{ gap: Spacing.three }}>
         <View style={{ gap: 4 }}>
-          <Text accessibilityRole="header" font="display" style={{ fontSize: 32, lineHeight: 38, fontWeight: '700', textTransform: 'uppercase' }} numberOfLines={3} adjustsFontSizeToFit>{exercise.name}</Text>
+          <Text accessibilityRole="header" font="display" style={{ fontSize: 32, lineHeight: 38, fontWeight: '700' }} numberOfLines={3} adjustsFontSizeToFit>{exercise.name}</Text>
           {primary ? <Text font="display" color={Colors.volt} style={{ fontSize: 18, lineHeight: 23, fontWeight: '500' }}>{muscleLabel(primary)}</Text> : null}
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }}>
@@ -96,7 +96,7 @@ function ExerciseHistory({ id }: { id: string }) {
         <>
           {sessions.map((session) => (
             <Panel key={session.id}>
-              <Text font="display" color={Colors.volt} style={{ fontSize: 15, lineHeight: 20, fontWeight: '600', textTransform: 'uppercase' }}>{formatDayMonth(session.started_at)}</Text>
+              <Text font="display" color={Colors.volt} style={{ fontSize: 15, lineHeight: 20, fontWeight: '600' }}>{formatDayMonth(session.started_at)}</Text>
               {session.sets.map((set) => (
                 <SetLine key={set.id} label={`Série ${set.set_number}`}
                   value={set.weight_kg ? `${set.weight_kg.toLocaleString('pt-BR')} kg × ${set.reps}` : `${set.reps} reps`} />

@@ -94,11 +94,11 @@ export default function ProfileScreen() {
             <Avatar name={profile?.name} uri={profile?.profile_picture} size={92} />
           </View>
           <View style={{ position: 'absolute', right: 0, bottom: 0, width: 30, height: 30, borderRadius: 15, borderWidth: 3, borderColor: Colors.surface, backgroundColor: Colors.volt, alignItems: 'center', justifyContent: 'center' }}>
-            <Camera size={13} color={Colors.onVolt} strokeWidth={2.4} />
+            <Camera size={13} color={Colors.onVolt} strokeWidth={1.6} />
           </View>
         </Pressable>
         <View style={{ alignItems: 'center', gap: 4 }}>
-          <Text font="display" accessibilityRole="header" style={{ fontSize: 26, lineHeight: 32, fontWeight: '700', textTransform: 'uppercase', textAlign: 'center' }} numberOfLines={2}>{profile?.name}</Text>
+          <Text font="display" accessibilityRole="header" style={{ fontSize: 26, lineHeight: 32, fontWeight: '700', textAlign: 'center' }} numberOfLines={2}>{profile?.name}</Text>
           <Text muted style={{ fontSize: 13 }} numberOfLines={1}>{profile?.email}</Text>
         </View>
         <Row style={{ gap: Spacing.two, flexWrap: 'wrap', justifyContent: 'center' }}>

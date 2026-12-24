@@ -42,7 +42,7 @@ function FeedbackSurface({ request }: { request: FeedbackRequest }) {
         <Animated.View style={{ width: '100%', maxWidth: 420, maxHeight: '90%', alignSelf: 'center', padding: Spacing.five, borderRadius: Radius.lg, backgroundColor: Colors.surface, gap: Spacing.four, opacity: progress, transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: reducedMotion ? [1, 1] : [0.98, 1] }) }] }}>
           <View>
             {/* Symmetric side padding keeps the title centered whether or not the close button is shown. */}
-            <Text accessibilityRole="header" style={{ textAlign: 'center', fontFamily: Fonts.bold, color: Colors.ink, fontSize: 20, lineHeight: 27, paddingHorizontal: request.cancelable ? 40 : 0 }}>{request.title}</Text>
+            <Text accessibilityRole="header" style={{ textAlign: 'center', fontFamily: Fonts.regular, color: Colors.ink, fontSize: 20, lineHeight: 27, paddingHorizontal: request.cancelable ? 40 : 0 }}>{request.title}</Text>
             {request.cancelable && <Pressable accessibilityRole="button" accessibilityLabel="Fechar aviso" disabled={closing} onPress={() => dismiss(null)} hitSlop={8} style={{ position: 'absolute', top: 0, right: 0, width: 32, height: 32, borderRadius: 16, backgroundColor: Colors.surfaceChip, alignItems: 'center', justifyContent: 'center' }}><X size={18} color={Colors.ink} /></Pressable>}
           </View>
           {!!request.message && <Text style={{ textAlign: 'center', color: Colors.inkMuted, fontFamily: Fonts.regular, fontSize: 14, lineHeight: 21 }}>{request.message}</Text>}
