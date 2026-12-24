@@ -135,7 +135,7 @@ export default function DietScreen() {
 
       <View style={{ gap: Spacing.four }}>
         <GroupTitle title="Macronutrientes" action={plan.data ? 'Ver plano' : 'Criar plano'} onAction={() => router.push(plan.data ? '/diet-plan' : '/diet-preferences')} />
-        <MetricRow center items={[
+        <MetricRow items={[
           { value: formatInt(totals.protein ?? 0), unit: 'g', label: 'Proteína', note: t ? `meta ${formatInt(t.protein)}` : undefined },
           { value: formatInt(totals.carbs ?? 0), unit: 'g', label: 'Carboidratos', note: t ? `meta ${formatInt(t.carbs)}` : undefined },
           { value: formatInt(totals.fats ?? 0), unit: 'g', label: 'Gorduras', note: t ? `meta ${formatInt(t.fats)}` : undefined },

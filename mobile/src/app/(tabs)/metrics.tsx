@@ -271,7 +271,7 @@ function WeeklyReport({ day, currentWeight }: { day: ReturnType<typeof useDayDas
           <WeekChart values={minutes} selected={(now.getDay() + 6) % 7} />
         </View>
       </Panel>
-      <MetricRow center items={[
+      <MetricRow items={[
         { value: String(done), unit: planned ? `de ${planned}` : undefined, label: 'Treinos' },
         { value: String(streak), unit: streak === 1 ? 'dia' : 'dias', label: 'Sequência' },
         { value: currentWeight !== undefined ? formatDecimal(currentWeight) : '—', unit: 'kg', label: 'Peso atual' },
