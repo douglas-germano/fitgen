@@ -10,7 +10,7 @@ import { type DayDashboard } from '@/components/dashboard-sections';
 import { PhotoAction, PhotoHero, PhotoStory, PlainList, PlainRow, SectionTitle, WeekStrip } from '@/components/editorial';
 import { MealLogger } from '@/components/meal-logger';
 import { Text } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useActiveSession, useLogWater, useWorkoutHistory } from '@/hooks/queries';
 import { errorMessage } from '@/lib/api';
 import { AppAlert } from '@/lib/feedback';
@@ -89,7 +89,8 @@ export function HomeHero({ d, height }: { d: DayDashboard; height: number }) {
   const state = useHeroState(d);
   const name = d.profile.data?.name?.split(' ')[0];
   return (
-    <PhotoHero height={height} cover={state.cover} over={name ? `${greeting()}, ${name}` : greeting()} title={state.title} meta={state.meta} onPress={goWorkouts}>
+    // Same corner as the bottom sheets (the meal logger), mirrored: the sheets round the top, the photo the bottom.
+    <PhotoHero height={height} radius={Radius.lg} cover={state.cover} over={name ? `${greeting()}, ${name}` : greeting()} title={state.title} meta={state.meta} onPress={goWorkouts}>
       {state.action ? <PhotoAction title={state.action.title} icon={state.action.icon} onPress={state.action.onPress} /> : null}
     </PhotoHero>
   );

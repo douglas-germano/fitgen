@@ -65,8 +65,10 @@ function Scrim() {
 }
 
 /** Edge-to-edge opening photo of a screen. Behind the entry curtain it waits slightly zoomed in, then settles as the curtain opens. */
-export function PhotoHero({ height, cover, over, title, meta, onPress, children }: {
+export function PhotoHero({ height, cover, over, title, meta, onPress, children, radius = 0 }: {
   height: number;
+  /** Rounds the bottom corners (the top ones run under the status bar). */
+  radius?: number;
   cover: CoverName;
   over?: string;
   title: string;
@@ -83,7 +85,7 @@ export function PhotoHero({ height, cover, over, title, meta, onPress, children 
   const zoom = useAnimatedStyle(() => ({ transform: [{ scale: 1.14 - 0.14 * settle.get() }] }));
   const rise = useAnimatedStyle(() => ({ opacity: settle.get(), transform: [{ translateY: 28 * (1 - settle.get()) }] }));
   return (
-    <View style={{ height, justifyContent: 'flex-end', overflow: 'hidden' }}>
+    <View style={{ height, justifyContent: 'flex-end', overflow: 'hidden', borderBottomLeftRadius: radius, borderBottomRightRadius: radius, borderCurve: 'continuous' }}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={onPress ? `Ver ${title}` : undefined}>
         <Animated.View style={[StyleSheet.absoluteFill, zoom]}><Photo cover={cover} style={StyleSheet.absoluteFill} /></Animated.View>
         <Scrim />
