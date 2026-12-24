@@ -60,14 +60,14 @@ function CaloriesPanel({ calories, goal, hasGoal }: { calories: number; goal: nu
         <Text muted style={{ fontSize: 12 }}>Calorias de hoje</Text>
         {/* Over the goal is shown neutrally, never in alarm red. */}
         {hasGoal && <Text style={{ fontSize: 13, fontWeight: '600' }} color={Colors.volt}>
-          {calories <= goal ? `Restam ${formatInt(goal - calories)} kcal` : `${formatInt(calories - goal)} kcal acima da meta`}
+          {calories <= goal ? `Ainda cabem ${formatInt(goal - calories)} kcal hoje` : `${formatInt(calories - goal)} kcal além do planejado`}
         </Text>}
       </Row>
       <Row style={{ alignItems: 'baseline', gap: 4 }}>
         <Text font="display" style={{ fontSize: 40, lineHeight: 48, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{formatInt(calories)}</Text>
         <Text font="display" muted style={{ fontSize: 15, fontWeight: '500' }}>kcal</Text>
       </Row>
-      {!hasGoal && <Text muted style={{ fontSize: 12 }}>Complete peso, altura e idade no perfil ou peça um plano ao Otto para ter uma meta.</Text>}
+      {!hasGoal && <Text muted style={{ fontSize: 12 }}>Com peso, altura e idade no perfil, ou um plano do Otto, você ganha um objetivo de calorias.</Text>}
       <View style={{ paddingTop: Spacing.two, gap: Spacing.two }}>
         <WeekChart values={values} selected={days.indexOf(today)} height={90} />
         {logged.length > 0 && <Text muted style={{ fontSize: 11, fontWeight: '500' }}>Média da semana: {formatInt(logged.reduce((a, b) => a + b, 0) / logged.length)} kcal</Text>}

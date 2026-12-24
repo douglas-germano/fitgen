@@ -95,7 +95,7 @@ export default function PostScreen() {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           router.back();
         },
-        onError: (e) => AppAlert.alert('Erro ao publicar', errorMessage(e)),
+        onError: (e) => AppAlert.alert('Não foi possível publicar', errorMessage(e)),
       },
     );
 

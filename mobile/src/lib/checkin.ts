@@ -34,7 +34,7 @@ export function suggestionFor(mood: Mood, workoutToday: boolean): DaySuggestion 
   switch (mood) {
     case 'energia':
       return workoutToday
-        ? { kind: 'carga', train: true, otto: 'Você está com energia. Hoje dá para subir um pouco a carga.' }
+        ? { kind: 'carga', train: true, otto: 'Você está com energia. Se o corpo pedir, suba um pouco a carga hoje.' }
         : { kind: 'mobilidade', train: false, session: 'despertar', otto: 'Aproveite a energia: movimente o corpo ou caminhe ao ar livre.' };
     case 'bem':
       return workoutToday

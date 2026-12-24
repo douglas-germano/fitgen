@@ -118,7 +118,7 @@ export function HomeBody({ d }: { d: DayDashboard }) {
       <CheckIn workoutToday={workoutToday} onTrain={() => plan && today && router.push(`/workout/${plan.id}/play/${today.id}`)} />
 
       {d.profile.data?.onboarding_completed === false && (
-        <PlainRow icon={Target} title="Complete seu perfil" caption="Informe seus objetivos e os dias em que pode treinar." onPress={() => router.push('/onboarding')} />
+        <PlainRow icon={Target} title="Termine seu perfil" caption="Conte seus objetivos e os dias em que pode treinar." onPress={() => router.push('/onboarding')} />
       )}
 
       <View style={{ gap: Spacing.two }}>

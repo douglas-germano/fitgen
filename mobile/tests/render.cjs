@@ -223,7 +223,7 @@ try {
             assert.ok(cells.length >= days && cells.length % 7 === 0, 'the calendar has every week of the month');
             assert.equal(cells.filter((cell) => cell.includes('treino feito, hoje')).length, 1);
           } else {
-            assert.ok(result.includes('Gerar plano com IA') && !result.includes('Mostrar o mês inteiro'));
+            assert.ok(result.includes('Montar meu plano') && !result.includes('Mostrar o mês inteiro'));
           }
         }
         if (mode === 'content' && file.endsWith('/app/workout/history.tsx')) {

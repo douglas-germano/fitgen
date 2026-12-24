@@ -71,7 +71,7 @@ export default function DietPlanScreen() {
       await api('/diet/regenerate-day', { method: 'POST', body: { day } });
       await queryClient.invalidateQueries({ queryKey: ['diet-plan'] });
     } catch (e) {
-      if (!isPremiumRequired(e)) AppAlert.alert('Erro ao gerar novo cardápio.', errorMessage(e));
+      if (!isPremiumRequired(e)) AppAlert.alert('Não foi possível montar o cardápio.', errorMessage(e));
     } finally {
       setRegenerating(false);
     }
@@ -109,7 +109,7 @@ export default function DietPlanScreen() {
       {Object.keys(dayPlan).length === 0 ? (
         <Panel>
           <Text muted style={{ fontSize: 13 }}>Nenhuma refeição planejada para este dia.</Text>
-          <Button variant="outline" icon={RefreshCw} title={regenerating ? 'Gerando…' : 'Gerar cardápio do dia'} disabled={regenerating} onPress={regenerateDay} />
+          <Button variant="outline" icon={RefreshCw} title={regenerating ? 'Montando…' : 'Montar outro cardápio para hoje'} disabled={regenerating} onPress={regenerateDay} />
         </Panel>
       ) : (
         MEALS.map(({ key, label }) => {
@@ -157,7 +157,7 @@ export default function DietPlanScreen() {
 
       <Group title="Opções">
         <GroupRow icon={ShoppingBasket} title="Lista de compras" value={plan.shopping_list?.length ? `${plan.shopping_list.length} itens` : undefined} onPress={() => router.push('/shopping-list')} />
-        <GroupRow icon={RefreshCw} title="Gerar novo cardápio para este dia"
+        <GroupRow icon={RefreshCw} title="Montar outro cardápio para este dia"
           caption={regenerating ? 'Gerando…' : 'O Otto troca as refeições do dia'} onPress={regenerating ? undefined : regenerateDay} />
         <GroupRow icon={Sparkles} title="Criar outro plano alimentar" onPress={() => router.push('/diet-preferences')} />
       </Group>

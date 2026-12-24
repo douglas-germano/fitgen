@@ -10,7 +10,7 @@ const options = (items: string[][]) => items.map(([value, label]) => ({ value, l
 const basic = 'Sobre você', training = 'Seu treino', nutrition = 'Sua alimentação';
 export const onboardingSteps: Step[] = [
   { key: 'name', section: basic, question: 'Como você quer que eu te chame?', kind: 'text', max: 100, placeholder: 'Seu nome' },
-  { key: 'goal', section: basic, question: 'O que você quer conquistar agora?', kind: 'single', options: options([['lose_weight','Perder gordura'],['gain_muscle','Ganhar massa muscular'],['maintain','Manter meu peso'],['gain_strength','Ganhar força'],['improve_health','Cuidar da minha saúde']]) },
+  { key: 'goal', section: basic, question: 'O que você busca agora?', kind: 'single', options: options([['lose_weight','Perder gordura'],['gain_muscle','Ganhar massa muscular'],['maintain','Manter meu peso'],['gain_strength','Ganhar força'],['improve_health','Cuidar da minha saúde']]) },
   { key: 'gender', section: basic, question: 'Qual é o seu gênero?', hint: 'Essa informação faz parte do seu perfil. Você também pode escolher “Outro”.', kind: 'single', options: options([['male','Masculino'],['female','Feminino'],['other','Outro']]) },
   { key: 'birth_date', section: basic, question: 'Quando você nasceu?', kind: 'date', placeholder: 'DD/MM/AAAA' },
   { key: 'height', section: basic, question: 'Qual é a sua altura?', kind: 'number', unit: 'cm', min: 100, max: 250, placeholder: 'Ex.: 175' },

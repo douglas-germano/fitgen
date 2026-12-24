@@ -183,7 +183,7 @@ export default function OnboardingScreen() {
         setGeneration(g => ({ ...g, diet: true }));
         void queryClient.invalidateQueries({ queryKey: ['diet-plan'] });
       }
-    } catch (e) { setError(errorMessage(e, 'Não foi possível gerar agora. Seu perfil já está salvo; você pode tentar novamente.')); }
+    } catch (e) { setError(errorMessage(e, 'Não foi possível montar agora. Seu perfil já está salvo; você pode tentar de novo.')); }
     finally { setGenerating(''); }
   };
   const leave = () => {
@@ -230,7 +230,7 @@ export default function OnboardingScreen() {
     {!!error && <Text accessibilityRole="alert" color={Colors.danger}>{error}</Text>}
     {Platform.OS === 'web' && <OnboardingWorkoutReview answers={answers} onActivated={() => setGeneration(g => ({ ...g, workout: true }))} />}
     {(Platform.OS === 'web' ? !generation.diet && !locked('diet_plan') : !(generation.workout && generation.diet)) &&
-      <Button title={generating || (error ? 'Tentar gerar novamente' : Platform.OS === 'web' ? 'Criar plano alimentar' : 'Criar meus planos com IA')} onPress={generate} loading={!!generating} />}
+      <Button title={generating || (error ? 'Tentar de novo' : Platform.OS === 'web' ? 'Criar plano alimentar' : 'Montar meus planos')} onPress={generate} loading={!!generating} />}
     {!!generating && <Text variant="caption">{generating} Isso pode levar um pouco. Mantenha esta tela aberta.</Text>}
     <Button title="Ir para o painel" variant={generation.diet && generation.workout ? 'primary' : 'soft'} disabled={!!generating} onPress={() => router.replace('/(tabs)')} />
   </ScrollView></View>;
@@ -289,7 +289,7 @@ export default function OnboardingScreen() {
       }} style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 12), gap: 10 }}>
         {!!storageError && <Text variant="caption" color={Colors.danger}>{storageError}</Text>}
         {!!error && <Text accessibilityRole="alert" color={Colors.danger}>{error}</Text>}
-        {reviewing ? <><Text variant="caption">Seus planos atuais só mudam se você gerar novos planos.</Text><Button title="Salvar e continuar" icon={Check} onPress={save} loading={busy} /></> : <>
+        {reviewing ? <><Text variant="caption">Seus planos atuais só mudam se você pedir planos novos.</Text><Button title="Salvar e continuar" icon={Check} onPress={save} loading={busy} /></> : <>
           {(step.kind === 'single' || step.kind === 'multi') && <Animated.View key={`${step.key}.options`} entering={reducedMotion ? undefined : FadeIn.duration(220).delay(typing ? TYPING_MS - 120 : 0)}><ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: Math.min(320, windowHeight * 0.36) }} contentContainerStyle={{ gap: 8, flexDirection: 'row', flexWrap: 'wrap', paddingBottom: 2 }}>
             {step.options?.map(o => {
               const selected = Array.isArray(value) ? value.includes(o.value) : value === o.value;

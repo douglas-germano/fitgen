@@ -93,7 +93,7 @@ export function ProfileMedals() {
         </View>
       ) : (
         <Text muted style={{ paddingHorizontal: Spacing.four, paddingBottom: Spacing.four }}>
-          {achievements.error ? 'Não foi possível carregar suas medalhas.' : achievements.data ? 'Treine para ganhar sua primeira medalha.' : 'Carregando suas medalhas…'}
+          {achievements.error ? 'Não foi possível carregar suas medalhas.' : achievements.data ? 'Sua primeira medalha chega com o primeiro treino.' : 'Carregando suas medalhas…'}
         </Text>
       )}
       {selected && (

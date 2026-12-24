@@ -64,7 +64,7 @@ export default function ProfileScreen() {
       const saved = await api<{ profile_picture: string }>('/profile/image', { method: 'POST', body: form });
       qc.setQueryData<Profile>(['profile'], old => old && { ...old, profile_picture: saved.profile_picture });
       void qc.invalidateQueries({ queryKey: ['profile'] });
-    } catch (error) { AppAlert.alert('Erro ao atualizar foto', errorMessage(error)); }
+    } catch (error) { AppAlert.alert('Não foi possível trocar a foto', errorMessage(error)); }
     finally { setUploading(false); }
   };
 
@@ -231,7 +231,7 @@ function NameDialog({ current, onClose }: { current: string; onClose: () => void
       await queryClient.invalidateQueries({ queryKey: ['profile'] });
       onClose();
     } catch (e) {
-      AppAlert.alert('Erro ao atualizar nome.', errorMessage(e));
+      AppAlert.alert('Não foi possível salvar o nome.', errorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -275,7 +275,7 @@ function PasswordDialog({ onClose }: { onClose: () => void }) {
       AppAlert.alert(hasPassword ? 'Senha alterada com sucesso!' : 'Senha criada! Agora você também pode entrar com email e senha.');
       onClose();
     } catch (e) {
-      AppAlert.alert('Erro ao alterar senha.', errorMessage(e));
+      AppAlert.alert('Não foi possível trocar a senha.', errorMessage(e));
     } finally {
       setLoading(false);
     }

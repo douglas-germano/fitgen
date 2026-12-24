@@ -35,7 +35,7 @@ function ShoppingList({ items }: { items: ShoppingItem[] }) {
       await api('/diet/shopping-list', { method: 'PUT', body: { shopping_list: list } });
       await qc.invalidateQueries({ queryKey: ['diet-plan'] });
       AppAlert.alert('Lista salva', 'Os itens marcados ficam guardados no seu plano.');
-    } catch (error) { AppAlert.alert('Erro ao salvar lista', errorMessage(error)); }
+    } catch (error) { AppAlert.alert('Não foi possível salvar a lista', errorMessage(error)); }
     finally { setBusy(false); }
   };
   return (

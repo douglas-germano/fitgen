@@ -124,7 +124,7 @@ function CoachChat() {
     } catch (error) {
       queryClient.setQueryData<ChatMessage[]>(['chat'], (old = []) => old.filter((entry) => entry.id !== user.id));
       setInput((draft) => draft || message);
-      AppAlert.alert('Erro ao enviar mensagem.', errorMessage(error));
+      AppAlert.alert('Não foi possível enviar a mensagem.', errorMessage(error));
     } finally {
       sendingRef.current = false;
       setSending(false);
@@ -137,7 +137,7 @@ function CoachChat() {
       try {
         await api('/chat/clear', { method: 'DELETE' });
         queryClient.setQueryData(['chat'], []);
-      } catch (error) { AppAlert.alert('Erro ao limpar histórico.', errorMessage(error)); }
+      } catch (error) { AppAlert.alert('Não foi possível limpar a conversa.', errorMessage(error)); }
     } },
   ]);
   const openMenu = () => {

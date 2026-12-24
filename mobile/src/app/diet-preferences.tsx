@@ -42,7 +42,7 @@ export default function DietPreferencesScreen() {
       await api('/diet/generate', { method: 'POST' });
       await qc.invalidateQueries({ queryKey: ['diet-plan'] });
       router.replace('/diet-plan');
-    } catch (error) { if (isPremiumRequired(error)) return; setError(errorMessage(error, 'Não foi possível gerar o plano. Suas preferências foram mantidas nesta tela para tentar novamente.')); }
+    } catch (error) { if (isPremiumRequired(error)) return; setError(errorMessage(error, 'Não foi possível montar o plano. Suas preferências continuam nesta tela para tentar de novo.')); }
     finally { setBusy(false); }
   };
   return (
@@ -60,7 +60,7 @@ export default function DietPreferencesScreen() {
       <Input label="Alergias (opcional)" value={allergies} onChangeText={setAllergies} multiline />
       <Input label="Alimentos que não gosta (opcional)" value={dislikes} onChangeText={setDislikes} multiline />
       {!!error && <Text accessibilityRole="alert" color={Colors.danger}>{error}</Text>}
-      <Button size="lg" title={busy ? 'Gerando seu plano…' : 'Gerar plano com IA'} onPress={submit} loading={busy} />
+      <Button size="lg" title={busy ? 'Montando seu plano…' : 'Montar meu plano alimentar'} onPress={submit} loading={busy} />
     </Page>
   );
 }

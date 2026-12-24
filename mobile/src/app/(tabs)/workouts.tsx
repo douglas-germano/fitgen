@@ -58,15 +58,15 @@ export default function WorkoutsScreen() {
   // The first plan is free; replacing it is a Premium (AI) feature.
   const confirmGenerate = () => (plan && !requirePremium('workout_plan')) ? undefined :
     AppAlert.alert(
-      'Gerar novo plano?',
-      'Isso substituirá seu plano atual por um novo gerado pela IA. O progresso do plano atual será arquivado.',
+      'Montar um novo plano?',
+      'O Otto monta um plano novo no lugar do atual. O plano atual e o seu histórico ficam guardados.',
       [
         { text: 'Cancelar', style: 'cancel' },
         {
-          text: 'Gerar Plano',
+          text: 'Montar plano',
           onPress: () =>
             generate.mutate(undefined, {
-              onError: (e) => { if (!isPremiumRequired(e)) AppAlert.alert('Erro ao gerar plano.', errorMessage(e)); },
+              onError: (e) => { if (!isPremiumRequired(e)) AppAlert.alert('Não foi possível montar o plano.', errorMessage(e)); },
             }),
         },
       ],
@@ -130,7 +130,7 @@ export default function WorkoutsScreen() {
         {!plan ? (
           <PhotoStory cover="fullbody" title="Um plano feito para você" meta="O Otto usa o seu objetivo e os dias que você tem livres. Leva 1 minuto."
             titleSize={32} style={{ height: 460 }}>
-            <PhotoAction icon={Sparkles} title={generate.isPending ? 'Gerando…' : 'Gerar plano com IA'} onPress={confirmGenerate} disabled={generate.isPending} />
+            <PhotoAction icon={Sparkles} title={generate.isPending ? 'Montando…' : 'Montar meu plano'} onPress={confirmGenerate} disabled={generate.isPending} />
           </PhotoStory>
         ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToInterval={cardWidth + Spacing.three}
@@ -182,7 +182,7 @@ export default function WorkoutsScreen() {
         <PlainList>
           <PlainRow icon={BookOpen} title="Biblioteca de exercícios" caption="Como fazer, dicas e erros comuns" onPress={() => router.push('/exercises')} />
           {plan ? <PlainRow icon={SlidersHorizontal} title="Editar plano" caption="Renomear e ajustar exercícios" onPress={() => router.push(`/workout/${plan.id}`)} /> : null}
-          {plan ? <PlainRow icon={Sparkles} title={generate.isPending ? 'Gerando novo plano…' : 'Gerar novo plano com IA'} caption="Substitui o plano atual" onPress={generate.isPending ? undefined : confirmGenerate} /> : null}
+          {plan ? <PlainRow icon={Sparkles} title={generate.isPending ? 'Montando seu novo plano…' : 'Montar um novo plano para você'} caption="O Otto troca o plano atual por um novo" onPress={generate.isPending ? undefined : confirmGenerate} /> : null}
         </PlainList>
       </View>
       </View>

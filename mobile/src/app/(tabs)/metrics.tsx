@@ -102,8 +102,8 @@ function GoalCard({ start, current, target }: { start?: number; current?: number
   if (target === undefined || current === undefined || start === undefined) {
     return (
       <Group>
-        <GroupRow icon={Target} title={target === undefined ? 'Defina seu peso meta' : 'Registre seu peso'}
-          caption={target === undefined ? 'No seu perfil, para acompanhar o progresso' : 'Para ver quanto falta até a meta'}
+        <GroupRow icon={Target} title={target === undefined ? 'Escolha um peso objetivo' : 'Acompanhe seu peso'}
+          caption={target === undefined ? 'No seu perfil, se quiser acompanhar o caminho' : 'Um registro por semana já mostra o caminho'}
           onPress={target === undefined ? () => router.push('/profile-edit') : undefined} />
       </Group>
     );
@@ -115,7 +115,7 @@ function GoalCard({ start, current, target }: { start?: number; current?: number
     <HeaderCard title="Meta de peso" value={`${Math.round(done * 100)}% concluído`}>
       <View style={{ paddingHorizontal: Spacing.four, paddingBottom: Spacing.four, gap: Spacing.three }}>
         {Math.abs(left) < 0.1 ? (
-          <Text variant="titleLg" color={Colors.volt}>Meta alcançada!</Text>
+          <Text variant="titleLg" color={Colors.volt}>Você chegou lá</Text>
         ) : (
           <Row style={{ alignItems: 'baseline', gap: Spacing.two }}>
             <Text font="display" style={{ fontSize: 30, lineHeight: 36, fontWeight: '700' }}>{formatDecimal(Math.abs(left))} kg</Text>
@@ -149,7 +149,7 @@ function PhotosGroup() {
             <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: Colors.voltSoft, alignItems: 'center', justifyContent: 'center' }}>
               <Camera size={18} color={Colors.voltInk} />
             </View>
-            <Text muted style={{ flex: 1 }}>Registre sua evolução com fotos privadas</Text>
+            <Text muted style={{ flex: 1 }}>Guarde fotos da sua evolução. Só você vê</Text>
           </Pressable>
         ) : (
           <Pressable onPress={open} accessibilityRole="button" accessibilityLabel="Abrir fotos de progresso" style={{ flexDirection: 'row', gap: Spacing.two }}>
@@ -181,7 +181,7 @@ function TrainingGroup({ volume }: { volume?: { volume_kg: number; change_percen
           caption={r.previous_kg > 0 ? `Antes ${formatDecimal(r.previous_kg)} kg` : 'Novo recorde'} value={`${formatDecimal(r.weight_kg)} kg`} />
       ))}
       {!records.isLoading && !(volume && volume.volume_kg > 0) && list.length === 0 ? (
-        <GroupRow icon={Dumbbell} title="Sem treinos ainda" caption="Treine para ver seu volume e recordes aqui" />
+        <GroupRow icon={Dumbbell} title="Sem treinos ainda" caption="Seus treinos aparecem aqui assim que você fizer o primeiro" />
       ) : null}
     </Group>
   );
@@ -221,7 +221,7 @@ function RecordsGroup({ entries, onNew, onEdit }: { entries: MetricEntryRow[]; o
   return (
     <Group title="Registros" action={entries.length > 5 ? (showAll ? 'Ver menos' : 'Ver todos') : undefined} onAction={() => setShowAll((v) => !v)}>
       {entries.length === 0 ? (
-        <GroupRow icon={Scale} title="Nenhum registro ainda" caption="Registre suas medidas para acompanhar a evolução" onPress={onNew} />
+        <GroupRow icon={Scale} title="Nenhum registro ainda" caption="Suas medidas aparecem aqui quando você anotar a primeira" onPress={onNew} />
       ) : (showAll ? entries : entries.slice(0, 5)).map((e) => (
         <GroupRow key={e.id} icon={Scale} title={formatDayMonth(e.recorded_at)} caption={details(e) || null}
           value={e.weight_kg != null ? `${formatDecimal(e.weight_kg)} kg` : null} onPress={() => onEdit(e)} />

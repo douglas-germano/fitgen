@@ -239,7 +239,7 @@ export default function WorkoutScreen() {
         const open = (await active.refetch()).data;
         if (open && open.workout_day_id !== day.id) AppAlert.alert('Há um treino em andamento', 'Retome ou finalize essa sessão antes de iniciar outro treino.');
       } else {
-        AppAlert.alert('Erro ao iniciar treino.', errorMessage(e));
+        AppAlert.alert('Não foi possível começar o treino.', errorMessage(e));
       }
     } finally {
       setStarting(false);
@@ -271,7 +271,7 @@ export default function WorkoutScreen() {
       });
       return true;
     } catch (e) {
-      AppAlert.alert('Erro ao salvar série.', errorMessage(e));
+      AppAlert.alert('Não foi possível salvar a série.', errorMessage(e));
       return false;
     } finally {
       setSaving(false);
@@ -326,7 +326,7 @@ export default function WorkoutScreen() {
       setSelectedId(null);
       setFinished(stats);
     } catch (e) {
-      AppAlert.alert('Erro ao finalizar treino.', errorMessage(e));
+      AppAlert.alert('Não foi possível terminar o treino.', errorMessage(e));
     } finally {
       setFinishing(false);
     }
@@ -362,7 +362,7 @@ export default function WorkoutScreen() {
             await api(`/workouts/exercises/${ex.id}`, { method: 'DELETE' });
             reload();
           } catch (e) {
-            AppAlert.alert('Erro ao remover exercício.', errorMessage(e));
+            AppAlert.alert('Não foi possível remover o exercício.', errorMessage(e));
           }
         },
       },

@@ -15,6 +15,6 @@ export default function CreateGroup() {
     <Input label="Nome do clube" value={name} onChangeText={setName} maxLength={60} />
     <Input label="Descrição (opcional)" value={description} onChangeText={setDescription} maxLength={280} multiline />
     <ClubVisibility isPublic={isPublic} onChange={setIsPublic} />
-    <Button size="lg" title="Criar clube" disabled={!name.trim()} loading={create.isPending} onPress={() => create.mutate({ name: name.trim(), description, imageUri, is_public: isPublic }, { onSuccess: g => router.replace(`/community/group/${g.id}`), onError: e => AppAlert.alert('Erro ao criar grupo', errorMessage(e)) })} />
+    <Button size="lg" title="Criar clube" disabled={!name.trim()} loading={create.isPending} onPress={() => create.mutate({ name: name.trim(), description, imageUri, is_public: isPublic }, { onSuccess: g => router.replace(`/community/group/${g.id}`), onError: e => AppAlert.alert('Não foi possível criar o clube', errorMessage(e)) })} />
   </Page>;
 }

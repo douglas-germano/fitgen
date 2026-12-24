@@ -80,7 +80,7 @@ export default function WorkoutPlanScreen() {
             await api(`/workouts/exercises/${ex.id}`, { method: 'DELETE' });
             reload();
           } catch (e) {
-            AppAlert.alert('Erro ao remover exercício.', errorMessage(e));
+            AppAlert.alert('Não foi possível remover o exercício.', errorMessage(e));
           }
         },
       },
@@ -134,7 +134,7 @@ export default function WorkoutPlanScreen() {
           </Row>
           {groups.length > 0 && (
             <Text style={{ fontSize: 13, lineHeight: 21 }} color={Colors.inkBody}>
-              Foco em {groups.join(', ').toLowerCase()}. Controle a descida e respeite o descanso entre as séries.
+              Hoje o foco é {groups.join(', ').toLowerCase()}. Desça devagar e use o descanso entre as séries.
             </Text>
           )}
 

@@ -56,17 +56,17 @@ export function useActivityMenu() {
         if (a.is_mine && index === 0) {
           AppAlert.alert('Excluir publicação?', 'Ela some do feed de todo mundo.', [
             { text: 'Cancelar', style: 'cancel' },
-            { text: 'Excluir', style: 'destructive', onPress: () => del.mutate(a.id, { onSuccess: after, onError: (e) => AppAlert.alert('Erro ao excluir', errorMessage(e)) }) },
+            { text: 'Excluir', style: 'destructive', onPress: () => del.mutate(a.id, { onSuccess: after, onError: (e) => AppAlert.alert('Não foi possível excluir', errorMessage(e)) }) },
           ]);
         } else if (!a.is_mine && index === 0) {
           report.mutate({ target_type: 'activity', target_id: a.id }, {
             onSuccess: () => AppAlert.alert('Denúncia enviada', 'Obrigado! Nossa equipe vai analisar. Publicações com várias denúncias saem do ar automaticamente.'),
-            onError: (e) => AppAlert.alert('Erro ao denunciar', errorMessage(e)),
+            onError: (e) => AppAlert.alert('Não foi possível enviar a denúncia', errorMessage(e)),
           });
         } else if (!a.is_mine && index === 1) {
           AppAlert.alert(`Bloquear ${a.user.name}?`, 'Vocês deixam de ver as publicações um do outro e a amizade é desfeita.', [
             { text: 'Cancelar', style: 'cancel' },
-            { text: 'Bloquear', style: 'destructive', onPress: () => block.mutate({ userId: a.user.id, block: true }, { onSuccess: after, onError: (e) => AppAlert.alert('Erro ao bloquear', errorMessage(e)) }) },
+            { text: 'Bloquear', style: 'destructive', onPress: () => block.mutate({ userId: a.user.id, block: true }, { onSuccess: after, onError: (e) => AppAlert.alert('Não foi possível bloquear', errorMessage(e)) }) },
           ]);
         }
       },

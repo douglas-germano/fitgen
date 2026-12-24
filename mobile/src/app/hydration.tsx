@@ -43,7 +43,7 @@ export default function HydrationScreen() {
       }
       return true;
     } catch (e) {
-      AppAlert.alert('Erro ao registrar consumo.', errorMessage(e));
+      AppAlert.alert('Não foi possível registrar a água.', errorMessage(e));
       return false;
     }
   };
@@ -76,7 +76,7 @@ export default function HydrationScreen() {
           <Ring progress={total / goal}><Droplet size={26} color={Colors.volt} /></Ring>
         </Row>
         <ProgressBar value={percentage} />
-        <Text muted style={{ fontSize: 12 }}>{total < goal ? `Faltam ${formatLiters(goal - total)} para a meta` : 'Meta de hoje batida!'}</Text>
+        <Text muted style={{ fontSize: 12 }}>{total < goal ? `Mais ${formatLiters(goal - total)} para o seu objetivo de hoje` : 'Você chegou ao seu objetivo de hoje'}</Text>
       </Panel>
 
       <Row style={{ gap: 10, alignItems: 'stretch' }}>
@@ -139,7 +139,7 @@ function GoalDialog({ visible, goal, onClose }: { visible: boolean; goal: number
       await setGoal.mutateAsync(n);
       onClose();
     } catch (e) {
-      AppAlert.alert('Erro ao atualizar meta.', errorMessage(e));
+      AppAlert.alert('Não foi possível salvar o objetivo.', errorMessage(e));
     }
   };
 

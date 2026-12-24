@@ -13,7 +13,7 @@ import { AppAlert } from '@/lib/feedback';
 
 export default function ChallengeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>(); const query = useChallenge(id); const join = useJoinChallenge(); const del = useDeleteChallenge();
-  const error = (e: unknown) => AppAlert.alert('Erro no desafio', errorMessage(e));
+  const error = (e: unknown) => AppAlert.alert('Não foi possível concluir', errorMessage(e));
   if (query.isLoading) return <PageSkeleton back />;
   if (query.error || !query.data) return <QueryError title="Desafio" back error={query.error} onRetry={query.refetch} />;
   const c = query.data;

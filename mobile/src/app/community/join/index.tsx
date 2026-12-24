@@ -25,7 +25,7 @@ export default function JoinGroup() {
         caption={[`${p.member_count} ${p.member_count === 1 ? 'pessoa' : 'pessoas'}`, p.description].filter(Boolean).join(' · ')} />
       <View style={{ paddingHorizontal: Spacing.four, paddingBottom: Spacing.four }}>
         <Button size="lg" title={p.is_member ? 'Abrir clube' : p.is_full ? 'Clube cheio' : 'Entrar no clube'} disabled={p.is_full && !p.is_member} loading={join.isPending}
-          onPress={() => p.is_member ? router.replace(`/community/group/${p.id}`) : join.mutate(code, { onSuccess: g => router.replace(`/community/group/${g.id}`), onError: e => AppAlert.alert('Erro ao entrar', errorMessage(e)) })} />
+          onPress={() => p.is_member ? router.replace(`/community/group/${p.id}`) : join.mutate(code, { onSuccess: g => router.replace(`/community/group/${g.id}`), onError: e => AppAlert.alert('Não foi possível entrar no clube', errorMessage(e)) })} />
       </View>
     </HeaderCard>}
   </Page>;

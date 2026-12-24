@@ -30,7 +30,7 @@ const COPY: Record<PremiumFeature | 'default', { title: string; headline: string
   workout_plan: {
     title: 'Novo treino com IA',
     headline: 'Um treino novo sempre que evoluir',
-    description: 'Gere novos planos de treino ajustados ao seu nível, objetivo e equipamentos.',
+    description: 'O Otto monta novos planos de treino para o seu nível, objetivo e equipamentos.',
   },
   exercise_history: {
     title: 'Histórico do exercício',

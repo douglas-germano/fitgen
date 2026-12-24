@@ -81,7 +81,7 @@ export default function BodyMetricScreen() {
 
       <Group title="Todos os registros">
         {all.length === 0
-          ? <GroupRow icon={METRICS[metric].icon} title="Nenhum registro ainda" caption="Registre suas medidas na tela de Progresso" onPress={() => router.back()} />
+          ? <GroupRow icon={METRICS[metric].icon} title="Nenhum registro ainda" caption="Você anota suas medidas na tela de Progresso" onPress={() => router.back()} />
           : [...all].reverse().map((p, i) => (
             <GroupRow key={`${p.date}-${i}`} icon={METRICS[metric].icon} title={formatDayMonth(p.date, false)} value={fmt(p.value)} />
           ))}

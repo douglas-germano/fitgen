@@ -28,7 +28,7 @@ export default function LoginScreen() {
       await signIn(email, password);
       track('logged_in');
     } catch (e) {
-      setError(errorMessage(e, 'Falha ao realizar login'));
+      setError(errorMessage(e, 'Não foi possível entrar'));
       setLoading(false);
     }
   };

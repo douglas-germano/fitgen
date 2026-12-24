@@ -16,7 +16,7 @@ const fields: { key: keyof CommunitySettings; title: string; caption: string }[]
 ];
 export default function CommunitySettingsScreen() {
   const query = useCommunitySettings(); const save = useSaveCommunitySettings(); const blocks = useBlocks(); const block = useBlockUser();
-  const error = (e: unknown) => AppAlert.alert('Erro ao salvar', errorMessage(e));
+  const error = (e: unknown) => AppAlert.alert('Não foi possível salvar', errorMessage(e));
   if (query.isLoading) return <PageSkeleton title="Privacidade da comunidade" back />;
   if (query.error || !query.data) return <QueryError title="Privacidade" back error={query.error} onRetry={query.refetch} />;
   return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN}>

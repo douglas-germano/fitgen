@@ -71,7 +71,7 @@ export function ExerciseFormSheet({
       onSaved();
       sheet.current?.dismiss();
     } catch (e) {
-      AppAlert.alert('Erro ao salvar exercício.', errorMessage(e));
+      AppAlert.alert('Não foi possível salvar o exercício.', errorMessage(e));
     } finally {
       setSaving(false);
     }

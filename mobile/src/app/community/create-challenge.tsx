@@ -44,7 +44,7 @@ export default function CreateChallenge() {
   const daysOk = !countsDays || +target <= +days;
   const valid = !!gid && !!title.trim() && numbersOk && daysOk;
   const submit = () => create.mutate({ title: title.trim(), group_id: gid, metric, target: +target, duration_days: +days },
-    { onSuccess: c => router.replace(`/community/challenge/${c.id}`), onError: e => AppAlert.alert('Erro ao criar desafio', errorMessage(e)) });
+    { onSuccess: c => router.replace(`/community/challenge/${c.id}`), onError: e => AppAlert.alert('Não foi possível criar o desafio', errorMessage(e)) });
 
   return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN}
     footer={<Button size="lg" title="Criar desafio" disabled={!valid} loading={create.isPending} onPress={submit} />}>
