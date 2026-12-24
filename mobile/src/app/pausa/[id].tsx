@@ -4,9 +4,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Pause, Play, SkipForward } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, FadeIn, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Svg, { Circle } from 'react-native-svg';
 
-import { LightTitle, PhotoHero, PlainList, PlainRow } from '@/components/editorial';
+import { LightTitle, PhotoHero } from '@/components/editorial';
 import { Button, Page, Text, TopBar } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useMarkSessionDone } from '@/lib/checkin';
@@ -14,6 +15,14 @@ import { breathCycle, breathPhase, SESSIONS, sessionMinutes, sessionSeconds, ste
 import { useColors } from '@/providers/theme';
 
 const BREATH_SIZE = 220;
+const RING = 220;
+const RING_STROKE = 2;
+const RING_RADIUS = (RING - RING_STROKE) / 2;
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+/** Seconds before the end of a move when the next one is announced. */
+const HEADS_UP = 5;
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 const clock = (seconds: number) => {
   const s = Math.max(0, Math.ceil(seconds));
@@ -79,7 +88,8 @@ function SessionPlayer({ session }: { session: Session }) {
   // A light tap when the step or the breathing phase changes, so the screen can stay out of sight.
   const step = session.steps ? stepAt(session.steps, elapsed) : null;
   const phase = session.breath ? breathPhase(session.breath, elapsed) : null;
-  const marker = step ? `s${step.index}` : phase && session.breath ? `${Math.floor(elapsed / breathCycle(session.breath))}-${phase.label}-${phase.to}` : '';
+  // Moves also tap on each of their last three seconds, so the change never comes as a surprise.
+  const marker = step ? `s${step.index}-${step.left <= 3 ? Math.ceil(step.left) : 'on'}` : phase && session.breath ? `${Math.floor(elapsed / breathCycle(session.breath))}-${phase.label}-${phase.to}` : '';
   const lastMarker = useRef(marker);
   useEffect(() => {
     if (running && marker !== lastMarker.current) void Haptics.selectionAsync();
@@ -114,27 +124,60 @@ function SessionPlayer({ session }: { session: Session }) {
         <BreathGuide label={running || elapsed > 0 ? phase.label : 'Sente-se confortável'} to={phase.to} duration={phase.duration} running={running}
           left={clock(total - elapsed)} />
       ) : session.steps && step ? (
-        <View style={{ gap: Spacing.six }}>
-          <View style={{ gap: Spacing.three }}>
-            <Text muted style={{ fontSize: 14, lineHeight: 20 }}>{`${step.index + 1} de ${session.steps.length}`}</Text>
-            <LightTitle size={32}>{session.steps[step.index].title}</LightTitle>
-            <Text style={{ fontSize: 17, lineHeight: 25, fontWeight: '300' }}>{session.steps[step.index].cue}</Text>
-          </View>
-          <View style={{ gap: Spacing.two }}>
-            <Text style={{ fontSize: 48, lineHeight: 56, fontWeight: '200', fontVariant: ['tabular-nums'] }} accessibilityLabel={`Faltam ${Math.ceil(step.left)} segundos`}>{clock(step.left)}</Text>
-            <View style={{ height: 1, backgroundColor: colors.line }}>
-              <View style={{ height: 1, width: `${Math.round((elapsed / total) * 100)}%`, backgroundColor: colors.ink }} />
-            </View>
-          </View>
-          <PlainList>
-            {session.steps.slice(step.index + 1).map((next, i) => (
-              <PlainRow key={next.title} title={next.title} value={clock(next.seconds)}
-                onPress={() => jumpTo(stepStart(session.steps!, step.index + 1 + i))} trailing={<View />} />
-            ))}
-          </PlainList>
-        </View>
+        <MoveGuide session={session} index={step.index} left={step.left} running={running} started={elapsed > 0} />
       ) : null}
     </Page>
+  );
+}
+
+/**
+ * One move at a time, like the breathing circle: a thin ring that closes as the move runs, the time inside it,
+ * the move and its cue under it, and the next move announced in the last seconds.
+ */
+function MoveGuide({ session, index, left, running, started }: { session: Session; index: number; left: number; running: boolean; started: boolean }) {
+  const colors = useColors();
+  const reducedMotion = useReducedMotion();
+  const steps = session.steps!;
+  const move = steps[index];
+  const next = steps[index + 1];
+  const done = useSharedValue(0);
+
+  // The ring runs on the UI thread from where it is to full over what is left of the move; it holds on pause.
+  const fraction = 1 - left / move.seconds;
+  const fractionRef = useRef(fraction);
+  useEffect(() => { fractionRef.current = fraction; });
+  useEffect(() => {
+    cancelAnimation(done);
+    done.set(fractionRef.current);
+    if (running && !reducedMotion) done.set(withTiming(1, { duration: (1 - fractionRef.current) * move.seconds * 1000, easing: Easing.linear }));
+  }, [index, running, reducedMotion, move.seconds, done]);
+  useEffect(() => { if (reducedMotion) done.set(fraction); }, [fraction, reducedMotion, done]);
+  const ring = useAnimatedProps(() => ({ strokeDashoffset: RING_LENGTH * (1 - done.get()) }));
+
+  const headsUp = !!next && started && left <= HEADS_UP;
+  return (
+    <View style={{ alignItems: 'center', gap: Spacing.six, paddingVertical: Spacing.four }}>
+      <View style={{ width: RING, height: RING, alignItems: 'center', justifyContent: 'center' }}>
+        <Svg width={RING} height={RING} style={StyleSheet.absoluteFill}>
+          <Circle cx={RING / 2} cy={RING / 2} r={RING_RADIUS} stroke={colors.line} strokeWidth={RING_STROKE} fill="none" />
+          <AnimatedCircle cx={RING / 2} cy={RING / 2} r={RING_RADIUS} stroke={colors.ink} strokeWidth={RING_STROKE} fill="none"
+            strokeDasharray={RING_LENGTH} strokeLinecap="round" transform={`rotate(-90 ${RING / 2} ${RING / 2})`} animatedProps={ring} />
+        </Svg>
+        <Text style={{ fontSize: 56, lineHeight: 64, fontWeight: '200', fontVariant: ['tabular-nums'] }}
+          accessibilityLabel={`Faltam ${Math.ceil(left)} segundos`}>{clock(left)}</Text>
+        <Text muted style={{ fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] }}>{`${index + 1} de ${steps.length}`}</Text>
+      </View>
+      <Animated.View key={index} entering={reducedMotion ? undefined : FadeIn.duration(450)}
+        style={{ alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.two }} accessibilityLiveRegion="polite">
+        {!started ? <Text muted style={{ fontSize: 14, lineHeight: 20 }}>Primeiro movimento</Text> : null}
+        <LightTitle size={30}>{move.title}</LightTitle>
+        <Text muted style={{ fontSize: 16, lineHeight: 24, textAlign: 'center' }}>{move.cue}</Text>
+      </Animated.View>
+      {/* Fixed height, so the page never jumps when the next move is announced. */}
+      <View style={{ minHeight: 22, alignItems: 'center' }}>
+        {headsUp ? <Text style={{ fontSize: 15, lineHeight: 22 }}>{`A seguir: ${next.title}`}</Text> : null}
+      </View>
+    </View>
   );
 }
 
