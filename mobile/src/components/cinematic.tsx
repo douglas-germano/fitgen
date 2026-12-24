@@ -31,14 +31,13 @@ const COVERS = {
   ombros: require('../../assets/images/covers/cover-ombros.jpg'),
   peito: require('../../assets/images/covers/cover-peito.jpg'),
   pernas: require('../../assets/images/covers/cover-pernas.jpg'),
-  // Life outside the gym, for the short sessions and rest days. They reuse gym photos until their own exist:
-  // swap the file here (cover-respirar.jpg, cover-casa.jpg, cover-arlivre.jpg) and nothing else changes.
+  // Life outside the gym, for the short sessions, rest days and outdoor training.
   /** Calm, seated, natural light: breathing. */
-  respirar: require('../../assets/images/covers/cover-mobilidade.jpg'),
+  respirar: require('../../assets/images/covers/cover-respirar.jpg'),
   /** At home on a mat by a window: mobility. */
-  casa: require('../../assets/images/covers/cover-mobilidade.jpg'),
-  /** Outdoors in the morning: waking up, walks. */
-  arlivre: require('../../assets/images/covers/cover-cardio.jpg'),
+  casa: require('../../assets/images/covers/cover-casa.jpg'),
+  /** Outdoors in the morning: waking up, walks, runs. */
+  arlivre: require('../../assets/images/covers/cover-arlivre.jpg'),
 } as const;
 export type CoverName = keyof typeof COVERS;
 
