@@ -232,6 +232,7 @@ function RecordsGroup({ entries, onNew, onEdit }: { entries: MetricEntryRow[]; o
 
 /** Minutes trained this week, change vs last week, Mon–Sun bars and three key numbers (iPhone "Activity Report"). */
 function WeeklyReport({ day, currentWeight }: { day: ReturnType<typeof useDayDashboard>; currentWeight: number | undefined }) {
+  const colors = useColors();
   const history = useWorkoutHistory();
   const now = new Date();
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
@@ -252,21 +253,25 @@ function WeeklyReport({ day, currentWeight }: { day: ReturnType<typeof useDayDas
   const streak = stats?.consistency?.current_streak ?? day.streaks.data?.workout_streak ?? 0;
 
   return (
-    <View style={{ gap: Spacing.four }}>
-      <Panel>
-        <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+    // The rule closes the block, like the ones under each measure, instead of sitting under the page title.
+    <View style={{ gap: Spacing.four, paddingBottom: Spacing.five, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+      {/* The number opens the section, its label right below it. */}
+      <Panel style={{ borderTopWidth: 0, paddingTop: 0 }}>
+        <View style={{ gap: Spacing.one }}>
+          <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <Row style={{ alignItems: 'baseline', gap: 4 }}>
+              <Text font="display" style={{ fontSize: 40, lineHeight: 48, fontWeight: '700' }}>{formatInt(total)}</Text>
+              <Text font="display" muted style={{ fontSize: 15, fontWeight: '500' }}>min</Text>
+            </Row>
+            {change !== undefined && <TrendBadge text={`${Math.round(Math.abs(change))}%`} up={change >= 0} />}
+          </Row>
           <Text muted style={{ fontSize: 12 }}>Minutos de treino na semana</Text>
-          {change !== undefined && <TrendBadge text={`${Math.round(Math.abs(change))}%`} up={change >= 0} />}
-        </Row>
-        <Row style={{ alignItems: 'baseline', gap: 4 }}>
-          <Text font="display" style={{ fontSize: 40, lineHeight: 48, fontWeight: '700' }}>{formatInt(total)}</Text>
-          <Text font="display" muted style={{ fontSize: 15, fontWeight: '500' }}>min</Text>
-        </Row>
+        </View>
         <View style={{ paddingTop: Spacing.two }}>
           <WeekChart values={minutes} selected={(now.getDay() + 6) % 7} />
         </View>
       </Panel>
-      <MetricRow items={[
+      <MetricRow center items={[
         { value: String(done), unit: planned ? `de ${planned}` : undefined, label: 'Treinos' },
         { value: String(streak), unit: streak === 1 ? 'dia' : 'dias', label: 'Sequência' },
         { value: currentWeight !== undefined ? formatDecimal(currentWeight) : '—', unit: 'kg', label: 'Peso atual' },

@@ -167,20 +167,20 @@ export function Panel({ children, style }: { children: ReactNode; style?: StyleP
 
 export type CMetric = { /** Second line under the label (\"meta 150\"). */ note?: string; value: string; unit?: string; label: string; onPress?: () => void };
 
-/** Light numbers side by side with their unit and label, no boxes. */
-export function MetricRow({ items }: { items: CMetric[] }) {
+/** Light numbers side by side with their unit and label, no boxes. `center` centers each one in its column. */
+export function MetricRow({ items, center = false }: { items: CMetric[]; center?: boolean }) {
   return (
     <View style={{ flexDirection: 'row', gap: Spacing.four }}>
       {items.map((item) => (
         <Pressable key={item.label} onPress={item.onPress} disabled={!item.onPress} accessibilityRole={item.onPress ? 'button' : undefined}
           accessibilityLabel={`${item.label}: ${item.value}${item.unit ? ` ${item.unit}` : ''}${item.note ? `, ${item.note}` : ''}`}
-          style={({ pressed }) => ({ flex: 1, minWidth: 0, gap: 2, opacity: pressed ? 0.5 : 1 })}>
+          style={({ pressed }) => ({ flex: 1, minWidth: 0, gap: 2, alignItems: center ? 'center' : undefined, opacity: pressed ? 0.5 : 1 })}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
             <Text font="display" style={{ fontSize: 30, lineHeight: 38, fontVariant: ['tabular-nums'], flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit>{item.value}</Text>
             {item.unit ? <Text muted style={{ fontSize: 13, lineHeight: 18 }} numberOfLines={1}>{item.unit}</Text> : null}
           </View>
-          <Text muted style={{ fontSize: 13, lineHeight: 18 }} numberOfLines={2}>{item.label}</Text>
-          {item.note ? <Text muted style={{ fontSize: 13, lineHeight: 18 }} numberOfLines={1}>{item.note}</Text> : null}
+          <Text muted style={{ fontSize: 13, lineHeight: 18, textAlign: center ? 'center' : undefined }} numberOfLines={2}>{item.label}</Text>
+          {item.note ? <Text muted style={{ fontSize: 13, lineHeight: 18, textAlign: center ? 'center' : undefined }} numberOfLines={1}>{item.note}</Text> : null}
         </Pressable>
       ))}
     </View>
