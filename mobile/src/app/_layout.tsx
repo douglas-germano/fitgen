@@ -151,6 +151,7 @@ function Screens({ inside, needsOnboarding }: { inside: boolean; needsOnboarding
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="community" />
           <Stack.Screen name="hydration" />
+          <Stack.Screen name="pausa/[id]" />
           <Stack.Screen name="coach" />
           <Stack.Screen name="workout/[id]/index" />
           <Stack.Screen name="workout/history" />

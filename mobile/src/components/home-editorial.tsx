@@ -1,21 +1,21 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Award, Droplets, Footprints, Play, Plus, Scale, Sparkles, Target, Utensils, Zap } from 'lucide-react-native';
+import { Droplets, Play, Plus, Sparkles, Target, Utensils } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
+import { CheckIn, openSession, SessionRows, useDaySuggestion } from '@/components/checkin';
 import { coverFor, type CoverName } from '@/components/cinematic';
-import { useTrendRows, type DayDashboard } from '@/components/dashboard-sections';
-import { LightTitle, PhotoAction, PhotoHero, PhotoStory, PlainList, PlainRow, QuietMetrics, SectionTitle, WeekStrip } from '@/components/editorial';
+import { type DayDashboard } from '@/components/dashboard-sections';
+import { PhotoAction, PhotoHero, PhotoStory, PlainList, PlainRow, SectionTitle, WeekStrip } from '@/components/editorial';
 import { MealLogger } from '@/components/meal-logger';
-import { OttoAvatar } from '@/components/otto';
 import { Text } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { useAchievements, useActiveSession, useLogWater, useWorkoutHistory } from '@/hooks/queries';
+import { useActiveSession, useLogWater, useWorkoutHistory } from '@/hooks/queries';
 import { errorMessage } from '@/lib/api';
 import { AppAlert } from '@/lib/feedback';
-import { healthProviderName } from '@/lib/health';
-import { formatInt, formatLiters, isSameDay, nextWorkout, relativeDayLabel, todaysWorkout, weekCells, workoutMinutes, workoutTitle } from '@/lib/workout';
+import { SESSIONS, sessionMinutes } from '@/lib/sessions';
+import { formatLiters, isSameDay, nextWorkout, relativeDayLabel, todaysWorkout, weekCells, workoutMinutes, workoutTitle } from '@/lib/workout';
 import { useColors } from '@/providers/theme';
 import type { WorkoutDay } from '@/types/api';
 
@@ -23,53 +23,65 @@ type HeroState = {
   cover: CoverName;
   title: string;
   meta?: string;
-  /** What Otto says under the photo. */
-  otto: string;
   action?: { title: string; icon?: typeof Play; onPress: () => void };
 };
 
 const goWorkouts = () => router.push('/workouts');
 
-/** Today's workout: loading, no plan, in progress, done, to do or rest day. */
-function useHeroState(d: DayDashboard): HeroState {
+/** Where today stands: the planned workout, whether it is done, and the session left open. */
+function useToday(d: DayDashboard) {
   const active = useActiveSession().data;
   const history = useWorkoutHistory().data;
   const plan = d.plan;
+  const today = todaysWorkout(plan);
+  const done = !!today && (history ?? []).some((s) => !s.from_health && isSameDay(new Date(s.started_at), new Date()));
+  const running = active && plan ? plan.days?.find((day) => day.id === active.workout_day_id) : undefined;
+  return { plan, today, done, running, active, workoutToday: !!today && !done && !running };
+}
 
-  if (d.isLoading) return { cover: 'fullbody', title: ' ', otto: 'Um instante, estou vendo o seu dia.' };
+/** Today's photo: the workout, or the short session Otto suggests after the check-in. */
+function useHeroState(d: DayDashboard): HeroState {
+  const { plan, today, done, running, active, workoutToday } = useToday(d);
+  const suggestion = useDaySuggestion(workoutToday);
+
+  if (d.isLoading) return { cover: 'fullbody', title: ' ' };
   if (!plan) {
     return {
       cover: 'fullbody', title: 'Seu plano começa aqui', meta: 'Leva 1 minuto',
-      otto: 'Me conte seu objetivo e eu monto o seu treino.',
       action: { title: 'Criar meu plano', icon: Sparkles, onPress: goWorkouts },
     };
   }
 
-  const running = active ? plan.days?.find((day) => day.id === active.workout_day_id) : undefined;
   if (running && active) {
     return {
       cover: coverFor(running), title: shortTitle(workoutTitle(running)), meta: `Em andamento há ${Math.max(1, Math.round(active.elapsed_seconds / 60))} min`,
-      otto: 'Seu treino está aberto. Continue de onde parou.',
       action: { title: 'Retomar treino', icon: Play, onPress: () => router.push(`/workout/${plan.id}/play/${running.id}`) },
     };
   }
 
-  const today = todaysWorkout(plan);
+  // The check-in asked for something lighter: the session takes the photo, the workout waits below.
+  if (suggestion?.session && !suggestion.train) {
+    const session = SESSIONS[suggestion.session];
+    return {
+      cover: session.cover, title: session.title, meta: `${sessionMinutes(session)} min · ${session.caption}`,
+      action: { title: 'Começar', icon: Play, onPress: () => openSession(session.id) },
+    };
+  }
+
   if (today) {
-    const done = (history ?? []).some((s) => !s.from_health && isSameDay(new Date(s.started_at), new Date()));
-    if (done) return { cover: coverFor(today), title: shortTitle(workoutTitle(today)), meta: 'Treino concluído', otto: 'Treino feito. Agora é comer bem e descansar.' };
+    if (done) return { cover: coverFor(today), title: shortTitle(workoutTitle(today)), meta: 'Treino concluído' };
     return {
       cover: coverFor(today), title: shortTitle(workoutTitle(today)), meta: dayMeta(today),
-      otto: 'Comece leve e aumente a carga aos poucos.',
       action: { title: 'Começar treino', icon: Play, onPress: () => router.push(`/workout/${plan.id}/play/${today.id}`) },
     };
   }
 
+  // Rest days are part of the plan: a short mobility session instead of nothing.
   const next = nextWorkout(plan);
   return {
-    cover: 'mobilidade', title: 'Hoje é dia de descanso',
+    cover: SESSIONS.mobilidade.cover, title: 'Hoje é dia de descanso',
     meta: next ? `${relativeDayLabel(next.date)}: ${shortTitle(workoutTitle(next.day))}` : undefined,
-    otto: 'Descansar também constrói força.',
+    action: { title: `Mobilidade, ${sessionMinutes(SESSIONS.mobilidade)} min`, icon: Play, onPress: () => openSession('mobilidade') },
   };
 }
 
@@ -83,54 +95,38 @@ export function HomeHero({ d, height }: { d: DayDashboard; height: number }) {
   );
 }
 
+/**
+ * The day in light type: how you are, what you did, light movement and the week.
+ * Goals, calories and medals live one level down (Dieta, Progresso), not on the first screen.
+ */
 export function HomeBody({ d }: { d: DayDashboard }) {
   const colors = useColors();
-  const { otto } = useHeroState(d);
+  const { plan, today, workoutToday } = useToday(d);
+  const suggestion = useDaySuggestion(workoutToday);
   const history = useWorkoutHistory().data;
-  const trends = useTrendRows();
-  const achievements = useAchievements().data;
   const logWater = useLogWater();
   const [mealOpen, setMealOpen] = useState(false);
 
-  const stats = d.dashboard.data;
-  const kcal = stats?.nutrition?.calories ?? d.nutrition.data?.totals?.calories ?? 0;
-  const kcalGoal = stats?.nutrition?.goal;
-  const water = stats?.hydration?.consumed_ml ?? 0;
-  const waterGoal = stats?.hydration?.goal_ml;
-  const protein = d.nutrition.data?.totals?.protein ?? 0;
-  const proteinGoal = d.diet.data?.macro_targets?.protein;
-  const activity = d.activity.data;
+  const water = d.dashboard.data?.hydration?.consumed_ml ?? 0;
+  const meals = d.nutrition.data?.meals?.length ?? 0;
 
   const cells = weekCells(d.plan, (history ?? []).filter((s) => !s.outdoor_type));
-  const planned = cells.filter((c) => c.day).length;
-  const trained = cells.filter((c) => c.done).length;
   const next = nextWorkout(d.plan);
 
   return (
     <>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Otto: ${otto} Conversar com o Otto`} onPress={() => router.push('/coach')}
-        style={({ pressed }) => ({ flexDirection: 'row', gap: Spacing.four, opacity: pressed ? 0.5 : 1 })}>
-        <OttoAvatar size={36} />
-        <View style={{ flex: 1, gap: Spacing.one }}>
-          <LightTitle size={22}>{otto}</LightTitle>
-          <Text muted style={{ fontSize: 14, lineHeight: 20 }}>Conversar com o Otto</Text>
-        </View>
-      </Pressable>
+      <CheckIn workoutToday={workoutToday} onTrain={() => plan && today && router.push(`/workout/${plan.id}/play/${today.id}`)} />
 
       {d.profile.data?.onboarding_completed === false && (
         <PlainRow icon={Target} title="Complete seu perfil" caption="Informe seus objetivos e os dias em que pode treinar." onPress={() => router.push('/onboarding')} />
       )}
 
-      <View style={{ gap: Spacing.five }}>
+      <View style={{ gap: Spacing.two }}>
         <SectionTitle title="Hoje" />
-        <QuietMetrics items={[
-          { value: formatInt(kcal), unit: 'kcal', label: 'Calorias', note: kcalGoal ? `meta ${formatInt(kcalGoal)}` : undefined, progress: kcalGoal ? kcal / kcalGoal : undefined, onPress: () => router.push('/diet') },
-          { value: formatLiters(water, false), unit: 'L', label: 'Água', note: waterGoal ? `meta ${formatLiters(waterGoal, false)}` : undefined, progress: waterGoal ? water / waterGoal : undefined, onPress: () => router.push('/hydration') },
-          { value: formatInt(protein), unit: 'g', label: 'Proteína', note: proteinGoal ? `meta ${formatInt(proteinGoal)}` : undefined, progress: proteinGoal ? protein / proteinGoal : undefined, onPress: () => router.push('/diet') },
-        ]} />
         <PlainList>
-          <PlainRow icon={Utensils} title="Registrar refeição" onPress={() => setMealOpen(true)} trailing={<Plus size={20} color={colors.ink} strokeWidth={1.4} />} />
-          <PlainRow icon={Droplets} title={logWater.isPending ? 'Salvando…' : 'Registrar água'}
+          <PlainRow icon={Utensils} title="Registrar refeição" caption={meals ? `${meals} ${meals === 1 ? 'refeição registrada' : 'refeições registradas'} hoje` : null}
+            onPress={() => setMealOpen(true)} trailing={<Plus size={20} color={colors.ink} strokeWidth={1.4} />} />
+          <PlainRow icon={Droplets} title={logWater.isPending ? 'Salvando…' : 'Registrar água'} caption={water ? `${formatLiters(water)} hoje` : null}
             trailing={<>
               <Text muted style={{ fontSize: 14, lineHeight: 20 }}>250 ml</Text>
               <Plus size={20} color={colors.ink} strokeWidth={1.4} />
@@ -139,27 +135,22 @@ export function HomeBody({ d }: { d: DayDashboard }) {
               onSuccess: () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
               onError: (e) => AppAlert.alert('Não foi possível registrar a água', errorMessage(e)),
             })} />
-          {activity ? <PlainRow icon={Footprints} title="Passos" caption={healthProviderName()} value={formatInt(activity.steps)} /> : null}
-          {activity ? <PlainRow icon={Zap} title="Energia ativa" caption={healthProviderName()} value={`${formatInt(activity.activeKcal)} kcal`} /> : null}
         </PlainList>
       </View>
 
+      <View style={{ gap: Spacing.two }}>
+        <SectionTitle title="Movimento leve" />
+        {/* The session already in the photo is not listed twice. */}
+        <SessionRows exclude={suggestion && !suggestion.train ? suggestion.session : undefined} />
+      </View>
+
       <View style={{ gap: Spacing.five }}>
-        <SectionTitle title={planned ? `${trained} de ${planned} ${planned === 1 ? 'treino' : 'treinos'}` : 'Sua semana'} action="Histórico" onAction={() => router.push('/workout/history')} />
+        <SectionTitle title="Sua semana" action="Histórico" onAction={() => router.push('/workout/history')} />
         <WeekStrip cells={cells} />
         {next ? (
           <PhotoStory cover={coverFor(next.day)} over={relativeDayLabel(next.date)} title={shortTitle(workoutTitle(next.day))}
             meta={dayMeta(next.day)} titleSize={24} style={{ height: 220 }} onPress={goWorkouts} />
         ) : null}
-      </View>
-
-      <View style={{ gap: Spacing.two }}>
-        <SectionTitle title="Sua evolução" action="Ver tudo" onAction={() => router.push('/metrics')} />
-        <PlainList>
-          {trends.length ? trends.map((row) => <PlainRow key={row.title} title={row.title} caption={row.caption} value={row.value} />)
-            : <PlainRow icon={Scale} title="Registre seu peso" caption="Veja como você evolui semana a semana" onPress={() => router.push('/metrics')} />}
-          <PlainRow icon={trends.length ? undefined : Award} title="Medalhas" value={achievements ? String(achievements.filter((a) => a.unlocked).length) : null} onPress={() => router.push('/achievements')} />
-        </PlainList>
       </View>
 
       {mealOpen && <MealLogger visible onClose={() => setMealOpen(false)} />}

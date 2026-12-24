@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { ChevronRight, Trophy } from 'lucide-react-native';
+import { ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -44,34 +44,32 @@ export function SuggestedPeople({ title = 'Sugestões para seguir' }: { title?: 
   </View>;
 }
 
-const ordinal = (n: number) => `${n}º`;
-
-/** "Você está em 2º no Turma esta semana": the best position among my clubs with other people. */
-export function WeeklyRankCard() {
+/**
+ * "3 pessoas do Turma treinaram hoje": presence in my clubs, not a position in a ranking.
+ * Picks the club with the most people training today, then the most workouts this week.
+ */
+export function ClubPresenceCard() {
   const Colors = useColors();
   const groups = useGroups();
-  const ranked = (groups.data ?? []).filter((g) => g.my_rank && g.member_count > 1).sort((a, b) => (a.my_rank ?? 99) - (b.my_rank ?? 99));
-  const g = ranked[0];
-  if (!g?.my_rank) return null;
-  const first = g.my_rank === 1;
-  return <Pressable onPress={() => router.push(`/community/group/${g.id}/members`)} accessibilityRole="button"
-    accessibilityLabel={`Você está em ${ordinal(g.my_rank)} lugar no clube ${g.name} esta semana. Ver ranking`}
+  const clubs = (groups.data ?? []).filter((g) => g.member_count > 1)
+    .sort((a, b) => (b.trained_today ?? 0) - (a.trained_today ?? 0) || (b.week_workouts ?? 0) - (a.week_workouts ?? 0));
+  const g = clubs[0];
+  if (!g) return null;
+  const today = g.trained_today ?? 0;
+  const week = g.week_workouts ?? 0;
+  const line = today
+    ? `${today} ${today === 1 ? 'pessoa' : 'pessoas'} do ${g.name} ${today === 1 ? 'treinou' : 'treinaram'} hoje`
+    : week ? `O ${g.name} fez ${week} ${week === 1 ? 'treino' : 'treinos'} esta semana` : `O ${g.name} está esperando você`;
+  const caption = today ? 'Treine junto com a sua turma' : week ? 'Cada treino seu conta para o clube' : 'Seja a primeira pessoa a treinar hoje';
+  return <Pressable onPress={() => router.push(`/community/group/${g.id}`)} accessibilityRole="button"
+    accessibilityLabel={`${line}. ${caption}. Abrir o clube`}
     style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.four,
       borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.line, opacity: pressed ? 0.5 : 1 })}>
-    <View>
-      <GroupAvatar group={g} size={44} />
-      <View style={{ position: 'absolute', right: -6, bottom: -6, minWidth: 26, height: 26, paddingHorizontal: 4, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.volt, borderWidth: 2, borderColor: Colors.surface }}>
-        <Text style={{ fontSize: 11, fontWeight: '800' }} color={Colors.onVolt}>{ordinal(g.my_rank)}</Text>
-      </View>
-    </View>
+    <GroupAvatar group={g} size={44} />
     <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-      <Text style={{ fontSize: 18, lineHeight: 24, fontWeight: '400' }} numberOfLines={1}>
-        {first ? `Você lidera o ${g.name}!` : `Você está em ${ordinal(g.my_rank)} no ${g.name}`}
-      </Text>
-      <Text muted style={{ fontSize: 13 }} numberOfLines={1}>
-        Ranking da semana · {g.week_workouts ?? 0} {g.week_workouts === 1 ? 'treino' : 'treinos'} no clube
-      </Text>
+      <Text style={{ fontSize: 18, lineHeight: 24, fontWeight: '300' }} numberOfLines={2}>{line}</Text>
+      <Text muted style={{ fontSize: 13 }} numberOfLines={1}>{caption}</Text>
     </View>
-    {first ? <Trophy size={20} color={Colors.volt} /> : <ChevronRight size={18} color={Colors.inkMuted} />}
+    <ChevronRight size={18} color={Colors.inkMuted} strokeWidth={1.4} />
   </Pressable>;
 }

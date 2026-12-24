@@ -98,7 +98,7 @@ def _validated(data, partial=False):
 @groups_bp.route('/groups', methods=['GET'])
 @jwt_required()
 def list_groups():
-    """My groups with my position in this week's ranking."""
+    """My groups with my position in this week's ranking and who trained today."""
     uid = me()
     scope = request.args.get('scope', 'mine')
     if scope == 'public':
@@ -118,12 +118,16 @@ def list_groups():
         return fail('Escopo inválido.')
     groups = CommunityGroup.query.join(GroupMember).filter(GroupMember.user_id == uid).order_by(CommunityGroup.created_at.desc()).all()
     result = []
+    blocked = graph.blocked_ids(uid)
     for g in groups:
-        ranking = metrics.weekly_ranking([m.user_id for m in g.members if m.user_id not in graph.blocked_ids(uid)])
+        ids = [m.user_id for m in g.members if m.user_id not in blocked]
+        ranking = metrics.weekly_ranking(ids)
         position = next((i + 1 for i, r in enumerate(ranking) if r['user_id'] == uid), None)
         result.append(serializers.group(g, uid, {
             'my_rank': position,
             'week_workouts': sum(r['workouts'] for r in ranking),
+            # Members other than me who trained today: the app's "presence" line.
+            'trained_today': metrics.trained_today([i for i in ids if i != uid]),
         }))
     return jsonify(result), 200
 

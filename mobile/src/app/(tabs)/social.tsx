@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionMenu, MessagesButton, OTTO_CLEARANCE } from '@/components/action-menu';
 import { GroupAvatar } from '@/components/group-photo';
 import { CommunityFeed } from '@/components/community-feed';
-import { SuggestedPeople, WeeklyRankCard } from '@/components/community-discovery';
+import { ClubPresenceCard, SuggestedPeople } from '@/components/community-discovery';
 import { ChallengeSection, openProfile } from '@/components/community';
 import { Group, GroupRow, MediaRow, SCREEN_COLUMN } from '@/components/grouped';
 import { Avatar, Button, HeaderButton, Page, Row, Segmented, Text, TopBar } from '@/components/ui';
@@ -57,7 +57,7 @@ export default function SocialScreen() {
       contentStyle={{ ...SCREEN_COLUMN, paddingBottom: OTTO_CLEARANCE }}>
       <Segmented options={TABS} value={tab} onChange={setTab} />
 
-      {tab === 'feed' && <WeeklyRankCard />}
+      {tab === 'feed' && <ClubPresenceCard />}
       {tab === 'feed' && (feedKind === 'home' || friends.data?.friends.length === 0) && <SuggestedPeople />}
       {tab === 'feed' && <CommunityFeed key={feedKind} scope={{ scope: feedKind }} />}
       {tab === 'clubs' && <>

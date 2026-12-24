@@ -116,6 +116,16 @@ def weekly_ranking(user_ids, today=None):
     return rows
 
 
+def trained_today(user_ids, today=None):
+    """How many of `user_ids` completed a workout today and share their workouts: the club's presence, not a ranking."""
+    user_ids = list(user_ids)
+    if not user_ids:
+        return 0
+    today = today or get_today_cuiaba()
+    from app.modules.community.application.graph import settings_for
+    return sum(1 for uid in _workouts(user_ids, *window(today, today)) if settings_for(uid).share_workouts)
+
+
 def last_active(user_ids):
     """{user_id: datetime of the last completed workout}."""
     rows = db.session.query(WorkoutSession.user_id, func.max(WorkoutSession.completed_at)).filter(

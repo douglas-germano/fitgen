@@ -317,6 +317,8 @@ export interface CommunityGroup {
   created_at: string;
   my_rank?: number | null;
   week_workouts?: number;
+  /** Other members who completed a workout today (servers before 2026-12-23 leave it out). */
+  trained_today?: number;
   /** Public listing only: how many people I follow are members. */
   followed_members?: number;
   /** Created by the FitGen team. */

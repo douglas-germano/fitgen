@@ -12,6 +12,8 @@ import { SCREEN_COLUMN } from '@/components/grouped';
 import { dayMeta, shortTitle } from '@/components/home-editorial';
 import { BelowMonth, MonthCalendar, MonthTitle, useMonthPull } from '@/components/month-pull';
 import { BUBBLE_CLEARANCE, OttoBubble } from '@/components/action-menu';
+import { openSession, SessionRows } from '@/components/checkin';
+import { SESSIONS, sessionMinutes } from '@/lib/sessions';
 import { Control, Spacing } from '@/constants/theme';
 import { useActiveSession, useActiveWorkoutPlan, useGenerateWorkout, useRecentRecords, useStreaks, useWorkoutHistory } from '@/hooks/queries';
 import { errorMessage, isPremiumRequired } from '@/lib/api';
@@ -142,9 +144,13 @@ export default function WorkoutsScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToInterval={cardWidth + Spacing.three}
             style={{ marginHorizontal: -Spacing.five }} contentContainerStyle={{ paddingHorizontal: Spacing.five, gap: Spacing.three }}>
             {!today && (
-              <PhotoStory cover="mobilidade" over="Hoje" title="Dia de descanso" style={cardStyle}
+              // Rest is part of the plan: a short mobility session, with the workout still one tap away.
+              <PhotoStory cover={SESSIONS.mobilidade.cover} over="Hoje" title="Dia de descanso" style={cardStyle}
                 meta={next ? `Próximo treino: ${relativeDayLabel(next.date).toLowerCase()}` : 'Aproveite para recuperar.'}>
-                <PhotoButton title="Treinar mesmo assim" onPress={() => setPickerOpen(true)} />
+                <View style={{ gap: Spacing.three }}>
+                  <PhotoAction icon={Play} title={`Mobilidade, ${sessionMinutes(SESSIONS.mobilidade)} min`} onPress={() => openSession('mobilidade')} />
+                  <PhotoButton title="Treinar mesmo assim" onPress={() => setPickerOpen(true)} />
+                </View>
               </PhotoStory>
             )}
             {upcoming.map((day) => {
@@ -177,9 +183,14 @@ export default function WorkoutsScreen() {
         ]} />
       ) : null}
 
+      <View style={{ gap: Spacing.two }}>
+        <SectionTitle title="Movimento leve" />
+        <SessionRows />
+      </View>
+
       <View style={{ gap: Spacing.three }}>
         <SectionTitle title="Ao ar livre" action="Percursos" onAction={() => router.push('/outdoor/history')} />
-        <PhotoStory cover="cardio" title="Corrida, caminhada ou pedal" meta="Grave seu percurso com GPS" titleSize={24} style={{ height: 220 }} onPress={() => router.push('/outdoor')} />
+        <PhotoStory cover="arlivre" title="Corrida, caminhada ou pedal" meta="Grave seu percurso com GPS" titleSize={24} style={{ height: 220 }} onPress={() => router.push('/outdoor')} />
       </View>
 
       {records.length ? (

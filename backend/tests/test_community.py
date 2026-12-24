@@ -297,6 +297,27 @@ class CommunityTests(unittest.TestCase):
         self.request('/settings', method='put', json={'share_workouts': True})
         self.assertEqual(metrics.weekly_ranking([uid])[0]['workouts'], 1)
 
+    def test_groups_list_counts_other_members_who_trained_today(self):
+        from app.modules.training.domain.models import WorkoutSession, WorkoutPlan, WorkoutDay
+        from app.shared.utils.timezone import now_cuiaba
+        g = self.group()
+        self.assertLess(self.join(g, 1).status_code, 300)
+        self.assertLess(self.join(g, 2).status_code, 300)
+        plan = WorkoutPlan(user_id=self.users[0].id, name='Treino')
+        db.session.add(plan); db.session.flush()
+        day = WorkoutDay(workout_plan_id=plan.id, user_id=self.users[0].id, name='A', day_of_week='monday')
+        db.session.add(day); db.session.flush()
+        done = lambda user, at: WorkoutSession(user_id=self.users[user].id, workout_day_id=day.id, status='completed', completed_at=at, total_duration_seconds=1200)
+        db.session.add_all([done(user, now_cuiaba()) for user in (0, 1, 2)])
+        # Yesterday does not count.
+        db.session.add(done(1, now_cuiaba() - timedelta(days=1)))
+        db.session.commit()
+        mine = lambda: next(x for x in self.request('/groups').json if x['id'] == g['id'])
+        # Me excluded: members 1 and 2.
+        self.assertEqual(mine()['trained_today'], 2)
+        self.request('/settings', 2, method='put', json={'share_workouts': False})
+        self.assertEqual(mine()['trained_today'], 1)
+
     def test_reward_failure_does_not_commit_completion(self):
         g = self.group()
         res = self.request('/challenges', method='post', json={'title': 'Um treino', 'metric': 'workouts', 'target': 1, 'duration_days': 7, 'group_id': g['id']})

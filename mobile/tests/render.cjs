@@ -111,6 +111,9 @@ const stubs = {
   'react-native-webview':{WebView:()=>null},
   '@tanstack/react-query': {useQueryClient:()=>({refetchQueries:async()=>{}}),useMutation:mutation,useQueries:({queries})=>queries.map(()=>query(undefined)),useQuery:options=>{
     const key = options?.queryKey?.[0];
+    // Check-in answered on content pages (the suggestion path), unanswered elsewhere (the question).
+    if (key === 'checkin') return query(mode === 'content' ? 'cansado' : null);
+    if (key === 'sessions-done') return query(mode === 'content' ? ['respiracao'] : []);
     if (key === 'metric-entries') return query([{ id: 'entry', recorded_at: now, weight_kg: 80, body_fat_percentage: null, muscle_mass_kg: null, waist_cm: null, notes: null }]);
     if (key === 'dm') return query({ messages: [], thread: { id: 'plan', other: { id: 'sender', name: 'Pessoa teste' }, can_send: true } }[options.queryKey[1]] ?? null);
     if (key === 'referrals') {
@@ -130,6 +133,9 @@ function load(file) {
   const code = ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
   const req=(id)=>{
     if (/\.(ttf|otf)$/.test(id)) return id;
+    if (id === 'expo-router' && file.endsWith('/app/pausa/[id].tsx')) return {
+      ...stubs[id], useLocalSearchParams: () => ({ id: mode === 'empty' ? 'respiracao' : 'mobilidade' }),
+    };
     if (id === 'expo-router' && file.endsWith('/app/exercises/[id].tsx')) return {
       ...stubs[id], useLocalSearchParams: () => ({ id: libraryExercise.id }),
     };
