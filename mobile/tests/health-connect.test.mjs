@@ -56,7 +56,7 @@ test('a sync with no read permission fails instead of reporting an empty import'
 
 test('missing Health Connect sends the user to the Play Store', async () => {
   const { exports, opened } = setup({ sdk: 1 });
-  await assert.rejects(exports.connect(), /Instale o Health Connect/);
+  await assert.rejects(exports.connect(), /Instale o app Conexão Saúde/);
   assert.match(opened[0], /com\.google\.android\.apps\.healthdata/);
 });
 

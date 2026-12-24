@@ -63,15 +63,14 @@ const pushedRoutes = [];
 let bellsChecked = 0;
 const scrollViews = [];
 const notificationButtons = [];
-const exerciseThumbnails = [];
+/** Every pressable of the page being rendered. */
+const pressables = [];
 const exerciseAddButtons = [];
 const dismissedRoutes = [];
 let outdoorStartButton;
-let latestOutdoorButton;
 let catalogList;
 let exerciseSheet;
 let exerciseRouteParams;
-let workoutActions;
 const stubs = {
   expo: { requireOptionalNativeModule: () => null },
   'react-native': { ...RN, FlatList: (props) => {
@@ -79,10 +78,9 @@ const stubs = {
     return React.createElement(RN.FlatList, props);
   }, ScrollView: (props) => { scrollViews.push(props); return React.createElement(RN.ScrollView, props); }, useColorScheme: () => theme, Pressable: (props) => {
     if (props.accessibilityHint === 'Abre a tela de notificações') notificationButtons.push(props);
-    if (props.accessibilityLabel?.startsWith('Ver execução de')) exerciseThumbnails.push(props);
+    pressables.push(props);
     if (props.accessibilityLabel?.toLowerCase() === 'adicionar exercício') exerciseAddButtons.push(props);
-    if (props.accessibilityLabel === 'Iniciar atividade') outdoorStartButton = props;
-    if (props.accessibilityHint === 'Abre o resumo com o trajeto') latestOutdoorButton = props;
+    if (props.accessibilityLabel?.startsWith('Corrida, caminhada ou pedal')) outdoorStartButton = props;
     return React.createElement(RN.Pressable, props);
   } },
   'react-native-reanimated': { __esModule:true, default:{ View:RN.View }, FadeIn:chain, FadeInDown:chain, interpolate:()=>0, withSpring:()=>0, useAnimatedReaction:()=>{}, useReducedMotion:()=>false, useSharedValue:(value)=>({value,get(){return this.value},set(next){this.value=next}}), useAnimatedRef:()=>React.useRef(null), useAnimatedStyle:()=>({}), withTiming:()=>0,withRepeat:()=>0,withDelay:()=>0,Easing:{out:()=>0,quad:0} },
@@ -96,6 +94,7 @@ const stubs = {
   'expo-blur':{BlurView:({children})=>React.createElement('div',null,children)},
   'expo-image':{Image:({accessibilityLabel,source})=>React.createElement('img',{alt:accessibilityLabel,src:typeof source === 'string' ? source : source?.uri})},
   'expo-keep-awake':{useKeepAwake(){}},
+  'expo-clipboard': {},
   'expo-crypto': {},
   'expo-location': { Accuracy: { High: 4 } },
   'expo-task-manager': { defineTask() {} },
@@ -110,15 +109,18 @@ const stubs = {
   'expo-constants':{__esModule:true,default:{expoConfig:{version:'1.0.0'}}},
   'expo-apple-authentication':{ isAvailableAsync:async()=>false, AppleAuthenticationButton:()=>null, AppleAuthenticationButtonType:{}, AppleAuthenticationButtonStyle:{}, AppleAuthenticationScope:{} },
   '@react-native-google-signin/google-signin':{ GoogleSignin:{ configure(){} }, isCancelledResponse:()=>false, isErrorWithCode:()=>false, statusCodes:{} },
-  '@tanstack/react-query': {useQueryClient:()=>({refetchQueries:async()=>{}}),useQuery:options=>{
+  'react-native-webview':{WebView:()=>null},
+  '@tanstack/react-query': {useQueryClient:()=>({refetchQueries:async()=>{}}),useMutation:mutation,useQueries:({queries})=>queries.map(()=>query(undefined)),useQuery:options=>{
     const key = options?.queryKey?.[0];
+    if (key === 'metric-entries') return query([{ id: 'entry', recorded_at: now, weight_kg: 80, body_fat_percentage: null, muscle_mass_kg: null, waist_cm: null, notes: null }]);
+    if (key === 'dm') return query({ messages: [], thread: { id: 'plan', other: { id: 'sender', name: 'Pessoa teste' }, can_send: true } }[options.queryKey[1]] ?? null);
     if (key === 'referrals') {
       return query(options.queryKey[1] === 'friends'
         ? { code: 'AMIGO', progress: 2, earned_days: 30 }
         : { code: 'PARCEIRO', signups: 3, qualified: 1, commissions: [], pages: 1, enabled: true });
     }
     if (key === 'nutrition-history' && mode === 'empty') return { ...query(undefined), data: { data: [] } };
-    return query(key === 'outdoor-detail' ? { record: outdoorDetail, pending: false } : key === 'outdoor-route' ? outdoor.route : key === 'recent-records' ? [{ exercise_library_id: 'lib', name: 'Supino', weight_kg: 32, previous_kg: 30, achieved_at: now }] : key === 'health-summary-weight' ? [] : {data:[],summary:{avg_calories:0}});
+    return query(key === 'outdoor-detail' ? { record: outdoorDetail, pending: false } : key === 'outdoor-route' ? outdoor.route : key === 'recent-records' ? [{ exercise_library_id: 'lib', name: 'Supino', weight_kg: 32, previous_kg: 30, achieved_at: now }] : key === 'health-summary-weight' || key === 'progress-photos' ? [] : {data:[],summary:{avg_calories:0}});
   }},
 };
 let cache;
@@ -129,16 +131,6 @@ function load(file) {
   const code = ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
   const req=(id)=>{
     if (/\.(ttf|otf)$/.test(id)) return id;
-    if (id === '@/components/action-menu' && file.endsWith('/app/(tabs)/workouts.tsx')) {
-      const actionMenu = load(path.join(root, 'components/action-menu.tsx'));
-      return {
-        ...actionMenu,
-        ActionMenu: (props) => {
-          workoutActions = props;
-          return React.createElement(actionMenu.ActionMenu, props);
-        },
-      };
-    }
     if (id === 'expo-router' && file.endsWith('/app/exercises/[id].tsx')) return {
       ...stubs[id], useLocalSearchParams: () => ({ id: libraryExercise.id }),
     };
@@ -176,6 +168,7 @@ function load(file) {
 }
 function files(dir) {return fs.readdirSync(dir,{withFileTypes:true}).flatMap((f)=>f.isDirectory()?files(path.join(dir,f.name)):[path.join(dir,f.name)]);}
 let count=0;
+const failures=[];
 const pages=files(path.join(root,'app')).filter((f)=>f.endsWith('.tsx')&&!/_layout(?:\.[^.]+)?\.tsx$/.test(f));
 const oldWarn=console.warn;console.warn=()=>{};
 try {
@@ -186,65 +179,57 @@ try {
       try {
         const { AppThemeProvider } = load(path.join(root, 'providers/theme.tsx'));
         notificationButtons.length = 0;
-        exerciseThumbnails.length = 0;
+        pressables.length = 0;
         scrollViews.length = 0;
-        workoutActions = undefined;
         outdoorStartButton = undefined;
-        latestOutdoorButton = undefined;
         const result=renderToStaticMarkup(React.createElement(AppThemeProvider, null, React.createElement(load(file).default)));
         assert.ok(result.length>0);
         if (mode === 'empty' && file.endsWith('/app/nutrition-history.tsx')) {
           assert.ok(result.includes('Nenhuma refeição registrada neste período.'));
         }
         if (mode === 'content' && file.endsWith('/app/(tabs)/metrics.tsx')) {
-          for (const text of ['Peso', 'Gordura', 'Músculo', 'Evolução de peso', 'Registros de peso', 'Hoje', 'Esta semana', 'Minhas medalhas', 'Resumo semanal']) {
+          for (const text of ['Progresso', 'Medidas', 'Peso', 'Gordura', 'Músculo', 'Meta de peso', 'Fotos de progresso', 'Indicadores', 'Registros']) {
             assert.ok(result.includes(text), `Missing metrics content: ${text}`);
           }
         }
         if (mode === 'content' && file.endsWith('/app/profile.tsx')) {
-          for (const text of ['Sua semana', 'Minhas medalhas', 'Minhas atividades', 'Medidas', 'Seus dados', 'Conta e preferências', 'Outros', 'Versão:']) {
+          for (const text of ['Conta e preferências', 'Minhas conquistas', 'Minhas atividades', 'Outros', 'FitGen 1.0.0']) {
             assert.ok(result.includes(text), `Missing web profile content: ${text}`);
           }
         }
+        if (mode === 'empty' && file.endsWith('/app/coach.tsx')) assert.ok(result.includes('Como posso te ajudar hoje?'));
         if (mode === 'content' && file.endsWith('/app/coach.tsx')) {
-          assert.ok(result.includes('Como posso te ajudar hoje?'));
-          assert.ok(result.includes('Qual é o treino de hoje?') && result.includes(profilePhoto));
+          assert.ok(result.includes('Qual é o treino de hoje?') && result.includes('Vamos treinar!'));
         }
         if (['empty', 'content'].includes(mode) && file.endsWith('/app/(tabs)/workouts.tsx')) {
-          const title = 'Atividade ao ar livre';
-          assert.ok(result.includes('Ações de treino'));
-          assert.ok(!result.includes(title));
-          for (const text of ['Atividades ao ar livre', 'Corrida, caminhada e pedal com GPS', 'Iniciar atividade']) {
-            assert.ok(result.includes(text));
+          for (const text of ['Ao ar livre', 'Percursos', 'Grave seu percurso com GPS', 'Biblioteca de exercícios']) {
+            assert.ok(result.includes(text), `Missing workouts content: ${text}`);
           }
           outdoorStartButton.onPress();
           assert.equal(pushedRoutes.pop(), '/outdoor');
           if (mode === 'content') {
             assert.ok(result.includes('Escolher outro treino'));
-            const todayCardIndex = result.indexOf('Treino de hoje');
-            assert.ok(todayCardIndex >= 0 && todayCardIndex < result.indexOf('Atividades ao ar livre'));
-            assert.ok(result.includes('Último pedal') && result.includes('4,00 km'));
-            latestOutdoorButton.onPress();
-            assert.deepEqual(pushedRoutes.pop(), { pathname: '/outdoor/[id]', params: { id: bike.id } });
+            const todayIndex = result.indexOf('Hoje. Treino A');
+            assert.ok(todayIndex >= 0 && todayIndex < result.indexOf('Ao ar livre'), "today's workout comes first");
+            assert.ok(result.includes('Mostrar o mês inteiro'));
+            const today = new Date();
+            const days = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+            const cells = result.match(/aria-label="[^"]*(?:sem treino|treino planejado|treino feito)[^"]*"/g);
+            assert.ok(cells.length >= days && cells.length % 7 === 0, 'the calendar has every week of the month');
+            assert.equal(cells.filter((cell) => cell.includes('treino feito, hoje')).length, 1);
           } else {
-            assert.equal(latestOutdoorButton, undefined);
+            assert.ok(result.includes('Gerar plano com IA') && !result.includes('Mostrar o mês inteiro'));
           }
-          assert.equal(workoutActions.visible, false);
-          const outdoorAction = workoutActions.items.find((item) => item.key === 'outdoor');
-          assert.equal(outdoorAction?.title, title);
-          assert.ok(outdoorAction.caption.includes('pedal'));
-          outdoorAction.onPress();
-          assert.equal(pushedRoutes.pop(), '/outdoor');
         }
         if (mode === 'content' && file.endsWith('/app/workout/history.tsx')) {
           for (const text of ['Treino A', 'Corrida ao ar livre', '1,20 km', 'Pedal ao ar livre', '4,00 km']) assert.ok(result.includes(text));
         }
         if (mode === 'content' && file.endsWith('/app/outdoor/[id].tsx')) {
-          for (const text of ['Trajeto GPS', '1,20 km', '96 kcal', '8:20 /km', 'Compartilhar atividade']) assert.ok(result.includes(text));
+          for (const text of ['Trajeto GPS', '1,20', 'Calorias: 96 kcal', 'Ritmo médio: 8:20 /km', 'Compartilhar atividade']) assert.ok(result.includes(text));
           outdoorDetail = bike;
           const bikeResult = renderToStaticMarkup(React.createElement(AppThemeProvider, null, React.createElement(load(file).default)));
           outdoorDetail = outdoor;
-          for (const text of ['Pedal ao ar livre', '4,00 km', '120 kcal', '24 km/h']) assert.ok(bikeResult.includes(text));
+          for (const text of ['Pedal', '4,00', '120 kcal', '24 km/h']) assert.ok(bikeResult.includes(text));
           assert.ok(!bikeResult.includes('Ritmo médio'));
         }
         if (mode === 'content' && file.endsWith('/app/outdoor/index.tsx')) {
@@ -267,8 +252,10 @@ try {
           assert.ok(locked.includes('Histórico Premium') && !locked.includes('15 kg'));
         }
         if (mode === 'content' && file.endsWith('/app/workout/[id]/index.tsx')) {
-          assert.equal(exerciseThumbnails.length, 1);
-          exerciseThumbnails[0].onPress();
+          const rows = [...pressables].filter(({ children }) => typeof children !== 'function'
+            && renderToStaticMarkup(React.createElement(AppThemeProvider, null, children)).includes('1. Prancha Frontal'));
+          assert.equal(rows.length, 1);
+          rows[0].onPress();
           assert.deepEqual(pushedRoutes.at(-1), { pathname: '/exercises/[id]', params: { id: 'prancha' } });
         }
         if (mode === 'content' && ['/(tabs)/social.tsx', '/community/group/[id].tsx', '/community/user/[id].tsx'].some(p => file.endsWith(p))) {
@@ -284,14 +271,13 @@ try {
         }
 
         const { LightColors, DarkColors } = load(path.join(root, 'constants/theme.ts'));
-        const palette = theme === 'dark' ? DarkColors : LightColors;
+        // The welcome screen sits on a full-screen photo and stays dark in both themes.
+        const palette = theme === 'dark' || file.endsWith('/app/welcome.tsx') ? DarkColors : LightColors;
         const rgb = (hex) => `rgba(${[1,3,5].map((i) => parseInt(hex.slice(i,i+2),16)).join(',')},1.00)`;
         if (mode === 'content') assert.ok(result.includes(`color:${rgb(palette.ink)}`), `${theme}: page has themed text`);
         if (mode === 'content' && file.endsWith('/app/referrals.tsx')) {
-          assert.ok(result.includes('30 dias Premium conquistados') && result.includes('FitGen Parceiros'), 'referrals show earned days and approved partner dashboard');
-          for (const program of ['Indique e Ganhe', 'FitGen Parceiros']) {
-            assert.ok(result.includes(`Copiar link do ${program}`), `${program} has its own copy button on web`);
-          }
+          assert.ok(result.includes('AMIGO') && result.includes('2/3') && result.includes('Dias ganhos') && result.includes('FitGen Parceiros'), 'referrals show the code, progress and partner dashboard');
+          assert.ok(result.includes('Copiar código') && result.includes('Convidar amigos'));
         }
         if (mode === 'content' && file.endsWith('/app/notifications.tsx')) assert.ok(result.includes('Aceitar') && result.includes('Recusar'), 'pending follow request has both actions');
         if (mode === 'content' && file.endsWith('/app/community/people.tsx')) assert.ok(!result.includes('Código do amigo') && !result.includes('Seu código'), 'follow flow does not ask for a friend code');
@@ -305,10 +291,11 @@ try {
         bellsChecked += notificationButtons.length;
         count++;
       }
-      catch(error) {throw new Error(`${theme}/${mode}: ${path.relative(root,file)}: ${error.stack}`);}
+      catch(error) {failures.push(`${theme}/${mode}: ${path.relative(root,file)}: ${error.stack.split('\n').slice(0,6).join('\n')}`);}
     }
   }
   }
+  assert.equal(failures.length, 0, `${failures.length} pages failed:\n\n${failures.join('\n\n')}`);
   for (theme of ['light', 'dark']) {
     mode = 'content'; cache = new Map();
     const { onboardingSteps } = load(path.join(root, 'lib/onboarding.ts'));
@@ -362,7 +349,7 @@ try {
     const catalog = pushedRoutes.pop();
     assert.deepEqual(catalog, { pathname: '/exercises', params: { workoutId: plan.id, workoutDay: plan.days[0].id, source } });
     exerciseRouteParams = catalog.params;
-    assert.ok(renderPickerRoute('exercises/index.tsx').includes('Selecionar exercício'));
+    assert.ok(renderPickerRoute('exercises/index.tsx').includes('Adicionar exercício'));
     catalogList.renderItem({ item: libraryExercise }).props.children.props.onPress();
     const returned = dismissedRoutes.pop();
     assert.equal(returned.pathname, pathname);

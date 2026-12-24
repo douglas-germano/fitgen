@@ -80,7 +80,7 @@ test('system preference follows changes while an explicit preference stays fixed
   assert.equal(app.render().scheme, 'light');
   await app.render().setPreference('system');
   assert.equal(app.render().scheme, 'dark');
-  assert.equal(app.overrides.at(-1), 'auto');
+  assert.equal(app.overrides.at(-1), 'unspecified');
 });
 
 test('invalid or unavailable storage falls back to system and does not block startup', async () => {
