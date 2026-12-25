@@ -20,10 +20,10 @@ const ON_PHOTO_MUTED = DarkColors.inkBody;
 
 // ---------- Type ----------
 
-export function LightTitle({ children, size = 34, color, lines }: { children: ReactNode; size?: number; color?: string; lines?: number }) {
+export function LightTitle({ children, size = 34, color, lines, center = false }: { children: ReactNode; size?: number; color?: string; lines?: number; center?: boolean }) {
   return (
     <Text accessibilityRole="header" color={color} numberOfLines={lines}
-      style={{ fontSize: size, lineHeight: Math.round(size * 1.14), fontWeight: '300', letterSpacing: -size * 0.025 }}>{children}</Text>
+      style={{ fontSize: size, lineHeight: Math.round(size * 1.14), fontWeight: '300', letterSpacing: -size * 0.025, textAlign: center ? 'center' : undefined }}>{children}</Text>
   );
 }
 

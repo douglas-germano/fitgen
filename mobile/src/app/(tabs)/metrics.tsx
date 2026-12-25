@@ -329,7 +329,7 @@ function MetricsSheet({ sheet: mode, latestWeight, onClose }: { sheet: Sheet; la
   );
 
   return (
-    <Dialog ref={ref} sheet sheetSize="registration" visible onClose={onClose} title={editing ? 'Editar registro' : 'Registrar medidas'}
+    <Dialog ref={ref} sheetSize="registration" visible onClose={onClose} title={editing ? 'Editar registro' : 'Registrar medidas'}
       footer={<Button size="lg" title={busy ? 'Salvando…' : 'Salvar'} onPress={submit} loading={logMetrics.isPending || update.isPending} disabled={busy} />}>
       <Text muted style={{ fontSize: 13 }}>Obrigatório</Text>
       <Group>{field('weight', 'Peso', 'kg')}</Group>

@@ -141,7 +141,6 @@ export function SetsSheet({
   return (
     <Dialog
       ref={sheet}
-      sheet
       sheetSize="registration"
       visible
       onClose={onClose}

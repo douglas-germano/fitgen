@@ -1,10 +1,11 @@
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
-import { ArrowLeftRight, Camera, ChevronDown, Lock, MoveHorizontal, PersonStanding, Plus, Sun, Trash2, X } from 'lucide-react-native';
+import { ArrowLeftRight, Camera, ChevronDown, Image as ImageIcon, Lock, MoveHorizontal, PersonStanding, Plus, Sun, Trash2, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, PanResponder, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ActionMenu } from '@/components/action-menu';
 import { Panel } from '@/components/cinematic';
 import { PhotoStory } from '@/components/editorial';
 import { SCREEN_COLUMN } from '@/components/grouped';
@@ -42,7 +43,6 @@ export default function ProgressPhotosScreen() {
   const now = ofPose.find((p) => p.id === nowId) ?? ofPose.at(-1);
 
   const pick = async (source: 'camera' | 'library') => {
-    setAddOpen(false);
     try {
       const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.7 };
       if (source === 'camera') {
@@ -153,21 +153,19 @@ export default function ProgressPhotosScreen() {
         </View>
       )}
 
-      {addOpen && (
-        <Dialog visible sheet title="Adicionar foto" onClose={() => setAddOpen(false)}>
-          <ListItem icon={Camera} title="Tirar foto" onPress={() => void pick('camera')} />
-          <ListItem icon={Plus} iconTone="chip" title="Escolher da galeria" onPress={() => void pick('library')} />
-        </Dialog>
-      )}
+      <ActionMenu visible={addOpen} title="Adicionar foto" onClose={() => setAddOpen(false)} items={[
+        { key: 'camera', icon: Camera, title: 'Tirar foto', onPress: () => void pick('camera') },
+        { key: 'library', icon: ImageIcon, title: 'Escolher da galeria', onPress: () => void pick('library') },
+      ]} />
       {pending && (
-        <Dialog visible sheet title="Qual é a pose desta foto?" onClose={() => setPending(null)}>
+        <Dialog visible title="Qual é a pose desta foto?" onClose={() => setPending(null)}>
           {[pose, ...POSES.map((p) => p.value).filter((p) => p !== pose)].map((p) => (
             <ListItem key={p} icon={PersonStanding} iconTone={p === pose ? 'volt' : 'chip'} title={poseLabel(p)} onPress={() => send(p)} />
           ))}
         </Dialog>
       )}
       {picking && (
-        <Dialog visible sheet title={picking === 'before' ? 'Antes' : 'Agora'} onClose={() => setPicking(null)}>
+        <Dialog visible title={picking === 'before' ? 'Antes' : 'Agora'} onClose={() => setPicking(null)}>
           {[...ofPose].reverse().map((p) => (
             <ListItem key={p.id} title={formatDayMonth(p.taken_at)} onPress={() => { if (picking === 'before') setBeforeId(p.id); else setNowId(p.id); setPicking(null); }}
               leading={<Image source={p.url ?? undefined} contentFit="cover" style={{ width: 36, height: 48, borderRadius: 6 }} />} />

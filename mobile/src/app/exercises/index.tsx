@@ -1,12 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { BookOpen, ChevronRight, CirclePlus, Plus, Search, X } from 'lucide-react-native';
+import { BookOpen, ChevronRight, CirclePlus, Plus } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ExerciseThumbnailImage } from '@/components/exercise-thumbnail';
 import { Group, GroupRow } from '@/components/grouped';
-import { Chip, Input, PageSkeleton, QueryError, Row, Text, TopBar } from '@/components/ui';
+import { Chip, PageSkeleton, QueryError, Row, SearchField, Text, TopBar } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useExerciseLibrary } from '@/hooks/queries';
 import { exerciseCaption, filterLibrary, REGIONS, type Region } from '@/lib/exercise-library';
@@ -53,19 +53,7 @@ export default function ExerciseLibraryScreen() {
 
   const filters = (
     <View style={{ gap: Spacing.three, marginBottom: Spacing.four }}>
-      <Input
-        placeholder="Buscar por nome, músculo ou equipamento"
-        value={query}
-        onChangeText={setQuery}
-        autoCorrect={false}
-        returnKeyType="search"
-        accessibilityLabel="Buscar exercício"
-        right={query ? (
-          <Pressable onPress={() => setQuery('')} hitSlop={12} accessibilityRole="button" accessibilityLabel="Limpar busca">
-            <X size={18} color={Colors.inkMuted} />
-          </Pressable>
-        ) : <Search size={18} color={Colors.inkMuted} />}
-      />
+      <SearchField label="Buscar exercício" placeholder="Nome, músculo ou equipamento" value={query} onChangeText={setQuery} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.two }} style={{ marginHorizontal: -Spacing.five }}>
         <View style={{ width: Spacing.five - Spacing.two }} />
         {REGIONS.map((r) => (

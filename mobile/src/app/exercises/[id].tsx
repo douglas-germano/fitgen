@@ -1,13 +1,13 @@
 import * as WebBrowser from 'expo-web-browser';
-import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { BookOpen, History, Lock, Play } from 'lucide-react-native';
-import { useState } from 'react';
 import { View } from 'react-native';
 
+import { Panel, SetLine } from '@/components/cinematic';
+import { PlainList, SectionTitle } from '@/components/editorial';
+import { ExerciseFigure } from '@/components/exercise-figure';
 import { ExerciseGuide } from '@/components/exercise-guide';
-import { Panel, SetLine, Tag } from '@/components/cinematic';
-import { BackBar, Group, GROUP_RADIUS, GroupRow, GroupTitle, SCREEN_COLUMN } from '@/components/grouped';
+import { BackBar, Group, GroupRow, SCREEN_COLUMN } from '@/components/grouped';
 import { Button, Page, PageSkeleton, QueryError, Text, LargeTitle } from '@/components/ui';
 import { useColors } from '@/providers/theme';
 import { Spacing } from '@/constants/theme';
@@ -23,7 +23,6 @@ export default function ExerciseDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const library = useExerciseLibrary();
   const exercise = library.data?.find((ex) => ex.id === id);
-  const [failedAnimation, setFailedAnimation] = useState<string>();
 
   if (library.isLoading) return <PageSkeleton back tab={false} />;
   if (library.error && !library.data) return <QueryError title="Exercício" back error={library.error} onRetry={library.refetch} />;
@@ -37,43 +36,53 @@ export default function ExerciseDetailScreen() {
     );
   }
 
-  const [primary, ...secondary] = exercise.muscle_groups;
+  const muscles = exercise.muscle_groups.map(muscleLabel);
+  // The body itself is always there: it is only worth a line when nothing else is needed.
+  const gear = exercise.equipment_needed.filter((e) => e !== 'bodyweight').map(equipmentLabel);
 
   return (
     <Page
       tab={false}
       topBar={<BackBar />}
-      contentStyle={SCREEN_COLUMN}
+      hero={exercise.animation_url ? <ExerciseFigure url={exercise.animation_url} name={exercise.name} /> : undefined}
+      lightHero
+      contentStyle={{ ...SCREEN_COLUMN, gap: 40 }}
+      floatingFooter
       footer={exercise.video_url ? (
-        <Button size="lg" icon={Play} title="Ver vídeo" onPress={() => WebBrowser.openBrowserAsync(exercise.video_url!)} />
+        <Button floating size="lg" icon={Play} title="Ver vídeo" onPress={() => WebBrowser.openBrowserAsync(exercise.video_url!)} />
       ) : undefined}>
-      {exercise.animation_url ? (
-        <View style={{ alignSelf: 'center', width: '100%', aspectRatio: 1, backgroundColor: '#fff', borderRadius: GROUP_RADIUS, borderCurve: 'continuous', borderWidth: 1, borderColor: Colors.line, overflow: 'hidden', justifyContent: 'center' }}>
-          {failedAnimation === exercise.animation_url ? (
-            <Text style={{ textAlign: 'center', color: '#303030', padding: Spacing.four }}>Animação indisponível no momento.</Text>
-          ) : (
-            <Image source={exercise.animation_url} autoplay contentFit="contain"
-              accessibilityLabel={`Demonstração de ${exercise.name}`}
-              style={{ width: '100%', height: '100%' }}
-              onError={() => setFailedAnimation(exercise.animation_url ?? undefined)} />
-          )}
-        </View>
-      ) : null}
-      <View style={{ gap: Spacing.three }}>
-        <View style={{ gap: 4 }}>
+      <View style={{ gap: Spacing.six }}>
+        <View style={{ gap: Spacing.two }}>
+          <Text muted style={{ fontSize: 15, lineHeight: 21 }}>{[CATEGORY_LABELS[exercise.category], LEVEL_LABELS[exercise.difficulty_level]].filter(Boolean).join(' · ')}</Text>
           <LargeTitle title={exercise.name} lines={3} />
-          {primary ? <Text font="display" color={Colors.volt} style={{ fontSize: 18, lineHeight: 23, fontWeight: '500' }}>{muscleLabel(primary)}</Text> : null}
+          {exercise.description ? <Text style={{ fontSize: 17, lineHeight: 26, marginTop: Spacing.one }} color={Colors.inkBody}>{exercise.description}</Text> : null}
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }}>
-          {[...secondary.map(muscleLabel), ...exercise.equipment_needed.map(equipmentLabel), LEVEL_LABELS[exercise.difficulty_level], CATEGORY_LABELS[exercise.category]]
-            .filter(Boolean).map((tag, i) => <Tag key={`${tag}-${i}`} text={tag} />)}
-        </View>
-        {exercise.description ? <Text style={{ fontSize: 14, lineHeight: 22 }} color={Colors.inkBody}>{exercise.description}</Text> : null}
+        <PlainList>
+          {muscles.length ? <Fact label="Trabalha" value={sentence(muscles)} /> : null}
+          <Fact label="Você usa" value={gear.length ? sentence(gear) : 'Só o seu corpo'} />
+        </PlainList>
       </View>
 
       <ExerciseGuide exercise={exercise} />
       <ExerciseHistory id={exercise.id} />
     </Page>
+  );
+}
+
+/** "Flexores do quadril, quadríceps e glúteos" */
+function sentence(words: string[]) {
+  const [first, ...rest] = words;
+  const all = [first, ...rest.map((w) => w.charAt(0).toLowerCase() + w.slice(1))];
+  return all.length > 1 ? `${all.slice(0, -1).join(', ')} e ${all.at(-1)}` : first;
+}
+
+/** A quiet label with its answer beside it. */
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <View accessible accessibilityLabel={`${label}: ${value}`} style={{ flexDirection: 'row', gap: Spacing.four, paddingVertical: Spacing.three + 2 }}>
+      <Text muted style={{ width: 80, fontSize: 15, lineHeight: 22 }}>{label}</Text>
+      <Text style={{ flex: 1, fontSize: 15, lineHeight: 22 }}>{value}</Text>
+    </View>
   );
 }
 
@@ -85,11 +94,11 @@ function ExerciseHistory({ id }: { id: string }) {
 
   return (
     <View style={{ gap: Spacing.three }}>
-      <GroupTitle title="Seu histórico" />
+      <SectionTitle title="Seu histórico" />
       {loading ? <Text muted>Carregando acesso…</Text> : !isPremium || isPremiumRequired(history.error) ? (
         <Group>
           <GroupRow icon={Lock} title="Histórico Premium" captionLines={3}
-            caption="Veja as datas, séries, cargas e repetições dos seus treinos neste exercício."
+            caption="Acompanhe sua evolução neste exercício: datas, séries, cargas e repetições."
             onPress={() => openPremiumSheet('exercise_history')} />
         </Group>
       ) : history.isLoading ? <Text muted>Carregando histórico…</Text> : (
@@ -111,8 +120,8 @@ function ExerciseHistory({ id }: { id: string }) {
             </>
           ) : sessions.length === 0 ? (
             <Group>
-              <GroupRow icon={History} title="Nenhuma série ainda" captionLines={3}
-                caption="As séries aparecem aqui depois que você finalizar um treino com este exercício." />
+              <GroupRow icon={History} title="Sua primeira série aparece aqui" captionLines={3}
+                caption="É só finalizar um treino com este exercício." />
             </Group>
           ) : null}
           {history.hasNextPage && !history.isFetchNextPageError ? (

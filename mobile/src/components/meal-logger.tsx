@@ -198,7 +198,7 @@ export function MealLogger({ visible, onClose, meal, manual: startManual = false
   );
 
   return (
-    <Dialog ref={sheet} sheet sheetSize="registration" visible={visible} onClose={closed} onBack={stage === 'start' || editing || startManual || estimateMeal.isPending || saving ? undefined : back} onDismissed={afterDismiss} title={title}
+    <Dialog ref={sheet} sheetSize="registration" visible={visible} onClose={closed} onBack={stage === 'start' || editing || startManual || estimateMeal.isPending || saving ? undefined : back} onDismissed={afterDismiss} title={title}
       footer={stage === 'review' ? <Button size="lg" title={saving ? 'Salvando…' : editing ? 'Salvar' : 'Salvar refeição'} onPress={save} loading={saving} disabled={!canSave} /> : undefined}>
       {stage === 'start' && (
         <>
@@ -348,13 +348,17 @@ export function MealLogger({ visible, onClose, meal, manual: startManual = false
   );
 }
 
-function StartTile({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
+/** Big outlined choice at the start of a logger (meal: Foto, Descrever, Manual; water: copo, garrafa, outra). */
+export function StartTile({ icon: Icon, label, caption, onPress, disabled }: { icon: LucideIcon; label: string; /** Second line ("250 ml"). */ caption?: string; onPress: () => void; disabled?: boolean }) {
   const Colors = useColors();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
-      style={({ pressed }) => ({ flex: 1, height: 112, gap: 12, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.lineStrong, backgroundColor: pressed ? Colors.surfaceChip : 'transparent' })}>
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={caption ? `${label}, ${caption}` : label}
+      style={({ pressed }) => ({ flex: 1, height: 112, gap: caption ? 8 : 12, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.lineStrong, backgroundColor: pressed ? Colors.surfaceChip : 'transparent', opacity: disabled ? 0.5 : 1 })}>
       <Icon size={28} color={Colors.volt} strokeWidth={1.6} />
-      <Text font="display" style={{ fontSize: 15, fontWeight: '600' }} numberOfLines={1}>{label}</Text>
+      <View style={{ alignItems: 'center', gap: 2 }}>
+        <Text font="display" style={{ fontSize: 15, fontWeight: '600' }} numberOfLines={1}>{label}</Text>
+        {caption ? <Text muted style={{ fontSize: 13, lineHeight: 18 }} numberOfLines={1}>{caption}</Text> : null}
+      </View>
     </Pressable>
   );
 }

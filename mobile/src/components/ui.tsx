@@ -1,7 +1,7 @@
 /**
  * FitGen UI kit — React Native versions of the "FitGen Cinematic" design system (same as the
  * native iPhone app: black and white, light Inter titles, hairline
- * borders, no shadows). Component names come from the earlier "Volt Fit" kit
+ * borders, no shadows except under a button that floats over the page). Component names come from the earlier "Volt Fit" kit
  * components (Button, IconButton, Chip, ProgressBar, MetricTile, OverviewCard,
  * DayPicker, ScheduleItem, TopBar…) plus the app pieces drawn on the
  * "Componentes" board (Input, Badge, EmptyState, Skeleton, Dialog, Sheet).
@@ -15,14 +15,16 @@ import {
   ChevronRight,
   CircleAlert,
   MoreHorizontal,
+  Search,
   X,
   type LucideIcon,
 } from 'lucide-react-native';
-import { createContext, use, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type Ref, type RefObject } from 'react';
+import { createContext, use, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode, type Ref, type RefObject } from 'react';
 import {
   ActivityIndicator,
   Animated as NativeAnimated,
   Easing,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -54,12 +56,12 @@ import { GestureDetector, type useCompetingGestures } from 'react-native-gesture
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { tabBarClearance, Control, DarkColors, displayFontFor, fontFor, Radius, Spacing } from '@/constants/theme';
+import { tabBarClearance, Control, DarkColors, displayFontFor, fontFor, LightColors, Radius, Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
 import { Motion } from '@/constants/motion';
 import { MEDIA_URL, errorMessage } from '@/lib/api';
 import { FeedbackLayer } from '@/components/feedback';
-import { dismissFeedbackInScope, registerFeedbackScope } from '@/lib/feedback';
+import { dismissFeedbackInScope, registerFeedbackScope, sheetIsOpen, subscribeFeedback } from '@/lib/feedback';
 
 // ---------- Typography ----------
 
@@ -134,6 +136,8 @@ const PageHeaderContext = createContext<{
   collapsed: boolean;
   /** The bar is transparent over the opening photo: its glyphs are white in both themes. */
   onPhoto: boolean;
+  /** That photo is a light one: the glyphs are black in both themes. */
+  lightPhoto?: boolean;
   setLarge?: (large: LargeTitleState | null) => void;
   content?: RefObject<ComponentRef<typeof View> | null>;
   /** Runs `fn` each time a drag starts on the page, without re-rendering it; returns the unsubscribe. */
@@ -160,7 +164,9 @@ export function Page({
   onRefresh,
   contentStyle,
   footer,
+  floatingFooter = false,
   hero,
+  lightHero = false,
   pull,
 }: {
   /** A gesture that takes the pull at the top of the page, instead of pull-to-refresh. */
@@ -168,6 +174,8 @@ export function Page({
   children: ReactNode;
   /** Full-bleed photo at the top: it runs under the status bar and the bar, which stay clear and white until the photo or its title is gone. */
   hero?: ReactNode;
+  /** The photo is light at the top, so the bar and the status bar over it are black instead of white. */
+  lightHero?: boolean;
   /** Floats over the scroll view (usually a <TopBar /> or <BackBar />). */
   topBar?: ReactNode;
   /** Pad for the native tab bar. */
@@ -177,10 +185,16 @@ export function Page({
   contentStyle?: StyleProp<ViewStyle>;
   /** Pinned at the bottom (primary actions). */
   footer?: ReactNode;
+  /** The footer has no strip of its own: the page scrolls behind it, down to the edge of the screen. Pair it with `<Button floating />`. */
+  floatingFooter?: boolean;
 }) {
   const Colors = useColors();
   const insets = useSafeAreaInsets();
-  const bottom = (footer ? 0 : tab ? tabBarClearance(insets.bottom) : insets.bottom) + Spacing.six;
+  // Until it is measured: one large button with its padding.
+  const [footerHeight, setFooterHeight] = useState(Spacing.three + 56 + insets.bottom + Spacing.three);
+  const floating = !!footer && floatingFooter;
+  const covered = useSyncExternalStore(subscribeFeedback, sheetIsOpen, sheetIsOpen);
+  const bottom = (floating ? footerHeight : footer ? 0 : tab ? tabBarClearance(insets.bottom) : insets.bottom) + Spacing.six;
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const content = useRef<ComponentRef<typeof View>>(null);
   const ios = Platform.OS === 'ios';
@@ -224,7 +238,7 @@ export function Page({
     return () => setFocused(false);
   }, []));
   // On the iPhone the native stack screen decides, and ignores <StatusBar>. A tab page belongs to the stack above its own.
-  const barLight = onPhoto || Colors.surface === DarkColors.surface;
+  const barLight = onPhoto ? !lightHero : Colors.surface === DarkColors.surface;
   const navigation = useNavigation();
   useEffect(() => {
     if (!ios || !focused) return;
@@ -240,7 +254,7 @@ export function Page({
     setCollapsed(false);
   }, [tab, ios, inset, solidNow, collapsedNow]));
 
-  const header = useMemo(() => ({ large, collapsed, onPhoto, setLarge, content, onDrag, ready }), [large, collapsed, onPhoto, onDrag, ready]);
+  const header = useMemo(() => ({ large, collapsed, onPhoto, lightPhoto: lightHero, setLarge, content, onDrag, ready }), [large, collapsed, onPhoto, lightHero, onDrag, ready]);
 
   const onPullY = pull?.onScrollY;
   const onScroll = useAnimatedScrollHandler({
@@ -263,7 +277,7 @@ export function Page({
         contentInsetAdjustmentBehavior="never"
         contentInset={ios ? { top: inset } : undefined}
         contentOffset={ios ? { x: 0, y: -inset } : undefined}
-        scrollIndicatorInsets={ios ? { top: inset } : undefined}
+        scrollIndicatorInsets={ios ? { top: inset, bottom: floating ? footerHeight : 0 } : undefined}
         scrollEventThrottle={16}
         onScroll={onScroll}
         keyboardDismissMode="on-drag"
@@ -285,7 +299,8 @@ export function Page({
 
   return (
     <PageHeaderContext value={header}>
-      <KeyboardAvoidingView style={{ flex: 1, backgroundColor: Colors.surface }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
+      {/* A sheet's keyboard belongs to the sheet: the page behind it stays still. */}
+      <KeyboardAvoidingView enabled={!covered} style={{ flex: 1, backgroundColor: Colors.surface }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
         {/* Every focused page sets it: the last one mounted wins, so a photo page left in a hurry cannot keep it white. */}
         {focused ? <StatusBar barStyle={barLight ? 'light-content' : 'dark-content'} /> : null}
         {pull ? <GestureDetector gesture={pull.gesture}>{list}</GestureDetector> : list}
@@ -301,7 +316,11 @@ export function Page({
           </View>
         ) : null}
         {footer ? (
-          <View style={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.three, paddingBottom: insets.bottom + Spacing.three, gap: Spacing.three }}>
+          <View
+            onLayout={floating ? (e) => setFooterHeight(e.nativeEvent.layout.height) : undefined}
+            pointerEvents="box-none"
+            // Floating: pulled up over the scroll view, which then takes the whole height (and it still rises with the keyboard).
+            style={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.three, paddingBottom: insets.bottom + Spacing.three, gap: Spacing.three, marginTop: floating ? -footerHeight : 0 }}>
             {footer}
           </View>
         ) : null}
@@ -439,8 +458,8 @@ export function HeaderButton({ icon: IconCmp, label, onPress, dot = false, hint,
   contentSize?: number;
 }) {
   const Colors = useColors();
-  const { onPhoto } = use(PageHeaderContext);
-  const tint = onPhoto ? DarkColors.ink : Colors.ink;
+  const { onPhoto, lightPhoto } = use(PageHeaderContext);
+  const tint = onPhoto ? (lightPhoto ? LightColors.ink : DarkColors.ink) : Colors.ink;
   const overhang = (Control.lg - (children ? contentSize : HEADER_GLYPH)) / 2;
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} hitSlop={{ top: 6, bottom: 6 }}
@@ -603,11 +622,14 @@ export function Button({
   size = 'md',
   loading,
   disabled,
+  floating,
   style,
   accessibilityLabel,
 }: {
   title: string;
   onPress?: () => void;
+  /** Sits over scrolling content: a soft shadow lifts it off the page. */
+  floating?: boolean;
   variant?: ButtonVariant;
   icon?: LucideIcon;
   size?: 'sm' | 'md' | 'lg';
@@ -648,6 +670,7 @@ export function Button({
           }[variant],
           transform: [{ scale: pressed ? 0.98 : 1 }],
           opacity: inactive && !loading ? 0.45 : 1,
+          boxShadow: floating ? '0px 4px 16px rgba(0,0,0,0.26), 0px 1px 4px rgba(0,0,0,0.16)' : undefined,
         },
         style,
       ]}>
@@ -915,6 +938,41 @@ export function Input({
   );
 }
 
+/** Search box: a pill like the chat field, the chips and the buttons. Magnifier first; what was typed can be cleared at the end. */
+export function SearchField({ label, value, onChangeText, onFocus, onBlur, ...rest }: Omit<TextInputProps, 'style' | 'value' | 'multiline'> & {
+  /** Read by screen readers; the placeholder is only a hint. */
+  label: string;
+  value: string;
+  onChangeText: (text: string) => void;
+}) {
+  const Colors = useColors();
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={{ height: 48, flexDirection: 'row', alignItems: 'center', gap: Spacing.three - 2, paddingHorizontal: Spacing.four, borderRadius: Radius.full, borderCurve: 'continuous', borderWidth: 1, borderColor: focused ? Colors.focus : Colors.lineStrong, backgroundColor: Colors.surfaceSunken }}>
+      <Search size={18} color={Colors.inkMuted} />
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        accessibilityLabel={label}
+        placeholderTextColor={Colors.inkMuted}
+        selectionColor={Colors.volt}
+        cursorColor={Colors.volt}
+        autoCorrect={false}
+        returnKeyType="search"
+        onFocus={(e) => { setFocused(true); onFocus?.(e); }}
+        onBlur={(e) => { setFocused(false); onBlur?.(e); }}
+        style={{ flex: 1, minWidth: 0, height: 46, paddingVertical: 0, paddingHorizontal: 0, color: Colors.ink, fontSize: 15, fontFamily: fontFor(400), textAlignVertical: 'center' }}
+        {...rest}
+      />
+      {value ? (
+        <Pressable onPress={() => onChangeText('')} hitSlop={12} accessibilityRole="button" accessibilityLabel="Limpar busca">
+          <X size={18} color={Colors.inkMuted} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 export function Badge({ label, tone = 'volt' }: { label: string; tone?: 'volt' | 'chip' | 'inverse' | 'soft' }) {
   const Colors = useColors();
   const bg = { volt: Colors.volt, chip: Colors.surfaceChip, inverse: Colors.surfaceInverse, soft: Colors.voltSoft }[tone];
@@ -1175,6 +1233,7 @@ export function ListItem({
   right,
   onPress,
   arrow,
+  danger,
 }: {
   icon?: LucideIcon;
   iconTone?: 'volt' | 'chip';
@@ -1185,6 +1244,8 @@ export function ListItem({
   onPress?: () => void;
   /** Show a chevron on the right. */
   arrow?: boolean;
+  /** Destructive action: the title goes red. */
+  danger?: boolean;
 }) {
   const Colors = useColors();
   return (
@@ -1203,7 +1264,7 @@ export function ListItem({
       })}>
       {leading ?? (icon && <View style={{ width: 28 }}><IconGlyph icon={icon} muted={iconTone === 'chip'} /></View>)}
       <View style={{ flex: 1, gap: 2 }}>
-        <Text variant="titleSm">{title}</Text>
+        <Text variant="titleSm" color={danger ? Colors.danger : undefined}>{title}</Text>
         {caption ? <Text muted style={{ fontSize: 13, lineHeight: 18 }}>{caption}</Text> : null}
       </View>
       {right}
@@ -1283,8 +1344,8 @@ export function QueryError({ title, error, onRetry, back = false, tab = false }:
 // ---------- Dialog & sheet ----------
 
 /**
- * Centered dialog (Nova Medição, Confirmação) or bottom sheet
- * (Registrar Refeição) over the scrim.
+ * The app's one kind of dialog: a card that rises from the bottom over the scrim, for forms, menus and
+ * short information alike. Alerts look the same (`FeedbackSurface`).
  */
 export type DialogHandle = { dismiss: () => void };
 
@@ -1295,7 +1356,6 @@ export function Dialog({
   title,
   description,
   children,
-  sheet = false,
   sheetSize = 'content',
   scrollable = true,
   footer,
@@ -1308,9 +1368,7 @@ export function Dialog({
   title: string;
   description?: string;
   children: ReactNode;
-  /** Bottom sheet with a grab handle and a round back button. */
-  sheet?: boolean;
-  /** Shared opening heights for bottom sheets; registration forms use the same larger size. */
+  /** Shared opening heights; registration forms use the same larger size. */
   sheetSize?: 'content' | 'half' | 'registration';
   scrollable?: boolean;
   footer?: ReactNode;
@@ -1337,6 +1395,8 @@ export function Dialog({
     if (dismissFeedbackInScope(scope)) return;
     if (closing.current) return;
     closing.current = true;
+    // The keyboard leaves with the panel, instead of after it.
+    Keyboard.dismiss();
     NativeAnimated.timing(progress, { toValue: 0, duration: reducedMotion ? 0 : Motion.close, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(({ finished }) => {
       if (finished) onClose();
     });
@@ -1349,53 +1409,61 @@ export function Dialog({
       <NativeAnimated.View style={[StyleSheet.absoluteFill, { opacity: progress }]}>
         <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: Colors.scrim }]} onPress={close} accessibilityLabel="Fechar painel" accessibilityRole="button" />
       </NativeAnimated.View>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'web' ? undefined : 'padding'} keyboardVerticalOffset={sheet ? -insets.bottom : 0} pointerEvents="box-none">
-        <View
-          style={{ flex: 1, justifyContent: sheet ? 'flex-end' : 'center', padding: sheet ? 0 : Spacing.five }}
-          pointerEvents="box-none">
-          <NativeAnimated.View
-            accessibilityViewIsModal
-            style={{
-              opacity: sheet ? 1 : progress,
-              transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: reducedMotion ? [0, 0] : [sheet ? (height ?? window.height * 0.75) : 8, 0] }) }],
-              backgroundColor: Colors.surface,
-              borderWidth: 1,
-              borderBottomWidth: sheet ? 0 : 1,
-              borderColor: Colors.line,
-              borderRadius: Radius.lg,
-              borderBottomLeftRadius: sheet ? 0 : Radius.lg,
-              borderBottomRightRadius: sheet ? 0 : Radius.lg,
-              borderCurve: 'continuous',
-              paddingHorizontal: Spacing.five,
-              paddingTop: sheet ? Spacing.three : Spacing.six,
-              paddingBottom: sheet ? insets.bottom + Spacing.five : Spacing.six,
-              gap: sheetSize === 'registration' ? Spacing.three : Spacing.five,
-              maxHeight: '92%',
-              height: sheet ? height : undefined,
-              flexShrink: 1,
-            }}>
-            {sheet && <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: Colors.lineStrong }} />}
-            <Row style={{ alignItems: 'flex-start', gap: Spacing.three }}>
-              {onBack ? <IconButton icon={ChevronLeft} label="Voltar" onPress={onBack} /> : null}
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text variant={sheet ? 'titleLg' : 'titleMd'} style={{ fontSize: sheet ? 28 : 24, lineHeight: sheet ? 34 : 30 }}>
-                  {title}
-                </Text>
-                {description && <Text muted style={{ fontSize: 13, lineHeight: 18 }}>{description}</Text>}
-              </View>
-              <IconButton icon={X} label="Fechar" onPress={close} />
-            </Row>
-            {scrollable ? (
-              <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: Spacing.four }} bounces={false}>
-                {children}
-              </ScrollView>
-            ) : (
-              <View style={{ flex: 1, minHeight: 0, gap: Spacing.three }}>{children}</View>
-            )}
-            {footer}
-          </NativeAnimated.View>
-        </View>
-      </KeyboardAvoidingView>
+      {/* The entrance lives on a full-screen layer of its own. On the iPhone the keyboard resizes the panel with a
+          LayoutAnimation, which ends by writing back the props the panel had when it started: with the entrance on the
+          panel itself, a keyboard that rose during the opening left it where it began, out of sight. */}
+      <NativeAnimated.View
+        pointerEvents="box-none"
+        style={{
+          flex: 1,
+          transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: reducedMotion ? [0, 0] : [height ?? window.height * 0.75, 0] }) }],
+        }}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'web' ? undefined : 'padding'} keyboardVerticalOffset={-insets.bottom} pointerEvents="box-none">
+          <View
+            style={{ flex: 1, justifyContent: 'flex-end' }}
+            pointerEvents="box-none">
+            <View
+              accessibilityViewIsModal
+              style={{
+                backgroundColor: Colors.surface,
+                borderWidth: 1,
+                borderBottomWidth: 0,
+                borderColor: Colors.line,
+                borderRadius: Radius.lg,
+                borderBottomLeftRadius: 0,
+                borderBottomRightRadius: 0,
+                borderCurve: 'continuous',
+                paddingHorizontal: Spacing.five,
+                paddingTop: Spacing.three,
+                paddingBottom: insets.bottom + Spacing.five,
+                gap: sheetSize === 'registration' ? Spacing.three : Spacing.five,
+                maxHeight: '92%',
+                height,
+                flexShrink: 1,
+              }}>
+              <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: Colors.lineStrong }} />
+              <Row style={{ alignItems: 'flex-start', gap: Spacing.three }}>
+                {onBack ? <IconButton icon={ChevronLeft} label="Voltar" onPress={onBack} /> : null}
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text variant="titleLg" style={{ fontSize: 28, lineHeight: 34 }}>
+                    {title}
+                  </Text>
+                  {description && <Text muted style={{ fontSize: 13, lineHeight: 18 }}>{description}</Text>}
+                </View>
+                <IconButton icon={X} label="Fechar" onPress={close} />
+              </Row>
+              {scrollable ? (
+                <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: Spacing.four }} bounces={false}>
+                  {children}
+                </ScrollView>
+              ) : (
+                <View style={{ flex: 1, minHeight: 0, gap: Spacing.three }}>{children}</View>
+              )}
+              {footer}
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </NativeAnimated.View>
       <FeedbackLayer scope={scope} />
     </Modal>
   );

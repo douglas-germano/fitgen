@@ -5,7 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ArrowUp, Ban, ChevronLeft, Copy, Flag, ImagePlus, MoreHorizontal, Trash2, UserRound, Users, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActionMenu } from '@/components/action-menu';
@@ -55,7 +55,6 @@ function MessagePhoto({ message, onOpen }: { message: DirectMessage; onOpen: (ur
 export default function ChatScreen() {
   const Colors = useColors();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
   const qc = useQueryClient();
   const { id } = useLocalSearchParams<{ id: string }>();
   const thread = useThread(id);
@@ -246,37 +245,28 @@ export default function ChatScreen() {
       </KeyboardAvoidingView>
 
       {/* Long press: reactions on top, then copy / delete (mine) / report (others). */}
-      <Modal visible={!!selected} transparent animationType="fade" onRequestClose={() => setSelected(null)} statusBarTranslucent>
-        <Pressable style={{ flex: 1, backgroundColor: '#000a', justifyContent: 'center', alignItems: 'center', padding: Spacing.five }} onPress={() => setSelected(null)} accessibilityLabel="Fechar">
-          {selected && <View style={{ width: Math.min(width - Spacing.five * 2, 360), gap: Spacing.three }}>
-            <Row style={{ justifyContent: 'space-between', padding: Spacing.two, borderRadius: Radius.full, backgroundColor: Colors.surfaceSunken, borderWidth: 1, borderColor: Colors.lineStrong }}>
-              {EMOJIS.map((emoji) => {
-                const on = selected.my_reaction === emoji;
-                return <Pressable key={emoji} accessibilityRole="button" accessibilityLabel={on ? `Remover reação ${emoji}` : `Reagir com ${emoji}`}
-                  onPress={() => { react.mutate({ id: selected.id, emoji: on ? null : emoji }, { onError: error }); setSelected(null); }}
-                  style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? Colors.voltSoft : 'transparent' }}>
-                  <Text style={{ fontSize: 24 }}>{emoji}</Text>
-                </Pressable>;
-              })}
-            </Row>
-            <View style={{ borderRadius: Radius.md, backgroundColor: Colors.surfaceSunken, borderWidth: 1, borderColor: Colors.lineStrong, overflow: 'hidden' }}>
-              {!!selected.text && <MenuRow icon={Copy} title="Copiar" onPress={() => { void Clipboard.setStringAsync(selected.text ?? ''); setSelected(null); }} />}
-              {selected.sender_id === myId
-                ? <MenuRow icon={Trash2} title="Apagar para todos" danger onPress={() => {
-                  const target = selected; setSelected(null);
-                  AppAlert.alert('Apagar mensagem?', 'Ela some para todos na conversa.', [
-                    { text: 'Cancelar', style: 'cancel' },
-                    { text: 'Apagar', style: 'destructive', onPress: () => remove.mutate(target.id, { onError: error }) },
-                  ]);
-                }} />
-                : <MenuRow icon={Flag} title="Denunciar mensagem" danger onPress={() => {
-                  const target = selected; setSelected(null);
-                  report.mutate({ target_type: 'message', target_id: target.id }, { onSuccess: () => AppAlert.alert('Denúncia enviada', 'Nossa equipe vai analisar. Você também pode bloquear a pessoa.'), onError: error });
-                }} />}
-            </View>
-          </View>}
-        </Pressable>
-      </Modal>
+      <ActionMenu visible={!!selected} title="Mensagem" onClose={() => setSelected(null)}
+        header={(dismiss) => selected && (
+          <Row style={{ justifyContent: 'space-between' }}>
+            {EMOJIS.map((emoji) => {
+              const on = selected.my_reaction === emoji;
+              return <Pressable key={emoji} accessibilityRole="button" accessibilityLabel={on ? `Remover reação ${emoji}` : `Reagir com ${emoji}`} accessibilityState={{ selected: on }}
+                onPress={() => { react.mutate({ id: selected.id, emoji: on ? null : emoji }, { onError: error }); dismiss(); }}
+                style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: on ? Colors.ink : Colors.line, opacity: pressed ? 0.6 : 1 })}>
+                <Text style={{ fontSize: 22, lineHeight: 28 }}>{emoji}</Text>
+              </Pressable>;
+            })}
+          </Row>
+        )}
+        items={!selected ? [] : [
+          ...(selected.text ? [{ key: 'copy', icon: Copy, title: 'Copiar', onPress: () => { void Clipboard.setStringAsync(selected.text ?? ''); } }] : []),
+          selected.sender_id === myId
+            ? { key: 'delete', icon: Trash2, title: 'Apagar para todos', danger: true, onPress: () => AppAlert.alert('Apagar mensagem?', 'Ela some para todos na conversa.', [
+              { text: 'Cancelar', style: 'cancel' },
+              { text: 'Apagar', style: 'destructive', onPress: () => remove.mutate(selected.id, { onError: error }) },
+            ]) }
+            : { key: 'report', icon: Flag, title: 'Denunciar mensagem', danger: true, onPress: () => report.mutate({ target_type: 'message', target_id: selected.id }, { onSuccess: () => AppAlert.alert('Denúncia enviada', 'Nossa equipe vai analisar. Você também pode bloquear a pessoa.'), onError: error }) },
+        ]} />
 
       {/* Full-screen photo. */}
       <Modal visible={!!viewer} transparent animationType="fade" onRequestClose={() => setViewer(null)} statusBarTranslucent>
@@ -296,11 +286,3 @@ export default function ChatScreen() {
   );
 }
 
-function MenuRow({ icon: Icon, title, danger, onPress }: { icon: typeof Copy; title: string; danger?: boolean; onPress: () => void }) {
-  const Colors = useColors();
-  return <Pressable onPress={onPress} accessibilityRole="button"
-    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.four, minHeight: 52, backgroundColor: pressed ? Colors.surfaceChip : 'transparent' })}>
-    <Icon size={18} color={danger ? Colors.danger : Colors.ink} />
-    <Text style={{ fontSize: 15, fontWeight: '500' }} color={danger ? Colors.danger : Colors.ink}>{title}</Text>
-  </Pressable>;
-}

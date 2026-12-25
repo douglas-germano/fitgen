@@ -91,6 +91,28 @@ export function useSetCheckin() {
   });
 }
 
+// ---------- "Agora não" ----------
+
+const skipKey = (day: string) => `checkin-skip-${day}`;
+
+/** The check-in sheet was closed without an answer today: it does not open by itself again until tomorrow. */
+export function useCheckinSkipped() {
+  const day = localDay();
+  return useQuery({
+    queryKey: ['checkin-skip', day],
+    queryFn: async () => (await read(skipKey(day))) === '1',
+    staleTime: Infinity,
+  });
+}
+
+export function useSkipCheckin() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async () => { await setItemAsync(skipKey(localDay()), '1').catch(() => undefined); },
+    onMutate: () => client.setQueryData(['checkin-skip', localDay()], true),
+  });
+}
+
 // ---------- Short sessions done today ----------
 
 const doneKey = (day: string) => `pausas-${day}`;

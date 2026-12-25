@@ -9,7 +9,7 @@ import Svg, { Circle } from 'react-native-svg';
 
 import { LightTitle, PhotoHero } from '@/components/editorial';
 import { Button, Page, Text, TopBar } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useMarkSessionDone } from '@/lib/checkin';
 import { breathCycle, breathPhase, SESSIONS, sessionMinutes, sessionSeconds, stepAt, stepStart, type Session, type SessionId } from '@/lib/sessions';
 import { useColors } from '@/providers/theme';
@@ -98,7 +98,7 @@ function SessionPlayer({ session }: { session: Session }) {
 
   return (
     <Page
-      hero={<PhotoHero height={heroHeight} cover={session.cover} over={`${sessionMinutes(session)} min`} title={session.title} meta={session.caption} />}
+      hero={<PhotoHero height={heroHeight} radius={Radius.lg} cover={session.cover} over={`${sessionMinutes(session)} min`} title={session.title} meta={session.caption} />}
       topBar={<TopBar back />}
       contentStyle={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: 40 }}
       footer={finished ? (

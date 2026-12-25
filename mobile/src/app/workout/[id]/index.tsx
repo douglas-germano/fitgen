@@ -114,9 +114,10 @@ export default function WorkoutPlanScreen() {
       refreshing={isRefetching}
       onRefresh={refetch}
       contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.four }}
+      floatingFooter
       footer={
         activeDay?.exercises.length ? (
-          <Button size="lg" icon={Play} title="Iniciar treino" onPress={() => router.push(`/workout/${plan.id}/play/${activeDay.id}`)} />
+          <Button floating size="lg" icon={Play} title="Iniciar treino" onPress={() => router.push(`/workout/${plan.id}/play/${activeDay.id}`)} />
         ) : undefined
       }>
       {activeDay ? (
@@ -223,12 +224,10 @@ function RenameDialog({ target, onClose }: { target: RenameTarget; onClose: () =
     }
   };
   return (
-    <Dialog visible onClose={onClose} title={target.kind === 'plan' ? 'Renomear plano' : 'Renomear treino'}>
+    <Dialog visible onClose={onClose} title={target.kind === 'plan' ? 'Renomear plano' : 'Renomear treino'}
+      footer={<Button size="lg" title="Salvar" onPress={save} disabled={!trimmed} loading={rename.isPending} />}>
       <Input label="Nome" value={name} onChangeText={setName} maxLength={80} autoFocus
         returnKeyType="done" onSubmitEditing={save} />
-      <Row style={{ gap: Spacing.three }}>
-        <Button title="Salvar" onPress={save} disabled={!trimmed} loading={rename.isPending} style={{ flex: 1 }} />
-      </Row>
     </Dialog>
   );
 }

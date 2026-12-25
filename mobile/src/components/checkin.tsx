@@ -1,13 +1,10 @@
-import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Check, Dumbbell, Flower2, Leaf, Moon, PersonStanding, Sparkle, Sunrise, Wind, type LucideIcon } from 'lucide-react-native';
-import { Pressable, View } from 'react-native';
+import { Check, Flower2, Leaf, MessageCircleHeart, Moon, PersonStanding, Sparkle, Sunrise, Wind, type LucideIcon } from 'lucide-react-native';
 
-import { LightTitle, PlainList, PlainRow } from '@/components/editorial';
-import { OttoAvatar } from '@/components/otto';
-import { Chip, Text } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
-import { MOODS, moodLabel, suggestionFor, useCheckin, useSessionsDone, useSetCheckin, type DaySuggestion } from '@/lib/checkin';
+import { MOOD_ICONS } from '@/components/checkin-sheet';
+import { PlainList, PlainRow } from '@/components/editorial';
+import { Text } from '@/components/ui';
+import { moodLabel, suggestionFor, useCheckin, useSessionsDone, type DaySuggestion } from '@/lib/checkin';
 import { SESSION_LIST, sessionLabel, type SessionId } from '@/lib/sessions';
 import { useColors } from '@/providers/theme';
 
@@ -33,61 +30,20 @@ export function useDaySuggestion(workoutToday: boolean): DaySuggestion | null {
 }
 
 /**
- * "Como você está hoje?" at the top of Início. Unanswered: the question and five answers.
- * Answered: what Otto suggests for the day, and a way to change the answer.
+ * "Como você está hoje?" as the first row of Início's "Hoje" list; the question itself lives in
+ * `CheckInSheet`. Unanswered: Otto asks. Answered: how you are, what Otto suggests, and "Mudar".
  */
-export function CheckIn({ workoutToday, onTrain }: { workoutToday: boolean; onTrain: () => void }) {
+export function CheckInRow({ workoutToday, onOpen }: { workoutToday: boolean; onOpen: () => void }) {
+  const colors = useColors();
   const checkin = useCheckin();
-  const set = useSetCheckin();
   if (checkin.isLoading) return null;
   const mood = checkin.data;
-
   if (!mood) {
-    return (
-      <View style={{ gap: Spacing.four }}>
-        <View style={{ flexDirection: 'row', gap: Spacing.four }}>
-          <OttoAvatar size={36} />
-          <View style={{ flex: 1, gap: Spacing.one }}>
-            <LightTitle size={22}>Como você está hoje?</LightTitle>
-            <Text muted style={{ fontSize: 14, lineHeight: 20 }}>Sua resposta muda o que eu sugiro para o seu dia.</Text>
-          </View>
-        </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }} accessibilityRole="radiogroup" accessibilityLabel="Como você está hoje?">
-          {MOODS.map((m) => (
-            <Chip key={m.value} label={m.label} onPress={() => {
-              void Haptics.selectionAsync();
-              set.mutate(m.value);
-            }} />
-          ))}
-        </View>
-      </View>
-    );
+    return <PlainRow icon={MessageCircleHeart} title="Como você está hoje?" caption="Conte para o Otto e ele ajusta o seu dia" onPress={onOpen} />;
   }
-
-  const suggestion = suggestionFor(mood, workoutToday);
   return (
-    <View style={{ gap: Spacing.three }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Otto: ${suggestion.otto} Conversar com o Otto`} onPress={() => router.push('/coach')}
-        style={({ pressed }) => ({ flexDirection: 'row', gap: Spacing.four, opacity: pressed ? 0.5 : 1 })}>
-        <OttoAvatar size={36} />
-        <View style={{ flex: 1, gap: Spacing.one }}>
-          <LightTitle size={22}>{suggestion.otto}</LightTitle>
-          <Text muted style={{ fontSize: 14, lineHeight: 20 }}>Conversar com o Otto</Text>
-        </View>
-      </Pressable>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingLeft: 36 + Spacing.four }}>
-        <Text muted style={{ fontSize: 14, lineHeight: 20 }}>{`Hoje: ${moodLabel(mood).toLowerCase()}`}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Mudar como você está hoje" hitSlop={12} onPress={() => set.mutate(null)}
-          style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}>
-          <Text style={{ fontSize: 14, lineHeight: 20, textDecorationLine: 'underline' }}>Mudar</Text>
-        </Pressable>
-      </View>
-      {!suggestion.train && workoutToday ? (
-        <PlainList>
-          <PlainRow icon={Dumbbell} title="Treinar mesmo assim" caption="Seu treino de hoje continua no plano" onPress={onTrain} />
-        </PlainList>
-      ) : null}
-    </View>
+    <PlainRow icon={MOOD_ICONS[mood]} title={moodLabel(mood)} caption={suggestionFor(mood, workoutToday).otto} onPress={onOpen}
+      trailing={<Text style={{ fontSize: 14, lineHeight: 20 }} color={colors.inkMuted}>Mudar</Text>} />
   );
 }
 

@@ -175,6 +175,11 @@ export default function WorkoutsScreen() {
         )}
       </View>
 
+      <View style={{ gap: Spacing.three }}>
+        <SectionTitle title="Ao ar livre" action="Percursos" onAction={() => router.push('/outdoor/history')} />
+        <PhotoStory cover="arlivre" title={'Corrida, caminhada ou\u00a0pedal'} meta="Grave seu percurso com GPS" titleSize={24} style={{ height: 220 }} onPress={() => router.push('/outdoor')} />
+      </View>
+
       {/* Practices for the body and the mind, as much a part of the week as lifting. */}
       <View style={{ gap: Spacing.three }}>
         <SectionTitle title="Yoga, pilates e meditação" />
@@ -186,11 +191,6 @@ export default function WorkoutsScreen() {
               done={sessionsDone.has(s.id)} onPress={() => openSession(s.id)} />
           ))}
         </ScrollView>
-      </View>
-
-      <View style={{ gap: Spacing.three }}>
-        <SectionTitle title="Ao ar livre" action="Percursos" onAction={() => router.push('/outdoor/history')} />
-        <PhotoStory cover="arlivre" title="Corrida, caminhada ou pedal" meta="Grave seu percurso com GPS" titleSize={24} style={{ height: 220 }} onPress={() => router.push('/outdoor')} />
       </View>
 
       <View style={{ gap: Spacing.two }}>
@@ -229,7 +229,6 @@ function WorkoutPicker({ plan, disabled, onClose, onPick }: {
   return (
     <Dialog
       ref={sheet}
-      sheet
       visible
       onClose={onClose}
       title="Qual treino?"

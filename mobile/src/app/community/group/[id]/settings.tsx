@@ -77,7 +77,7 @@ function EditClubSheet({ group, saving, onSave, onClose }: {
   const [description, setDescription] = useState(group.description ?? '');
   const [isPublic, setIsPublic] = useState(group.is_public);
   return (
-    <Dialog ref={sheet} sheet sheetSize="registration" visible onClose={onClose} title="Nome e privacidade"
+    <Dialog ref={sheet} sheetSize="registration" visible onClose={onClose} title="Nome e privacidade"
       footer={<Button size="lg" title="Salvar" disabled={!name.trim()} loading={saving}
         onPress={() => onSave({ name: name.trim(), description, is_public: isPublic }, () => sheet.current?.dismiss())} />}>
       <Input label="Nome do clube" value={name} onChangeText={setName} maxLength={60} />

@@ -3,7 +3,7 @@ import { Search, UserRound } from 'lucide-react-native';
 import { useState } from 'react';
 
 import { BackBar, Group, GroupRow, MediaRow, SCREEN_COLUMN } from '@/components/grouped';
-import { Avatar, Input, Page, LargeTitle } from '@/components/ui';
+import { Avatar, Page, SearchField, LargeTitle } from '@/components/ui';
 import { useFriends, useUserSearch } from '@/hooks/community';
 import { useOpenThread } from '@/hooks/messages';
 import { errorMessage } from '@/lib/api';
@@ -32,7 +32,7 @@ export default function NewMessageScreen() {
 
   return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN}>
     <LargeTitle title="Nova mensagem" />
-    <Input placeholder="Buscar pessoas por nome" accessibilityLabel="Buscar pessoas por nome" value={search} onChangeText={setSearch} maxLength={80} right={<Search size={18} />} />
+    <SearchField label="Buscar pessoas por nome" placeholder="Buscar pessoas por nome" value={search} onChangeText={setSearch} maxLength={80} />
     {searching && <Group title="Resultados">
       {results.isFetching && <GroupRow icon={Search} title="Buscando…" />}
       {!results.isFetching && results.data?.length === 0 && <GroupRow icon={Search} title="Nenhuma pessoa encontrada" />}

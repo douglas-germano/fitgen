@@ -84,7 +84,7 @@ function PremiumSheet({ feature }: { feature: PremiumFeature | null }) {
   );
 
   return (
-    <Dialog ref={sheet} sheet sheetSize="registration" visible onClose={onClose} title={copy.title} footer={footer}>
+    <Dialog ref={sheet} sheetSize="registration" visible onClose={onClose} title={copy.title} footer={footer}>
       <View style={{ gap: Spacing.four }}>
         <View style={{ gap: Spacing.two }}>
           <BadgeIcon icon={BadgeCheck} size={44} />

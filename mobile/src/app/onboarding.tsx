@@ -1,12 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { ArrowRight, Check, ChevronRight, Pencil, X, Zap } from 'lucide-react-native';
+import { ArrowRight, Check, Pencil, X, Zap } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { track } from '@/lib/analytics';
+import { ChoiceOption } from '@/components/choice';
 import { OnboardingWorkoutReview } from '@/components/onboarding-workout-review';
 import { OttoArrival, OttoAvatar, OTTO_GREETING_DELAY } from '@/components/otto';
 import { Avatar, Button, Card, HeaderButton, Input, Row, Text, TopBar, PageSkeleton, QueryError } from '@/components/ui';
@@ -293,9 +294,7 @@ export default function OnboardingScreen() {
           {(step.kind === 'single' || step.kind === 'multi') && <Animated.View key={`${step.key}.options`} entering={reducedMotion ? undefined : FadeIn.duration(220).delay(typing ? TYPING_MS - 120 : 0)}><ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: Math.min(320, windowHeight * 0.36) }} contentContainerStyle={{ gap: 8, flexDirection: 'row', flexWrap: 'wrap', paddingBottom: 2 }}>
             {step.options?.map(o => {
               const selected = Array.isArray(value) ? value.includes(o.value) : value === o.value;
-              return <Pressable key={o.value} accessibilityRole={step.kind === 'multi' ? 'checkbox' : 'radio'} accessibilityState={{ checked: selected }} onPress={() => step.kind === 'multi' ? toggle(o.value) : accept(o.value)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, width: step.kind === 'single' ? '100%' : undefined, borderWidth: 1, borderColor: selected ? Colors.voltInk : Colors.line, backgroundColor: selected ? Colors.voltSoft : pressed ? Colors.surfaceChip : Colors.surface, paddingVertical: 12, paddingHorizontal: 16, borderRadius: step.kind === 'multi' ? 24 : 18, minHeight: 46 })}>
-                <Text style={{ flexShrink: 1, ...(step.kind === 'single' ? { flex: 1 } : {}) }}>{o.label}</Text>{selected ? <Check size={16} color={Colors.voltInk} /> : step.kind === 'single' ? <ChevronRight size={16} color={Colors.inkMuted} /> : null}
-              </Pressable>;
+              return <ChoiceOption key={o.value} label={o.label} selected={selected} multi={step.kind === 'multi'} onPress={() => step.kind === 'multi' ? toggle(o.value) : accept(o.value)} />;
             })}
           </ScrollView></Animated.View>}
           {responseInput}

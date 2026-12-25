@@ -34,7 +34,7 @@ export function HydrationLogger({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Dialog ref={sheet} sheet sheetSize="registration" scrollable={false} visible title="Registrar Hidratação" description="Quanto de água você bebeu?" onClose={onClose}
+    <Dialog ref={sheet} sheetSize="registration" scrollable={false} visible title="Registrar Hidratação" description="Quanto de água você bebeu?" onClose={onClose}
       footer={<Button size="lg" icon={Droplets} title={value ? `Registrar ${value} ml` : 'Registrar água'} onPress={save} loading={logWater.isPending} disabled={!amount.trim()} />}>
       {daily.data && <Card>
         <Row>

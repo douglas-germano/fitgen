@@ -1,46 +1,56 @@
-import { CircleAlert, Lightbulb } from 'lucide-react-native';
+import { Check, X, type LucideIcon } from 'lucide-react-native';
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { Section, StepNumber } from '@/components/cinematic';
-import { Row, Text } from '@/components/ui';
+import { PlainList, SectionTitle } from '@/components/editorial';
+import { Text } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
 import type { LibraryExercise } from '@/types/api';
 
-/** How to do an exercise: numbered steps, tips and common mistakes. */
+/** How to do an exercise: numbered steps, what helps and what to avoid. */
 export function ExerciseGuide({ exercise, compact = false }: { exercise: LibraryExercise; compact?: boolean }) {
-  const Colors = useColors();
   return (
-    <View style={{ gap: compact ? Spacing.three : Spacing.four }}>
+    <View style={{ gap: compact ? Spacing.six : 40 }}>
       {exercise.instructions.length > 0 && (
-        <Section title="Como fazer">
-          {exercise.instructions.map((step, i) => (
-            <Row key={i} style={{ alignItems: 'flex-start', gap: Spacing.three }}>
-              <StepNumber number={i + 1} />
-              <Text style={{ flex: 1, lineHeight: 21 }} color={Colors.inkBody}>{step}</Text>
-            </Row>
-          ))}
-        </Section>
+        <View style={{ gap: Spacing.two }}>
+          <SectionTitle title="Como fazer" />
+          <PlainList>
+            {exercise.instructions.map((step, i) => (
+              <GuideLine key={i} text={step} compact={compact}
+                lead={<Text style={{ fontSize: 24, lineHeight: 26, fontWeight: '300', fontVariant: ['tabular-nums'] }}>{i + 1}</Text>} />
+            ))}
+          </PlainList>
+        </View>
       )}
-      <GuideList icon={Lightbulb} title="Dicas" items={exercise.tips} />
-      <GuideList icon={CircleAlert} title="Erros comuns" items={exercise.common_mistakes} />
+      <GuideList icon={Check} title="Dicas" items={exercise.tips} compact={compact} />
+      <GuideList icon={X} title="Evite" items={exercise.common_mistakes} compact={compact} />
     </View>
   );
 }
 
-function GuideList({ icon: Icon, title, items }: { icon: typeof Lightbulb; title: string; items: string[] }) {
-  const Colors = useColors();
+function GuideList({ icon: Icon, title, items, compact }: { icon: LucideIcon; title: string; items: string[]; compact: boolean }) {
+  const colors = useColors();
   if (!items.length) return null;
   return (
-    <Section title={title}>
-      {items.map((item, i) => (
-        <Row key={i} style={{ alignItems: 'flex-start', gap: Spacing.three }}>
-          <View style={{ width: 24, alignItems: 'center', paddingTop: 2 }}>
-            <Icon size={16} color={Colors.volt} />
-          </View>
-          <Text style={{ flex: 1, lineHeight: 21 }} color={Colors.inkBody}>{item}</Text>
-        </Row>
-      ))}
-    </Section>
+    <View style={{ gap: Spacing.two }}>
+      <SectionTitle title={title} />
+      <View>
+        {items.map((item, i) => (
+          <GuideLine key={i} text={item} compact={compact} tight lead={<Icon size={18} color={colors.inkMuted} strokeWidth={1.6} style={{ marginTop: 4 }} />} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** One line of the guide: its number or mark in a narrow column, then the text. */
+function GuideLine({ lead, text, compact, tight = false }: { lead: ReactNode; text: string; compact: boolean; tight?: boolean }) {
+  const colors = useColors();
+  return (
+    <View style={{ flexDirection: 'row', gap: Spacing.three, paddingVertical: tight ? Spacing.two : compact ? Spacing.three : Spacing.four }}>
+      <View style={{ width: 28 }}>{lead}</View>
+      <Text style={{ flex: 1, fontSize: compact ? 15 : 16, lineHeight: compact ? 22 : 25 }} color={colors.inkBody}>{text}</Text>
+    </View>
   );
 }

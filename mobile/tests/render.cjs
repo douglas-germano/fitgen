@@ -80,7 +80,7 @@ const stubs = {
     if (props.accessibilityHint === 'Abre a tela de notificações') notificationButtons.push(props);
     pressables.push(props);
     if (props.accessibilityLabel?.toLowerCase() === 'adicionar exercício') exerciseAddButtons.push(props);
-    if (props.accessibilityLabel?.startsWith('Corrida, caminhada ou pedal')) outdoorStartButton = props;
+    if (props.accessibilityLabel?.startsWith('Corrida, caminhada ou\u00a0pedal')) outdoorStartButton = props;
     return React.createElement(RN.Pressable, props);
   } },
   'react-native-reanimated': { __esModule:true, default:{ View:RN.View, createAnimatedComponent:(c)=>c, ScrollView:(props) => { scrollViews.push(props); return React.createElement(RN.ScrollView, props); } }, useAnimatedScrollHandler:()=>()=>{}, createAnimatedComponent:(c)=>c, useAnimatedProps:()=>({}), cancelAnimation:()=>{}, FadeIn:chain, FadeInDown:chain, interpolate:()=>0, withSpring:()=>0, useAnimatedReaction:()=>{}, useReducedMotion:()=>false, useSharedValue:(value)=>({value,get(){return this.value},set(next){this.value=next}}), useAnimatedRef:()=>React.useRef(null), useAnimatedStyle:()=>({}), withTiming:()=>0,withRepeat:()=>0,withDelay:()=>0,Easing:{out:()=>0,inOut:()=>0,quad:0,cubic:0} },

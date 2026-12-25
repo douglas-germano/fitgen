@@ -1,8 +1,8 @@
 import { useCommunityRefresh } from '@/hooks/use-community-refresh';
 import { router } from 'expo-router';
-import { Check, ChevronDown, Crown, MessageCircle, Plus, Search, ShieldCheck, Sparkles, SquarePen, Trophy, UserPlus, UserRound, Users } from 'lucide-react-native';
-import { useRef, useState } from 'react';
-import { Modal, Pressable, useWindowDimensions, View } from 'react-native';
+import { ChevronDown, Crown, MessageCircle, Plus, Search, ShieldCheck, Sparkles, SquarePen, Trophy, UserPlus, UserRound, Users, type LucideIcon } from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActionMenu, MessagesButton, OTTO_CLEARANCE } from '@/components/action-menu';
@@ -12,7 +12,7 @@ import { ClubPresenceCard, SuggestedPeople } from '@/components/community-discov
 import { ChallengeSection, openProfile } from '@/components/community';
 import { Group, GroupRow, MediaRow, SCREEN_COLUMN } from '@/components/grouped';
 import { Avatar, Button, HeaderButton, Page, Row, Segmented, Text, TopBar } from '@/components/ui';
-import { tabBarClearance, Radius, Spacing } from '@/constants/theme';
+import { tabBarClearance, Spacing } from '@/constants/theme';
 import { useUnreadMessages } from '@/hooks/messages';
 import { useChallenges, useFriends, useGroups, useJoinGroup, usePublicGroups } from '@/hooks/community';
 import { usePremium } from '@/hooks/use-premium';
@@ -98,43 +98,25 @@ export default function SocialScreen() {
   </View>;
 }
 
-const FEED_KINDS: { value: FeedKind; label: string; caption: string }[] = [
-  { value: 'public', label: 'Para você', caption: 'Publicações de toda a comunidade' },
-  { value: 'home', label: 'Seguindo', caption: 'Só de quem você segue' },
+const FEED_KINDS: { value: FeedKind; icon: LucideIcon; label: string; caption: string }[] = [
+  { value: 'public', icon: Sparkles, label: 'Para você', caption: 'Publicações de toda a comunidade' },
+  { value: 'home', icon: Users, label: 'Seguindo', caption: 'Só de quem você segue' },
 ];
 
-/** Header dropdown that switches the feed between "Para você" and "Seguindo". */
+/** Header button that opens the choice between "Para você" and "Seguindo". */
 function FeedPicker({ value, onChange }: { value: FeedKind; onChange: (v: FeedKind) => void }) {
   const Colors = useColors();
   const [open, setOpen] = useState(false);
-  const [anchor, setAnchor] = useState({ x: 0, y: 0, w: 0 });
-  const ref = useRef<React.ComponentRef<typeof View>>(null);
   const current = FEED_KINDS.find(k => k.value === value)!;
-  const show = () => ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => { setAnchor({ x: x + w / 2, y: y + h + 8, w }); setOpen(true); });
-  const MENU = 260;
   return <>
-    <Pressable ref={ref} onPress={show} accessibilityRole="button" accessibilityLabel={`Feed: ${current.label}`} accessibilityHint="Escolhe entre Para você e Seguindo" hitSlop={8}
+    <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`Feed: ${current.label}`} accessibilityHint="Escolhe entre Para você e Seguindo" hitSlop={8}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, opacity: pressed ? 0.8 : 1 })}>
       <Text style={{ fontSize: 17, lineHeight: 22, fontWeight: '500' }}>{current.label}</Text>
-      <ChevronDown size={16} color={Colors.inkMuted} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
+      <ChevronDown size={16} color={Colors.inkMuted} />
     </Pressable>
-    <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)} statusBarTranslucent>
-      <Pressable style={{ flex: 1 }} onPress={() => setOpen(false)} accessibilityLabel="Fechar">
-        <View style={{ position: 'absolute', top: anchor.y, left: anchor.x - MENU / 2, width: MENU, borderRadius: Radius.md, backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.line, padding: 6, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 12 }}>
-          {FEED_KINDS.map(k => {
-            const selected = k.value === value;
-            return <Pressable key={k.value} onPress={() => { onChange(k.value); setOpen(false); }} accessibilityRole="menuitem" accessibilityState={{ selected }}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 12, backgroundColor: pressed ? Colors.surfaceChip : 'transparent' })}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={{ fontSize: 15, fontWeight: '700' }} color={selected ? Colors.voltInk : Colors.ink}>{k.label}</Text>
-                <Text muted style={{ fontSize: 12 }}>{k.caption}</Text>
-              </View>
-              {selected && <Check size={18} color={Colors.voltInk} />}
-            </Pressable>;
-          })}
-        </View>
-      </Pressable>
-    </Modal>
+    <ActionMenu visible={open} title="O que ver no feed" onClose={() => setOpen(false)} items={FEED_KINDS.map(k => ({
+      key: k.value, icon: k.icon, title: k.label, caption: k.caption, selected: k.value === value, onPress: () => onChange(k.value),
+    }))} />
   </>;
 }
 

@@ -116,11 +116,9 @@ function CustomAmountDialog({ saving, onSave, onClose }: { saving: boolean; onSa
     if (await onSave(decimal(value) ?? 0)) onClose();
   };
   return (
-    <Dialog visible onClose={onClose} title="Outra quantidade" description="Quanto você bebeu (em ml)?">
+    <Dialog visible onClose={onClose} title="Outra quantidade" description="Quanto você bebeu (em ml)?"
+      footer={<Button size="lg" icon={Droplets} title="Adicionar" onPress={save} disabled={!value} loading={saving} />}>
       <Input label="Quantidade (ml)" placeholder="Ex: 350" keyboardType="number-pad" value={value} onChangeText={setValue} autoFocus />
-      <Row style={{ gap: Spacing.three }}>
-        <Button icon={Droplets} title="Adicionar" onPress={save} disabled={!value} loading={saving} style={{ flex: 1 }} />
-      </Row>
     </Dialog>
   );
 }
@@ -144,11 +142,9 @@ function GoalDialog({ visible, goal, onClose }: { visible: boolean; goal: number
   };
 
   return (
-    <Dialog visible={visible} onClose={onClose} title="Meta diária" description="Qual seu objetivo de consumo de água (em ml)?">
+    <Dialog visible={visible} onClose={onClose} title="Meta diária" description="Qual seu objetivo de consumo de água (em ml)?"
+      footer={<Button size="lg" title="Salvar meta" onPress={save} loading={setGoal.isPending} />}>
       <Input label="Meta (ml)" keyboardType="number-pad" value={value} onChangeText={setValue} />
-      <Row style={{ gap: Spacing.three }}>
-        <Button title="Salvar meta" onPress={save} loading={setGoal.isPending} style={{ flex: 1 }} />
-      </Row>
     </Dialog>
   );
 }

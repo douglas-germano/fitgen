@@ -1,19 +1,19 @@
-import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Droplets, Play, Plus, Sparkles, Target, Utensils } from 'lucide-react-native';
-import { useState } from 'react';
+import { Droplets, Dumbbell, Play, Plus, Sparkles, Target, Utensils } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import { CheckIn, openSession, SessionRows, useDaySuggestion } from '@/components/checkin';
+import { CheckInRow, openSession, SessionRows, useDaySuggestion } from '@/components/checkin';
+import { CheckInSheet } from '@/components/checkin-sheet';
 import { coverFor, type CoverName } from '@/components/cinematic';
 import { type DayDashboard } from '@/components/dashboard-sections';
 import { PhotoAction, PhotoHero, PhotoStory, PlainList, PlainRow, SectionTitle, WeekStrip } from '@/components/editorial';
 import { MealLogger } from '@/components/meal-logger';
-import { Text } from '@/components/ui';
+import { WaterLogger } from '@/components/water-logger';
 import { Radius, Spacing } from '@/constants/theme';
-import { useActiveSession, useLogWater, useWorkoutHistory } from '@/hooks/queries';
-import { errorMessage } from '@/lib/api';
-import { AppAlert } from '@/lib/feedback';
+import { useActiveSession, useWorkoutHistory } from '@/hooks/queries';
+import { useCheckin, useCheckinSkipped, useSkipCheckin } from '@/lib/checkin';
+import { useEntryRevealed } from '@/providers/entry';
 import { SESSIONS, sessionMinutes } from '@/lib/sessions';
 import { formatLiters, nextWorkout, sessionForDay, relativeDayLabel, todaysWorkout, weekCells, workoutMinutes, workoutTitle } from '@/lib/workout';
 import { useColors } from '@/providers/theme';
@@ -97,7 +97,7 @@ export function HomeHero({ d, height }: { d: DayDashboard; height: number }) {
 }
 
 /**
- * The day in light type: how you are, what you did, light movement and the week.
+ * The day in light type: how you are, what is left today, the week, then light movement.
  * Goals, calories and medals live one level down (Nutrição, Progresso), not on the first screen.
  */
 export function HomeBody({ d }: { d: DayDashboard }) {
@@ -105,8 +105,25 @@ export function HomeBody({ d }: { d: DayDashboard }) {
   const { plan, today, workoutToday } = useToday(d);
   const suggestion = useDaySuggestion(workoutToday);
   const history = useWorkoutHistory().data;
-  const logWater = useLogWater();
   const [mealOpen, setMealOpen] = useState(false);
+  const [waterOpen, setWaterOpen] = useState(false);
+  const checkin = useCheckin();
+  const skipped = useCheckinSkipped();
+  const skip = useSkipCheckin();
+  const revealed = useEntryRevealed();
+  const [checkinOpen, setCheckinOpen] = useState(false);
+  const asked = useRef(false);
+
+  // Once a day, the first time Início settles, Otto asks how you are; "Agora não" holds it until tomorrow.
+  const ready = !checkin.isLoading && !skipped.isLoading && !d.isLoading && revealed;
+  const shouldAsk = ready && !checkin.data && !skipped.data && d.profile.data?.onboarding_completed !== false;
+  useEffect(() => {
+    if (!shouldAsk || asked.current) return;
+    asked.current = true;
+    const timer = setTimeout(() => setCheckinOpen(true), 900);
+    return () => clearTimeout(timer);
+  }, [shouldAsk]);
+  const train = () => plan && today && router.push(`/workout/${plan.id}/play/${today.id}`);
 
   const water = d.dashboard.data?.hydration?.consumed_ml ?? 0;
   const meals = d.nutrition.data?.meals?.length ?? 0;
@@ -116,7 +133,9 @@ export function HomeBody({ d }: { d: DayDashboard }) {
 
   return (
     <>
-      <CheckIn workoutToday={workoutToday} onTrain={() => plan && today && router.push(`/workout/${plan.id}/play/${today.id}`)} />
+      {checkinOpen && <CheckInSheet visible current={checkin.data} name={d.profile.data?.name?.split(' ')[0]}
+        workout={workoutToday && plan && today ? { cover: coverFor(today), title: shortTitle(workoutTitle(today)), meta: dayMeta(today), start: () => router.push(`/workout/${plan.id}/play/${today.id}`) } : undefined}
+        onClose={() => setCheckinOpen(false)} onSkip={() => { setCheckinOpen(false); skip.mutate(); }} />}
 
       {d.profile.data?.onboarding_completed === false && (
         <PlainRow icon={Target} title="Termine seu perfil" caption="Conte seus objetivos e os dias em que pode treinar." onPress={() => router.push('/onboarding')} />
@@ -125,24 +144,16 @@ export function HomeBody({ d }: { d: DayDashboard }) {
       <View style={{ gap: Spacing.two }}>
         <SectionTitle title="Hoje" />
         <PlainList>
+          <CheckInRow workoutToday={workoutToday} onOpen={() => setCheckinOpen(true)} />
+          {/* The check-in asked for something lighter: the planned workout stays one tap away. */}
+          {suggestion && !suggestion.train && workoutToday ? (
+            <PlainRow icon={Dumbbell} title="Treinar mesmo assim" caption="Seu treino de hoje continua no plano" onPress={train} />
+          ) : null}
           <PlainRow icon={Utensils} title="Registrar refeição" caption={meals ? `${meals} ${meals === 1 ? 'refeição registrada' : 'refeições registradas'} hoje` : null}
             onPress={() => setMealOpen(true)} trailing={<Plus size={20} color={colors.ink} strokeWidth={1.4} />} />
-          <PlainRow icon={Droplets} title={logWater.isPending ? 'Salvando…' : 'Registrar água'} caption={water ? `${formatLiters(water)} hoje` : null}
-            trailing={<>
-              <Text muted style={{ fontSize: 14, lineHeight: 20 }}>250 ml</Text>
-              <Plus size={20} color={colors.ink} strokeWidth={1.4} />
-            </>}
-            onPress={logWater.isPending ? undefined : () => logWater.mutate(250, {
-              onSuccess: () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
-              onError: (e) => AppAlert.alert('Não foi possível registrar a água', errorMessage(e)),
-            })} />
+          <PlainRow icon={Droplets} title="Registrar água" caption={water ? `${formatLiters(water)} hoje` : null}
+            onPress={() => setWaterOpen(true)} trailing={<Plus size={20} color={colors.ink} strokeWidth={1.4} />} />
         </PlainList>
-      </View>
-
-      <View style={{ gap: Spacing.two }}>
-        <SectionTitle title="Movimento leve" />
-        {/* The session already in the photo is not listed twice. */}
-        <SessionRows exclude={suggestion && !suggestion.train ? suggestion.session : undefined} />
       </View>
 
       <View style={{ gap: Spacing.five }}>
@@ -154,7 +165,14 @@ export function HomeBody({ d }: { d: DayDashboard }) {
         ) : null}
       </View>
 
+      <View style={{ gap: Spacing.two }}>
+        <SectionTitle title="Movimento leve" />
+        {/* The session already in the photo is not listed twice. */}
+        <SessionRows exclude={suggestion && !suggestion.train ? suggestion.session : undefined} />
+      </View>
+
       {mealOpen && <MealLogger visible onClose={() => setMealOpen(false)} />}
+      {waterOpen && <WaterLogger visible onClose={() => setWaterOpen(false)} />}
     </>
   );
 }

@@ -30,9 +30,13 @@ export function subscribeFeedback(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 
+/** Whether any sheet or dialog is open over the page. */
+export const sheetIsOpen = () => scopes.length > 0;
+
 /** Feedback belongs to the top open sheet, so it never competes with another native modal. */
 export function registerFeedbackScope(scope: string) {
   scopes = [...scopes, scope];
+  emit();
   return () => {
     scopes = scopes.filter((entry) => entry !== scope);
     queue = queue.map((request) => request.scope === scope ? { ...request, scope: scopes.at(-1) ?? 'root' } : request);

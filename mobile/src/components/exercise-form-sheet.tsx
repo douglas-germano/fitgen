@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { KeyboardDoneBar, Stepper } from '@/components/stepper';
-import { Button, Dialog, Input, ListItem, Row, Text, type DialogHandle } from '@/components/ui';
+import { Button, Dialog, Input, ListItem, Row, SearchField, Text, type DialogHandle } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useExerciseLibrary } from '@/hooks/queries';
 import { exerciseCaption, filterLibrary } from '@/lib/exercise-library';
@@ -80,7 +80,6 @@ export function ExerciseFormSheet({
   return (
     <Dialog
       ref={sheet}
-      sheet
       sheetSize="registration"
       visible
       onClose={onClose}
@@ -92,7 +91,7 @@ export function ExerciseFormSheet({
             <Text variant="titleSm">{form.name}</Text>
             {picking ? (
               <>
-                <Input label="Buscar na biblioteca" placeholder="Nome, músculo ou equipamento" value={query} onChangeText={setQuery} />
+                <SearchField label="Buscar na biblioteca" placeholder="Nome, músculo ou equipamento" value={query} onChangeText={setQuery} />
                 {library.isLoading ? <Text muted>Carregando exercícios…</Text> : null}
                 {library.error && !library.data ? <Button variant="soft" title="Tentar novamente" onPress={() => library.refetch()} /> : null}
                 {!library.isLoading && !library.error && suggestions.length === 0 ? <Text muted>Nenhum exercício encontrado.</Text> : null}

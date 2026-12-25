@@ -53,6 +53,7 @@ const CENTERED: ReadonlySet<CoverName> = new Set(['dupla', 'yoga', 'yoganoite', 
 
 /** Same scenes with a woman, for accounts whose profile says so. Covers missing here already show a woman. */
 const FEMALE_COVERS: Partial<Record<CoverName, number>> = {
+  arlivre: require('../../assets/images/covers/cover-arlivre-f.jpg'),
   bracos: require('../../assets/images/covers/cover-bracos-f.jpg'),
   core: require('../../assets/images/covers/cover-core-f.jpg'),
   costas: require('../../assets/images/covers/cover-costas-f.jpg'),
@@ -148,7 +149,7 @@ export function Eyebrow({ text }: { text: string }) {
 
 // ---------- Hero ----------
 
-/** Full-bleed photo with a crisp edge and an optional label at the bottom left. */
+/** Full-bleed photo with rounded bottom corners, like the home one, and an optional label at the bottom left. */
 export function Hero({ cover, icon, badge, live = true, height = 320, style }: {
   cover?: CoverName;
   icon?: LucideIcon;
@@ -158,7 +159,7 @@ export function Hero({ cover, icon, badge, live = true, height = 320, style }: {
   style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <View style={[{ height, overflow: 'hidden' }, style]}>
+    <View style={[{ height, overflow: 'hidden', borderBottomLeftRadius: Radius.lg, borderBottomRightRadius: Radius.lg, borderCurve: 'continuous' }, style]}>
       <Photo cover={cover} icon={cover ? undefined : icon} style={StyleSheet.absoluteFill} />
       {badge ? <View style={{ position: 'absolute', left: Spacing.five, bottom: Spacing.five }}><StatusBadge label={badge} live={live} /></View> : null}
     </View>

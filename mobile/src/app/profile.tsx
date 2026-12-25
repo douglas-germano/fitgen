@@ -7,7 +7,8 @@ import { Award, BadgeCheck, Bell, Camera, CircleHelp, Dumbbell, Footprints, Hear
 import { useState } from 'react';
 import { Linking, Platform, Pressable, TextInput, View } from 'react-native';
 
-import { Avatar, Button, Dialog, Input, ListItem, Page, PageSkeleton, QueryError, Row, Text, TopBar, HeaderTextButton, TitleAnchor } from '@/components/ui';
+import { Avatar, Button, Dialog, Input, Page, PageSkeleton, QueryError, Row, Text, TopBar, HeaderTextButton, TitleAnchor } from '@/components/ui';
+import { ActionMenu } from '@/components/action-menu';
 import { Tag } from '@/components/cinematic';
 import { fontFor, Radius, Spacing } from '@/constants/theme';
 import { useAppTheme, useColors } from '@/providers/theme';
@@ -36,7 +37,6 @@ export default function ProfileScreen() {
   const [nameOpen, setNameOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [editOpen, setEditOpen] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   const { preference, setPreference } = useAppTheme();
@@ -152,21 +152,12 @@ export default function ProfileScreen() {
         <Text variant="caption">FitGen {Constants.expoConfig?.version ?? '—'}</Text>
       </View>
 
-      {photoOpen && (
-        <Dialog visible sheet title="Foto de perfil" onClose={() => setPhotoOpen(false)}>
-          <ListItem icon={Camera} title="Tirar foto" onPress={() => { setPhotoOpen(false); void changePhoto('camera'); }} />
-          <ListItem icon={ImageIcon} iconTone="chip" title="Escolher da galeria" onPress={() => { setPhotoOpen(false); void changePhoto('library'); }} />
-        </Dialog>
-      )}
-      {editOpen && (
-        <Dialog visible title="Editar perfil" onClose={() => setEditOpen(false)}>
-          <ListItem icon={User} title="Alterar nome" caption={profile?.name} arrow onPress={() => { setEditOpen(false); setNameOpen(true); }} />
-          <ListItem icon={Camera} title={uploading ? 'Enviando foto…' : 'Alterar foto'} arrow onPress={uploading ? undefined : () => { setEditOpen(false); void changePhoto(); }} />
-          {!web && <ListItem icon={Target} title="Objetivos e dados físicos" arrow onPress={() => { setEditOpen(false); router.push('/profile-edit'); }} />}
-        </Dialog>
-      )}
+      <ActionMenu visible={photoOpen} title="Foto de perfil" onClose={() => setPhotoOpen(false)} items={[
+        { key: 'camera', icon: Camera, title: 'Tirar foto', onPress: () => void changePhoto('camera') },
+        { key: 'library', icon: ImageIcon, title: 'Escolher da galeria', onPress: () => void changePhoto('library') },
+      ]} />
       {themeOpen && (
-        <Dialog visible sheet title="Aparência" description="Em Sistema, o FitGen acompanha o modo claro/escuro do celular." onClose={() => setThemeOpen(false)}>
+        <Dialog visible title="Aparência" description="Em Sistema, o FitGen acompanha o modo claro/escuro do celular." onClose={() => setThemeOpen(false)}>
           <ChoiceField<ThemePreference>
             label="Tema do aplicativo"
             value={preference}
@@ -238,11 +229,9 @@ function NameDialog({ current, onClose }: { current: string; onClose: () => void
   };
 
   return (
-    <Dialog visible onClose={onClose} title="Alterar Nome" description="Seu nome de exibição no app.">
+    <Dialog visible onClose={onClose} title="Alterar Nome" description="Seu nome de exibição no app."
+      footer={<Button size="lg" title="Salvar" onPress={save} loading={loading} />}>
       <Input label="Novo Nome" value={name} onChangeText={setName} autoFocus />
-      <Row style={{ gap: Spacing.three }}>
-        <Button title="Salvar" onPress={save} loading={loading} style={{ flex: 1 }} />
-      </Row>
     </Dialog>
   );
 }
@@ -289,7 +278,7 @@ function PasswordDialog({ onClose }: { onClose: () => void }) {
   );
   return (
     // iPhone PasswordView: a grouped list of secure fields with the rule as a footer.
-    <Dialog visible sheet onClose={onClose} title={hasPassword ? 'Alterar senha' : 'Criar senha'}
+    <Dialog visible onClose={onClose} title={hasPassword ? 'Alterar senha' : 'Criar senha'}
       footer={<Button size="lg" title="Salvar" onPress={save} loading={loading} />}>
       <Group>
         {hasPassword ? secure(form.old, (old) => setForm({ ...form, old }), 'Senha atual', 'password') : null}

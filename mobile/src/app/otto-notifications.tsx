@@ -99,7 +99,7 @@ function TimeSheet({ title, minutes, onSave, onClose }: { title: string; minutes
     </View>
   );
   return (
-    <Dialog visible sheet title={title} onClose={onClose} footer={<Button size="lg" title="Salvar" onPress={() => onSave(value)} />}>
+    <Dialog visible title={title} onClose={onClose} footer={<Button size="lg" title="Salvar" onPress={() => onSave(value)} />}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: Spacing.four }}>
         {column('Horas', h, () => set(h - 1, m), () => set(h + 1, m))}
         <Text font="display" style={{ fontSize: 56, lineHeight: 64, fontWeight: '700', marginBottom: 28, includeFontPadding: false }}>:</Text>

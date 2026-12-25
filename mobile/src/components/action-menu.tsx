@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { ChevronRight, MessageCircle, Plus, type LucideIcon } from 'lucide-react-native';
+import { Check, ChevronRight, MessageCircle, Plus, type LucideIcon } from 'lucide-react-native';
 import { useRef, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -165,6 +165,10 @@ export type ActionMenuItem = {
   tone?: 'volt' | 'chip';
   title: string;
   caption?: string;
+  /** Destructive action. */
+  danger?: boolean;
+  /** For a menu that picks one of several values: a check on the current one, and no arrows. */
+  selected?: boolean;
   onPress: () => void;
 } & ({ icon: LucideIcon; leading?: never } | { leading: ReactNode; icon?: never });
 
@@ -172,12 +176,14 @@ export type ActionMenuItem = {
  * Bottom sheet of actions opened by the floating "+".
  * The chosen action runs only after the sheet is gone, so it can safely open another sheet.
  */
-export function ActionMenu({ visible, title, items, onClose, compact = false }: {
+export function ActionMenu({ visible, title, items, onClose, compact = false, header }: {
   visible: boolean;
   title: string;
   items: ActionMenuItem[];
   onClose: () => void;
   compact?: boolean;
+  /** Something of its own above the actions; `dismiss` closes the card. */
+  header?: (dismiss: () => void) => ReactNode;
 }) {
   const Colors = useColors();
   const sheet = useRef<DialogHandle>(null);
@@ -196,7 +202,6 @@ export function ActionMenu({ visible, title, items, onClose, compact = false }: 
   return (
     <Dialog
       ref={sheet}
-      sheet
       visible={visible}
       title={title}
       onClose={() => {
@@ -205,6 +210,7 @@ export function ActionMenu({ visible, title, items, onClose, compact = false }: 
         if (Platform.OS !== 'ios') run();
       }}
       onDismissed={run}>
+      {header ? <MenuHeader render={header} dismiss={() => sheet.current?.dismiss()} /> : null}
       <View style={compact ? undefined : { gap: Spacing.two }}>
         {items.map((item, index) => compact ? (
           <Pressable
@@ -232,13 +238,19 @@ export function ActionMenu({ visible, title, items, onClose, compact = false }: 
             iconTone={item.tone ?? 'chip'}
             title={item.title}
             caption={item.caption}
+            danger={item.danger}
             onPress={() => choose(item)}
-            arrow
+            right={item.selected ? <Check size={18} color={Colors.ink} strokeWidth={1.6} accessibilityLabel="Selecionado" /> : undefined}
+            arrow={item.selected === undefined}
           />
         ))}
       </View>
     </Dialog>
   );
+}
+
+function MenuHeader({ render, dismiss }: { render: (dismiss: () => void) => ReactNode; dismiss: () => void }) {
+  return render(dismiss);
 }
 
 const styles = StyleSheet.create({
