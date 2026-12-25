@@ -8,9 +8,9 @@ from app.modules.identity.domain.models import User, UserProfile
 from app.modules.training.application.exercise_animations import exercise_animation_url
 from app.modules.training.application.practices import WEEK, practices_for_week
 from app.modules.training.domain.exercise_library import ExerciseLibrary
-from app.modules.training.domain.models import WorkoutPlan, WorkoutDay, Exercise, ExerciseLog, WorkoutSession
+from app.modules.training.domain.models import WorkoutPlan, WorkoutDay, Exercise, ExerciseLog, WorkoutSession, PracticeSession
 from sqlalchemy.orm import joinedload
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 
 def exercise_fields(data):
@@ -249,8 +249,27 @@ def get_workout_details(plan_id):
         "is_active": plan.is_active,
         "created_at": iso_utc(plan.created_at),
         "days": days_data,
-        "practices": practices_for_week(profile.onboarding_answers if profile else None, [day.day_of_week for day in plan.days])
+        "practices": week_practices(user_id, profile, plan.days)
     }), 200
+
+
+def week_practices(user_id, profile, days):
+    """The guided session of each free day, from the answers, the workouts around it and what was done lately."""
+    if not days:
+        return {}  # no week to complete, no need to read the history
+    today = today_for(user_id)
+    recent = db.session.query(PracticeSession.session_key, db.func.count()).filter(
+        PracticeSession.user_id == user_id,
+        PracticeSession.started_at >= datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=28),  # UTC
+    ).group_by(PracticeSession.session_key).all()
+    year, week, _ = today.isocalendar()
+    return practices_for_week(
+        profile.onboarding_answers if profile else None,
+        [day.day_of_week for day in days],
+        muscles_by_day={day.day_of_week: day.muscle_groups for day in days},
+        done=dict(recent),
+        seed=f'{user_id}:{year}-{week}',
+    )
 
 @workouts_bp.route('', methods=['POST'])
 @jwt_required()

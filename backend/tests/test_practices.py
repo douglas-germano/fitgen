@@ -9,29 +9,65 @@ from flask_jwt_extended import JWTManager, create_access_token
 from sqlalchemy import insert
 
 from app.modules.identity.domain.models import User
-from app.modules.training.application.practices import MAX_PRACTICE_DAYS, SESSION_NAMES, practices_for_week, suggested_practices
+from app.modules.training.application.practices import MAX_PRACTICE_DAYS, SESSION_NAMES, WEEK, practices_for_week
 from app.modules.training.domain.models import PracticeSession
 from app.modules.training.interface import routes_practices
 from app.shared import model_registry  # noqa: F401 - registers user relationships
 from app.shared.extensions import db
 
 
+ASKED = {'yoga', 'yoganoite', 'pilates', 'postura', 'meditar', 'meditarnoite'}
+MWF = ['monday', 'wednesday', 'friday']
+
+
 class WeekTests(unittest.TestCase):
     def test_only_on_free_days_and_never_more_than_three(self):
-        for days in (['monday'], ['monday', 'wednesday', 'friday'], ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']):
+        for days in (['monday'], MWF, ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']):
             week = practices_for_week({'practices': ['yoga']}, days)
             self.assertFalse(set(week) & set(days))
             self.assertEqual(len(week), min(MAX_PRACTICE_DAYS, 7 - len(days)))
             self.assertLessEqual(set(week.values()), set(SESSION_NAMES))
         self.assertEqual(practices_for_week({}, []), {})
-        self.assertEqual(practices_for_week(None, ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']), {})
+        self.assertEqual(practices_for_week(None, list(WEEK)), {})
 
-    def test_follows_the_answers(self):
-        self.assertEqual(suggested_practices({'practices': ['yoga', 'pilates', 'meditation']}), ['yoga', 'pilates', 'meditar'])
-        self.assertEqual(suggested_practices({'practices': ['pilates'], 'injuries': 'lombar'})[0], 'postura')
-        self.assertEqual(suggested_practices({'practices': [], 'stress': 'high', 'sleep': 'poor'}), ['yoganoite', 'meditar'])
-        self.assertEqual(suggested_practices({'practices': []}), ['mobilidade', 'alongamento'])
-        self.assertEqual(suggested_practices(None), ['yoga', 'mobilidade'])  # signed up before these questions
+    def test_never_brings_what_was_not_asked(self):
+        for answers in (None, {}, {'practices': []}, {'practices': [], 'stress': 'high', 'sleep': 'poor', 'injuries': 'joelho'}):
+            for seed in ('a', 'b', 'c'):
+                week = practices_for_week(answers, MWF, seed=seed)
+                self.assertFalse(set(week.values()) & ASKED, (answers, week))
+        week = practices_for_week({'practices': ['pilates']}, MWF)
+        self.assertFalse(set(week.values()) & {'yoga', 'yoganoite', 'meditar', 'meditarnoite'})
+        self.assertTrue(set(week.values()) & {'pilates', 'postura'})
+
+    def test_no_repeats_inside_a_week(self):
+        for liked in ([], ['yoga'], ['yoga', 'pilates', 'meditation']):
+            week = practices_for_week({'practices': liked}, ['monday', 'thursday'])
+            self.assertEqual(len(set(week.values())), len(week), week)
+
+    def test_follows_the_day_before_and_the_answers(self):
+        legs = practices_for_week({'practices': []}, ['monday'], muscles_by_day={'monday': ['quadriceps', 'glutes']})
+        self.assertIn(legs['tuesday'], ('alongamento', 'mobilidade'))
+        sleepy = practices_for_week({'practices': ['yoga', 'meditation'], 'sleep': 'poor'}, MWF)
+        self.assertTrue(set(sleepy.values()) & {'yoganoite', 'meditarnoite'})
+        tense = practices_for_week({'practices': ['meditation'], 'stress': 'high'}, MWF)
+        self.assertIn('meditar', tense.values())
+        hurt = practices_for_week({'practices': ['pilates'], 'injuries': 'lombar'}, MWF)
+        self.assertIn('postura', hurt.values())
+        self.assertNotIn('pilates', hurt.values())
+
+    def test_the_day_after_a_workout_comes_first(self):
+        week = practices_for_week({}, ['monday', 'tuesday'])
+        self.assertIn('wednesday', week)
+        self.assertEqual(len(week), 3)
+        self.assertFalse(any(WEEK[WEEK.index(d) + 1] in week for d in week if d != 'sunday'))  # never two in a row
+
+    def test_what_was_done_weighs_and_the_week_is_stable(self):
+        base = {'practices': ['yoga', 'pilates', 'meditation']}
+        self.assertEqual(practices_for_week(base, MWF, seed='x'), practices_for_week(base, MWF, seed='x'))
+        liked = practices_for_week(base, MWF, done={'meditarnoite': 3}, seed='x')
+        self.assertIn('meditarnoite', liked.values())
+        weeks = {tuple(practices_for_week({}, MWF, seed=f'u:{n}').values()) for n in range(20)}
+        self.assertGreater(len(weeks), 1)  # not the same fixed week forever
 
 
 class PracticeApiTests(unittest.TestCase):
