@@ -176,6 +176,7 @@ function Screens({ inside, needsOnboarding }: { inside: boolean; needsOnboarding
           <Stack.Screen name="shopping-list" />
           <Stack.Screen name="nutrition-history" />
           <Stack.Screen name="privacy" />
+          <Stack.Screen name="about" />
           <Stack.Screen name="delete-account" />
           <Stack.Screen name="paywall" />
           </Stack.Protected>

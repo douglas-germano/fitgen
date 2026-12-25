@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { Award, BadgeCheck, Bell, Camera, CircleHelp, Dumbbell, FileText, Footprints, HeartPulse, Image as ImageIcon, KeyRound, Mail, MessagesSquare, ShieldCheck, SunMoon, Target, Trash2, User, Users } from 'lucide-react-native';
+import { Award, BadgeCheck, Bell, Camera, CircleHelp, Dumbbell, FileText, Footprints, HeartPulse, Image as ImageIcon, Info, KeyRound, Mail, MessagesSquare, ShieldCheck, SunMoon, Target, Trash2, User, Users } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, Platform, Pressable, TextInput, View } from 'react-native';
 
@@ -134,6 +134,7 @@ export default function ProfileScreen() {
         <ProfileRow icon={FileText} title="Termos de uso" onPress={() => void Linking.openURL('https://fitgen.pro/termos')} />
         <ProfileRow icon={ShieldCheck} title="Política de privacidade" onPress={() => router.push('/privacy')} />
         <ProfileRow icon={CircleHelp} title="Ajuda" onPress={contactSupport} />
+        <ProfileRow icon={Info} title="Sobre" onPress={() => router.push('/about')} />
         <ProfileRow icon={Trash2} title="Excluir minha conta" onPress={() => router.push('/delete-account')} />
       </ProfileGroup>
 

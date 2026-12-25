@@ -97,6 +97,14 @@ export interface LibraryExercise {
   video_url?: string | null;
   thumbnail_url?: string | null;
   animation_url?: string | null;
+  /** From the MoveKit data (older servers leave them out). */
+  met?: number | null;
+  mechanic?: 'compound' | 'isolation' | null;
+  force_type?: string | null;
+  is_unilateral?: boolean | null;
+  movement_patterns?: string[];
+  /** Other names the exercise goes by, used by search. */
+  aliases?: string[];
 }
 
 export interface LibraryExerciseHistory {

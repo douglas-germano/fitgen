@@ -93,7 +93,9 @@ class WorkoutGeneratorService:
         # Filter exercises based on profile (basic filtering for now, can be expanded)
         # For simplicity and context limit, we might want to prioritize exercises
         # But for now let's just use all active ones to ensure variety, but mapped by ID
-        query = ExerciseLibrary.query.filter_by(is_active=True)
+        # The core of the library (FitGen's originals + MoveKit's starter pack) keeps the prompt
+        # short; the full library stays available for browsing and swaps.
+        query = ExerciseLibrary.query.filter_by(is_active=True, featured=True)
         
         # Example simple filter: if beginner, maybe exclude 'advanced' (optional)
         # if profile.experience_level and 'beginner' in profile.experience_level.lower():

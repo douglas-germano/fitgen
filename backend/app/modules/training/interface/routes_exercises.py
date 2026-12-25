@@ -1,3 +1,4 @@
+import gzip
 import math
 import uuid
 
@@ -36,6 +37,12 @@ def library_item(ex):
         'video_url': ex.video_url,
         'thumbnail_url': ex.thumbnail_url,
         'animation_url': exercise_animation_url(ex),
+        'met': ex.met,
+        'mechanic': ex.mechanic,
+        'force_type': ex.force_type,
+        'is_unilateral': ex.is_unilateral,
+        'movement_patterns': ex.movement_patterns or [],
+        'aliases': ex.aliases or [],
     }
 
 
@@ -44,7 +51,13 @@ def library_item(ex):
 def get_library():
     """The whole active exercise catalog (small; the app searches and filters it locally)."""
     rows = ExerciseLibrary.query.filter_by(is_active=True).order_by(ExerciseLibrary.name).all()
-    return jsonify([library_item(ex) for ex in rows]), 200
+    response = jsonify([library_item(ex) for ex in rows])
+    # ~700 exercises are close to 1 MB of JSON; gzip brings that to about a fifth.
+    if 'gzip' in request.headers.get('Accept-Encoding', ''):
+        response.set_data(gzip.compress(response.get_data(), compresslevel=6))
+        response.headers['Content-Encoding'] = 'gzip'
+        response.headers['Vary'] = 'Accept-Encoding'
+    return response, 200
 
 
 @exercises_bp.route('/library/<uuid:exercise_id>', methods=['GET'])

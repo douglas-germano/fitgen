@@ -41,8 +41,43 @@ class ExerciseLibraryTests(unittest.TestCase):
 
     def test_catalog_is_valid(self):
         self.assertGreaterEqual(catalog.validate(), 100)
-        self.assertEqual(set(ANIMATIONS), {exercise['name'] for exercise in catalog.EXERCISES})
+        self.assertEqual(set(ANIMATIONS), {exercise['name'] for exercise in catalog.FITGEN_EXERCISES})
         self.assertEqual(len(set(ANIMATIONS.values())), len(ANIMATIONS))
+
+    def test_movekit_data_is_merged(self):
+        by_name = {item['name']: item for item in catalog.EXERCISES}
+        self.assertGreater(len(catalog.EXERCISES), 700)
+        # A FitGen original keeps its own text and gains MoveKit's data.
+        bench = by_name['Supino Reto com Barra']
+        self.assertEqual(bench['movekit_slug'], 'barbell-bench-press')
+        self.assertEqual(bench['muscle_groups'][0], 'chest')
+        self.assertTrue(bench['met'] and bench['mechanic'] == 'compound' and bench['featured'])
+        self.assertIn('Barbell Bench Press', bench['aliases'])
+        # A FitGen original with no MoveKit twin is filled by hand.
+        self.assertIsNone(by_name['Roda Abdominal']['movekit_slug'])
+        self.assertTrue(by_name['Roda Abdominal']['met'])
+        # A new MoveKit exercise, written in FitGen's words and vocabulary.
+        straps = [item for item in catalog.EXERCISES if 'suspension_straps' in item['equipment_needed']]
+        self.assertGreater(len(straps), 40)
+        row = next(item for item in catalog.EXERCISES if item['movekit_slug'] == 'suspension-row')
+        self.assertEqual(row['muscle_groups'][0], 'upper_back')
+        self.assertTrue(row['instructions'] and row['tips'] and row['common_mistakes'] and row['description'])
+        # Only part of the library goes to the AI plan generator.
+        featured = sum(1 for item in catalog.EXERCISES if item['featured'])
+        self.assertTrue(len(catalog.FITGEN_EXERCISES) <= featured < 300)
+        # Watermarked preview URLs never enter the catalog.
+        self.assertFalse(any('previews.movekit.com' in str(item) for item in catalog.EXERCISES))
+
+    def test_seed_matches_by_movekit_slug_after_a_rename(self):
+        seed_exercise_library()
+        row = ExerciseLibrary.query.filter_by(movekit_slug='suspension-row').one()
+        row.name = 'Renomeado no admin'
+        row.met = None
+        db.session.commit()
+        created, _ = seed_exercise_library()
+        self.assertEqual(created, 0)  # found by slug: no duplicate under the catalog name
+        self.assertEqual(row.name, 'Renomeado no admin')
+        self.assertIsNotNone(row.met)  # MoveKit data always follows the catalog
 
     def test_seed_is_idempotent_and_keeps_admin_edits(self):
         self.assertEqual(seed_exercise_library(), (len(catalog.EXERCISES), 0))
@@ -63,10 +98,16 @@ class ExerciseLibraryTests(unittest.TestCase):
         hidden.is_active = False
         db.session.commit()
         items = self.client.get('/exercises/library', headers=self.headers).get_json()
+        zipped = self.client.get('/exercises/library', headers={**self.headers, 'Accept-Encoding': 'gzip, deflate'})
+        self.assertEqual(zipped.headers['Content-Encoding'], 'gzip')
+        import gzip, json
+        self.assertEqual(json.loads(gzip.decompress(zipped.data)), items)
         self.assertEqual(len(items), len(catalog.EXERCISES) - 1)
         plank = next(i for i in items if i['name'] == 'Prancha Frontal')
         self.assertEqual(plank['muscle_groups'][0], 'abs')
         self.assertGreater(len(plank['instructions']), 1)  # stored per line, served as a list
+        self.assertTrue(plank['met'])
+        self.assertIsInstance(plank['aliases'], list)
         detail = self.client.get(f"/exercises/library/{plank['id']}", headers=self.headers)
         self.assertEqual(detail.get_json()['name'], 'Prancha Frontal')
         self.assertEqual(detail.get_json()['animation_url'], plank['animation_url'])

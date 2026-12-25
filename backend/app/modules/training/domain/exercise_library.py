@@ -14,7 +14,8 @@ class ExerciseLibrary(db.Model):
         db.Index('ix_exercise_library_category', 'category'),
         db.Index('ix_exercise_library_difficulty_level', 'difficulty_level'),
         db.Index('ix_exercise_library_is_active', 'is_active'),
-        db.Index('ix_exercise_library_name', 'name', unique=True)
+        db.Index('ix_exercise_library_name', 'name', unique=True),
+        db.Index('ix_exercise_library_movekit_slug', 'movekit_slug', unique=True),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -31,6 +32,16 @@ class ExerciseLibrary(db.Model):
     instructions: Mapped[Optional[str]] = mapped_column(Text)
     tips: Mapped[Optional[str]] = mapped_column(Text)
     common_mistakes: Mapped[Optional[str]] = mapped_column(Text)
+    # Data from the MoveKit exercise database (CC BY 4.0), see data/movekit/NOTICE.md.
+    movekit_slug: Mapped[Optional[str]] = mapped_column(String(120))
+    met: Mapped[Optional[float]] = mapped_column(Double)
+    mechanic: Mapped[Optional[str]] = mapped_column(String(20))
+    force_type: Mapped[Optional[str]] = mapped_column(String(20))
+    is_unilateral: Mapped[Optional[bool]] = mapped_column(Boolean)
+    movement_patterns: Mapped[Optional[list]] = mapped_column(JSON)
+    aliases: Mapped[Optional[list]] = mapped_column(JSON)
+    # Offered to the AI plan generator; the rest of the library is for browsing and swaps.
+    featured: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
     is_active: Mapped[Optional[bool]] = mapped_column(Boolean, default=True)
     updated_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime, onupdate=datetime.datetime.utcnow)
 

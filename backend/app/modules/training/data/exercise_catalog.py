@@ -7,11 +7,13 @@ one per line, so the app can render them as lists.
 Vocabulary (the app maps these keys to labels and filters):
   muscles   chest, upper_chest, lats, upper_back, traps, lower_back, front_delt, side_delt,
             rear_delt, biceps, triceps, forearms, abs, obliques, quads, hamstrings, glutes,
-            adductors, abductors, calves, hip_flexors, full_body
+            adductors, abductors, calves, hip_flexors, tibialis, neck, full_body
             (the first muscle is the primary one)
   equipment barbell, dumbbells, kettlebell, ez_bar, machine, cable, smith_machine, bench,
             pull_up_bar, parallel_bars, resistance_band, bodyweight, mat, box, jump_rope,
-            cardio_machine, ab_wheel, weight_plate
+            cardio_machine, ab_wheel, weight_plate, suspension_straps, squat_rack, landmine,
+            stability_ball, medicine_ball, sled, slider, foam_roller, towel, chair, backpack,
+            bicycle, battle_rope, dowel, wrist_roller
   category  strength, cardio, flexibility, balance, plyometric
   level     beginner, intermediate, advanced
 """
@@ -19,12 +21,14 @@ Vocabulary (the app maps these keys to labels and filters):
 MUSCLES = {
     'chest', 'upper_chest', 'lats', 'upper_back', 'traps', 'lower_back', 'front_delt', 'side_delt',
     'rear_delt', 'biceps', 'triceps', 'forearms', 'abs', 'obliques', 'quads', 'hamstrings', 'glutes',
-    'adductors', 'abductors', 'calves', 'hip_flexors', 'full_body',
+    'adductors', 'abductors', 'calves', 'hip_flexors', 'tibialis', 'neck', 'full_body',
 }
 EQUIPMENT = {
     'barbell', 'dumbbells', 'kettlebell', 'ez_bar', 'machine', 'cable', 'smith_machine', 'bench',
     'pull_up_bar', 'parallel_bars', 'resistance_band', 'bodyweight', 'mat', 'box', 'jump_rope',
-    'cardio_machine', 'ab_wheel', 'weight_plate',
+    'cardio_machine', 'ab_wheel', 'weight_plate', 'suspension_straps', 'squat_rack', 'landmine',
+    'stability_ball', 'medicine_ball', 'sled', 'slider', 'foam_roller', 'towel', 'chair', 'backpack',
+    'bicycle', 'battle_rope', 'dowel', 'wrist_roller',
 }
 MUSCLE_LABELS = {
     'chest': 'Peito', 'upper_chest': 'Peito superior', 'lats': 'Dorsal', 'upper_back': 'Costas',
@@ -33,7 +37,8 @@ MUSCLE_LABELS = {
     'triceps': 'Tríceps', 'forearms': 'Antebraço', 'abs': 'Abdômen', 'obliques': 'Oblíquos',
     'quads': 'Quadríceps', 'hamstrings': 'Posterior de coxa', 'glutes': 'Glúteos',
     'adductors': 'Adutores', 'abductors': 'Abdutores', 'calves': 'Panturrilha',
-    'hip_flexors': 'Flexores do quadril', 'full_body': 'Corpo todo',
+    'hip_flexors': 'Flexores do quadril', 'tibialis': 'Tibial', 'neck': 'Pescoço',
+    'full_body': 'Corpo todo',
 }
 CATEGORIES = {'strength', 'cardio', 'flexibility', 'balance', 'plyometric'}
 LEVELS = {'beginner', 'intermediate', 'advanced'}
@@ -60,7 +65,7 @@ def ex(name, category, level, muscles, equipment, description, steps, tips, mist
 S, C, F, B, P = 'strength', 'cardio', 'flexibility', 'balance', 'plyometric'
 BEG, INT, ADV = 'beginner', 'intermediate', 'advanced'
 
-EXERCISES = [
+FITGEN_EXERCISES = [
     # ───────────────────────────── PEITO ─────────────────────────────
     ex('Supino Reto com Barra', S, INT, 'chest triceps front_delt', 'barbell bench',
        'Exercício base para força e volume do peitoral.',
@@ -792,13 +797,21 @@ EXERCISES = [
        'Girar o quadril para o lado | Arredondar as costas'),
 ]
 
+# The FitGen originals (with MoveKit's data added) plus the MoveKit exercises FitGen did not have.
+from app.modules.training.data.movekit_catalog import enrich, new_exercises  # noqa: E402
+
+EXERCISES = enrich(FITGEN_EXERCISES) + new_exercises()
+
 
 def validate():
     """Catches typos in the vocabulary before they reach the database."""
-    names = set()
+    names, slugs = set(), set()
     for item in EXERCISES:
-        assert item['name'] not in names, f"duplicate: {item['name']}"
-        names.add(item['name'])
+        assert item['name'].casefold() not in names, f"duplicate: {item['name']}"
+        names.add(item['name'].casefold())
+        slug = item.get('movekit_slug')
+        assert not slug or slug not in slugs, f"duplicate MoveKit slug: {slug}"
+        slugs.add(slug)
         assert item['category'] in CATEGORIES, item['name']
         assert item['difficulty_level'] in LEVELS, item['name']
         assert item['muscle_groups'] and set(item['muscle_groups']) <= MUSCLES, item['name']

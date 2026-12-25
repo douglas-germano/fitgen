@@ -7,6 +7,8 @@ from app.modules.training.application.exercise_animations import ANIMATIONS
 
 FIELDS = ('category', 'difficulty_level', 'muscle_groups', 'equipment_needed',
           'description', 'instructions', 'tips', 'common_mistakes')
+DATA_FIELDS = ('movekit_slug', 'met', 'mechanic', 'force_type', 'is_unilateral',
+               'movement_patterns', 'aliases', 'featured')
 
 
 def ensure_animation_column():
@@ -51,22 +53,25 @@ def ensure_exercise_history_schema():
 
 
 def seed_exercise_library(overwrite=False):
-    """Load the official catalog into exercise_library, matching rows by name.
+    """Load the official catalog into exercise_library, matching rows by MoveKit slug, then name.
 
-    Missing exercises are created. Existing ones only get their empty fields filled,
+    Missing exercises are created. Existing ones only get their empty text fields filled,
     so edits made in the admin panel survive redeploys; `overwrite` resets them to the
-    catalog. Returns (created, updated).
+    catalog. The MoveKit data fields (DATA_FIELDS) always follow the catalog: the admin
+    panel does not edit them. Returns (created, updated).
     """
     validate()
-    existing = {row.name: row for row in ExerciseLibrary.query.all()}
+    rows = ExerciseLibrary.query.all()
+    by_slug = {row.movekit_slug: row for row in rows if row.movekit_slug}
+    by_name = {row.name: row for row in rows}
     created = updated = 0
     for data in EXERCISES:
         name = data['name']
         animation_key = ANIMATIONS.get(name)
-        row = existing.get(name)
+        row = by_slug.get(data['movekit_slug']) or by_name.get(name)
         if row is None:
             db.session.add(ExerciseLibrary(name=name, is_active=True, animation_key=animation_key,
-                                           **{key: data[key] for key in FIELDS}))
+                                           **{key: data[key] for key in FIELDS + DATA_FIELDS}))
             created += 1
             continue
         changed = bool(animation_key and animation_key != row.animation_key)
@@ -74,6 +79,10 @@ def seed_exercise_library(overwrite=False):
             row.animation_key = animation_key
         for key in FIELDS:
             if (overwrite or not getattr(row, key)) and getattr(row, key) != data[key]:
+                setattr(row, key, data[key])
+                changed = True
+        for key in DATA_FIELDS:
+            if getattr(row, key) != data[key]:
                 setattr(row, key, data[key])
                 changed = True
         updated += changed
