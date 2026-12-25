@@ -2,6 +2,7 @@ from datetime import datetime
 import uuid
 from sqlalchemy.dialects.postgresql import UUID
 from app.shared.extensions import db
+from app.shared.utils.timezone import now_cuiaba
 
 class HydrationLog(db.Model):
     __tablename__ = 'hydration_logs'
@@ -10,7 +11,7 @@ class HydrationLog(db.Model):
     user_id = db.Column(UUID(as_uuid=True), db.ForeignKey('users.id'), nullable=False)
     
     amount_ml = db.Column(db.Integer, nullable=False)
-    logged_at = db.Column(db.DateTime, default=datetime.utcnow)
+    logged_at = db.Column(db.DateTime, default=now_cuiaba)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 class HydrationGoal(db.Model):

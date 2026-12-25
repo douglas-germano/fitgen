@@ -49,7 +49,7 @@ CATEGORY = {"workout": "WORKOUT", "water": "WATER", "nutrition": "MEAL", "streak
 
 @dataclass
 class DayState:
-    now: datetime                      # local (BRT) naive
+    now: datetime                      # the person's local time (aware when it comes from build_state)
     first_name: str = ""
     plan_day: str | None = None        # today's workout name, None on rest days / no plan
     trained_today: bool = False
@@ -82,7 +82,7 @@ class Nudge:
     key: str            # stable id for the day, e.g. "water-14"
     kind: str           # workout | water | nutrition | streak | summary
     voice: str          # copy template key
-    fire_at: datetime   # local (BRT) naive
+    fire_at: datetime   # the person's local time, same tzinfo as DayState.now
     reason: str         # why Otto sends it, shown in the app
     values: dict = field(default_factory=dict)
     title: str = ""
@@ -95,7 +95,7 @@ class Nudge:
     def to_dict(self):
         return {
             "key": self.key, "kind": self.kind, "category": self.category,
-            "fire_at": self.fire_at.isoformat() + "-03:00",
+            "fire_at": self.fire_at.isoformat(),
             "title": self.title, "body": self.body, "reason": self.reason,
         }
 
@@ -103,7 +103,7 @@ class Nudge:
 # --------------------------------------------------------------------------- rules
 
 def _at(now: datetime, minutes: int) -> datetime:
-    return datetime.combine(now.date(), time(0, 0)) + timedelta(minutes=minutes)
+    return datetime.combine(now.date(), time(0, 0), tzinfo=now.tzinfo) + timedelta(minutes=minutes)
 
 
 def _quiet(minutes: int, prefs: Prefs) -> bool:
@@ -311,8 +311,10 @@ def generate_voice(state: DayState, goal: str | None) -> dict | None:
 # --------------------------------------------------------------------------- database side
 
 def build_state(user, now: datetime | None = None) -> DayState:
+    """`now` is on the app clock; the day around it is the person's own."""
     from sqlalchemy import func
-    from app.shared.utils.timezone import now_cuiaba
+    from app.shared.user_timezone import timezone_for
+    from app.shared.utils.timezone import app_clock_to_utc, day_bounds, local_date, now_cuiaba, to_local, utc_to_app_clock
     from app.modules.gamification.domain.user_streak import UserStreak
     from app.modules.gamification.interface.routes import live_streak
     from app.modules.nutrition.domain.diet import DietPlan
@@ -320,12 +322,11 @@ def build_state(user, now: datetime | None = None) -> DayState:
     from app.modules.nutrition.domain.models import Meal
     from app.modules.training.domain.models import OutdoorSession, WorkoutDay, WorkoutPlan, WorkoutSession
 
-    now = now or now_cuiaba()
-    today = now.date()
-    day_start = datetime.combine(today, time.min)
-    day_end = datetime.combine(today, time.max)
-    utc = timedelta(hours=3)  # Outdoor sessions are UTC; indoor sessions use the application clock.
     uid = user.id
+    tz = timezone_for(uid)
+    now = to_local(now or now_cuiaba(), tz)
+    today = now.date()
+    day_start, day_end = day_bounds(today, today, tz)
 
     s = DayState(now=now, first_name=(user.name or "").split(" ")[0])
 
@@ -340,26 +341,25 @@ def build_state(user, now: datetime | None = None) -> DayState:
     sessions = WorkoutSession.query.filter(
         WorkoutSession.user_id == uid, WorkoutSession.started_at >= day_start - timedelta(days=35)).order_by(WorkoutSession.started_at).all()
     outdoor = OutdoorSession.query.filter(
-        OutdoorSession.user_id == uid, OutdoorSession.started_at >= day_start + utc - timedelta(days=35)).all()
+        OutdoorSession.user_id == uid, OutdoorSession.started_at >= app_clock_to_utc(day_start) - timedelta(days=35)).all()
     done = [x for x in sessions if x.status == "completed" and x.completed_at]
-    local = lambda dt: dt - utc  # noqa: E731
-    s.trained_today = any(day_start <= x.completed_at <= day_end for x in done) or \
-        any(day_start <= local(x.completed_at) <= day_end for x in outdoor)
+    # Outdoor sessions are stored in UTC; indoor ones on the app clock.
+    trained_at = [x.completed_at for x in done] + [utc_to_app_clock(x.completed_at) for x in outdoor]
+    s.trained_today = any(day_start <= at < day_end for at in trained_at)
     s.session_active = any(x.status in ("in_progress", "paused") and x.started_at >= day_start - timedelta(hours=6)
                            for x in sessions)
-    s.learned_workout_minutes = learned_minutes([x.started_at for x in done[-12:]])
+    s.learned_workout_minutes = learned_minutes([to_local(x.started_at, tz) for x in done[-12:]])
 
-    monday = day_start - timedelta(days=today.weekday())
-    s.week_done = len({x.completed_at.date() for x in done if monday <= x.completed_at <= day_end} |
-                      {local(x.completed_at).date() for x in outdoor if local(x.completed_at) >= monday})
+    monday = today - timedelta(days=today.weekday())
+    s.week_done = len({day for day in (local_date(at, tz) for at in trained_at) if monday <= day <= today})
     s.week_planned = len(plan_days)
 
     goal = HydrationGoal.query.filter_by(user_id=uid).first()
     s.water_goal_ml = goal.daily_goal_ml if goal else 2500
     s.water_ml = int(HydrationLog.query.with_entities(func.coalesce(func.sum(HydrationLog.amount_ml), 0)).filter(
-        HydrationLog.user_id == uid, HydrationLog.logged_at >= day_start, HydrationLog.logged_at <= day_end).scalar() or 0)
+        HydrationLog.user_id == uid, HydrationLog.logged_at >= day_start, HydrationLog.logged_at < day_end).scalar() or 0)
 
-    meals = Meal.query.filter(Meal.user_id == uid, Meal.consumed_at >= day_start, Meal.consumed_at <= day_end).all()
+    meals = Meal.query.filter(Meal.user_id == uid, Meal.consumed_at >= day_start, Meal.consumed_at < day_end).all()
     s.meals_today = len(meals)
     s.protein = sum(m.protein_g or 0 for m in meals)
     diet = DietPlan.query.filter_by(user_id=uid, is_active=True).order_by(DietPlan.created_at.desc()).first()
@@ -437,7 +437,8 @@ def tick(now: datetime | None = None, window_minutes: int = 35) -> int:
 
     Safe to run often (and from several processes one after the other): a nudge already saved today is skipped.
     """
-    from app.shared.utils.timezone import now_cuiaba
+    from app.shared.utils.timezone import day_bounds, now_cuiaba, to_local
+    from app.shared.user_timezone import timezone_for
     from app.modules.communication.application import push_service
     from app.modules.communication.application.notification_service import NotificationService
     from app.modules.communication.domain.device_token import DeviceToken
@@ -453,7 +454,6 @@ def tick(now: datetime | None = None, window_minutes: int = 35) -> int:
         return 0
     now = now or now_cuiaba()
     since = now - timedelta(minutes=window_minutes)
-    day_start = datetime.combine(now.date(), time.min)
     user_ids = {d.user_id for d in DeviceToken.query.filter(DeviceToken.is_active.is_(True),
                                                              DeviceToken.platform.in_(ready)).all()}
     sent = 0
@@ -462,9 +462,12 @@ def tick(now: datetime | None = None, window_minutes: int = 35) -> int:
             user = db.session.get(User, UUID(str(uid)))
             if not user or not user.is_active:
                 continue
+            tz = timezone_for(user.id)
+            first, last = to_local(since, tz), to_local(now, tz)
             _, _, nudges = agent_plan(user, since)
+            day_start, _ = day_bounds(first.date(), first.date(), tz)
             for n in nudges:
-                if not (since < n.fire_at <= now):
+                if not (first < n.fire_at <= last):
                     continue
                 link = f"nudge:{n.key}"[:50]
                 if Notification.query.filter(Notification.user_id == user.id, Notification.link_type == link,

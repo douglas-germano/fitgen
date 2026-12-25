@@ -1,3 +1,4 @@
+import uuid
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from app.shared.extensions import db
@@ -10,7 +11,9 @@ from app.modules.training.domain.models import WorkoutSession
 from app.modules.gamification.domain.achievements import UserAchievement
 from app.modules.gamification.application.service import GamificationService
 from app.modules.analytics.application.metrics_service import MetricsService
-from datetime import datetime, timedelta
+from app.shared.user_timezone import timezone_for
+from app.shared.utils.timezone import day_bounds, local_date, today_in
+from datetime import timedelta
 from sqlalchemy import func
 
 metrics_bp = Blueprint('metrics', __name__)
@@ -163,10 +166,10 @@ def get_dashboard_summary():
       200:
         description: A comprehensive summary of user metrics
     """
-    user_id = get_jwt_identity()
-    # Fix: Use Cuiabá Timezone for "Today" to match Meal logs
-    from app.shared.utils.timezone import get_today_cuiaba
-    today = get_today_cuiaba()
+    user_id = uuid.UUID(get_jwt_identity())
+    tz = timezone_for(user_id)
+    today = today_in(tz)
+    today_start, today_end = day_bounds(today, today, tz)
     
     # 1. Profile Info (Weight Progress or Goals)
     profile = UserProfile.query.filter_by(user_id=user_id).first()
@@ -176,7 +179,7 @@ def get_dashboard_summary():
     }
     
     # 2. Workout Consistency (Last 7 days)
-    week_ago = today - timedelta(days=7)
+    week_ago, _ = day_bounds(today - timedelta(days=7), today, tz)
     
     workouts_last_week = WorkoutSession.query.filter(
         WorkoutSession.user_id == user_id,
@@ -197,7 +200,7 @@ def get_dashboard_summary():
         
     achievements_data = [{
         "name": ua.achievement.name,
-        "date": ua.unlocked_at.strftime("%Y-%m-%d")
+        "date": local_date(ua.unlocked_at, tz).isoformat()
     } for ua in recent_achievements]
     
     # 5. Gamification (Level/XP)
@@ -212,7 +215,7 @@ def get_dashboard_summary():
     # Sum calories from meals today
     today_calories = db.session.query(func.sum(Meal.calories)).filter(
         Meal.user_id == user_id,
-        func.date(Meal.consumed_at) == today
+        Meal.consumed_at >= today_start, Meal.consumed_at < today_end
     ).scalar() or 0
     
     # 7. Hydration (Water Today)
@@ -223,12 +226,13 @@ def get_dashboard_summary():
     # Sum hydration logs today
     today_hydration = db.session.query(func.sum(HydrationLog.amount_ml)).filter(
         HydrationLog.user_id == user_id,
-        func.date(HydrationLog.logged_at) == today
+        HydrationLog.logged_at >= today_start, HydrationLog.logged_at < today_end
     ).scalar() or 0
     
     # 8. Workout Volume (Total weight × reps × sets this week vs last week)
     # This week
-    this_week_start = today - timedelta(days=today.weekday())
+    monday = today - timedelta(days=today.weekday())
+    this_week_start, _ = day_bounds(monday, today, tz)
     
     # Calculate volume from ExerciseLog (actual performed exercises)
     from app.modules.training.domain.models import ExerciseLog
@@ -241,13 +245,12 @@ def get_dashboard_summary():
     ).filter(
         ExerciseLog.user_id == user_id,
         WorkoutSession.status == 'completed',
-        func.date(WorkoutSession.started_at) >= this_week_start,
-        func.date(WorkoutSession.started_at) <= today
+        WorkoutSession.started_at >= this_week_start,
+        WorkoutSession.started_at < today_end
     ).scalar() or 0
     
     # Last week
-    last_week_start = this_week_start - timedelta(days=7)
-    last_week_end = this_week_start - timedelta(days=1)
+    last_week_start, _ = day_bounds(monday - timedelta(days=7), monday, tz)
     
     last_week_logs = db.session.query(
         func.sum(ExerciseLog.weight_used_kg * ExerciseLog.reps_done)
@@ -257,8 +260,8 @@ def get_dashboard_summary():
     ).filter(
         ExerciseLog.user_id == user_id,
         WorkoutSession.status == 'completed',
-        func.date(WorkoutSession.started_at) >= last_week_start,
-        func.date(WorkoutSession.started_at) <= last_week_end
+        WorkoutSession.started_at >= last_week_start,
+        WorkoutSession.started_at < this_week_start
     ).scalar() or 0
     
     # Calculate percentage change

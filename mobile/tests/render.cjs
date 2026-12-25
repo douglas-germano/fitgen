@@ -94,6 +94,7 @@ const stubs = {
   'expo-image':{Image:({accessibilityLabel,source})=>React.createElement('img',{alt:accessibilityLabel,src:typeof source === 'string' ? source : source?.uri})},
   'expo-keep-awake':{useKeepAwake(){}},
   'expo-clipboard': {},
+  'expo-localization': { getCalendars: () => [{ timeZone: 'America/Manaus' }] },
   'expo-crypto': {},
   'expo-location': { Accuracy: { High: 4 } },
   'expo-task-manager': { defineTask() {} },

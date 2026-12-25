@@ -1,6 +1,8 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from app.shared.extensions import db
+from app.shared.user_timezone import timezone_for
+from app.shared.utils.timezone import day_bounds, local_date, today_in
 from app.modules.nutrition.domain.models import Meal
 from datetime import datetime, timedelta
 import uuid
@@ -18,7 +20,8 @@ def get_nutrition_history():
     end_date_str = request.args.get('end_date')
     
     # Default date ranges
-    today = datetime.utcnow().date()
+    tz = timezone_for(user_id)
+    today = today_in(tz)
     if period == 'dia':
         start_date = today - timedelta(days=30)
         end_date = today
@@ -46,20 +49,19 @@ def get_nutrition_history():
             pass
     
     # Query meals
-    start_datetime = datetime.combine(start_date, datetime.min.time())
-    end_datetime = datetime.combine(end_date, datetime.max.time())
+    start_datetime, end_datetime = day_bounds(start_date, end_date, tz)
     
     meals = Meal.query.filter(
         Meal.user_id == user_id,
         Meal.consumed_at >= start_datetime,
-        Meal.consumed_at <= end_datetime
+        Meal.consumed_at < end_datetime
     ).order_by(Meal.consumed_at).all()
     
     # Aggregate by period
     aggregated_data = {}
     
     for meal in meals:
-        meal_date = meal.consumed_at.date()
+        meal_date = local_date(meal.consumed_at, tz)
         
         # Determine grouping key
         if period == 'dia':

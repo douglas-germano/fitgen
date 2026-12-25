@@ -1,7 +1,7 @@
-from datetime import datetime
 import uuid
 from sqlalchemy.dialects.postgresql import UUID
 from app.shared.extensions import db
+from app.shared.utils.timezone import now_cuiaba
 
 class BodyMetric(db.Model):
     __tablename__ = 'body_metrics'
@@ -18,5 +18,5 @@ class BodyMetric(db.Model):
     arm_cm = db.Column(db.Float, nullable=True)
     thigh_cm = db.Column(db.Float, nullable=True)
     
-    recorded_at = db.Column(db.DateTime, default=datetime.utcnow)
+    recorded_at = db.Column(db.DateTime, default=now_cuiaba)
     notes = db.Column(db.Text)

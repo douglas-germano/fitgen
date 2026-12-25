@@ -154,3 +154,10 @@ O Coach detecta intenções do usuário e executa funções no backend automatic
 
 ### 9.2. Auditoria
 - Ações administrativas registradas em `AuditLog` com timestamp, ação e detalhes.
+
+---
+
+## Dia e fuso horário
+- O "dia" de cada pessoa segue o fuso do aparelho dela. O app envia `X-Timezone` em toda requisição e o servidor guarda o último valor em `users.timezone`, usado em lembretes e clubes. Sem fuso conhecido (versões antigas do app), vale Brasília.
+- O instante gravado no banco não depende do fuso da pessoa. As regras e a lista de colunas estão em `backend/app/shared/utils/timezone.py`; para saber de quem é o dia, use `backend/app/shared/user_timezone.py`.
+- Em viagem, o histórico é dividido em dias pelo fuso atual; a sequência não quebra quando o calendário volta um dia.

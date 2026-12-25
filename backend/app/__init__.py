@@ -35,7 +35,7 @@ def create_app(config_name='default'):
         "https://fitgen-admin.pages.dev", "https://admin.fitgen.pro",
         "https://fitgen.pro", "https://www.fitgen.pro"],
         "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
-        "allow_headers": ["Content-Type", "Authorization", "X-Requested-With", "Accept"],
+        "allow_headers": ["Content-Type", "Authorization", "X-Requested-With", "Accept", "X-Timezone"],
         "expose_headers": ["Content-Type", "Authorization"],
         "supports_credentials": True,
         "max_age": 600
@@ -203,6 +203,8 @@ def create_app(config_name='default'):
     
     from app.shared.subscription_access import init_subscription_gate
     init_subscription_gate(app)
+    from app.shared.user_timezone import init_user_timezone
+    init_user_timezone(app)
 
     @app.route('/health')
     def health_check():

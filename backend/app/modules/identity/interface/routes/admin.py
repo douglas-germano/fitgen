@@ -675,36 +675,30 @@ def get_audit_logs():
 @admin_bp.route('/analytics/growth', methods=['GET'])
 def get_growth_analytics():
     """Get user growth analytics over time"""
-    from datetime import datetime, timedelta
-    from sqlalchemy import func, cast, Date
-    
-    # Get days parameter (default 30)
+    from collections import Counter
+    from datetime import timedelta
+    from app.shared.user_timezone import timezone_for
+    from app.shared.utils.timezone import app_clock_to_utc, day_bounds, local_date, today_in, utc_to_app_clock
+
+    # Days as the admin sees them on their own calendar (created_at is UTC).
     days = request.args.get('days', 30, type=int)
-    start_date = datetime.utcnow() - timedelta(days=days)
-    
-    # Daily user signups
-    daily_signups = db.session.query(
-        cast(User.created_at, Date).label('date'),
-        func.count(User.id).label('count')
-    ).filter(
-        User.created_at >= start_date,
-        User.deleted_at.is_(None)
-    ).group_by(
-        cast(User.created_at, Date)
-    ).order_by('date').all()
-    
-    # Calculate cumulative
+    tz = timezone_for(get_jwt_identity())
+    today = today_in(tz)
+    since = app_clock_to_utc(day_bounds(today - timedelta(days=days), today, tz)[0])
+
+    signups = db.session.query(User.created_at).filter(User.created_at >= since, User.deleted_at.is_(None))
+    daily = Counter(local_date(utc_to_app_clock(created_at), tz) for (created_at,) in signups)
+    total = User.query.filter(User.created_at < since, User.deleted_at.is_(None)).count()
+
     cumulative = []
-    total = User.query.filter(User.created_at < start_date, User.deleted_at.is_(None)).count()
-    
-    for date, count in daily_signups:
+    for date, count in sorted(daily.items()):
         total += count
         cumulative.append({
             "date": date.isoformat(),
             "new_users": count,
             "total_users": total
         })
-    
+
     return jsonify({
         "period_days": days,
         "data": cumulative

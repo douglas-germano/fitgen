@@ -3,6 +3,7 @@ import uuid
 from sqlalchemy import and_
 from sqlalchemy.dialects.postgresql import UUID, JSON
 from app.shared.extensions import db
+from app.shared.utils.timezone import now_cuiaba
 
 class WorkoutPlan(db.Model):
     __tablename__ = 'workout_plans'
@@ -71,7 +72,7 @@ class WorkoutSession(db.Model):
     workout_day_id = db.Column(UUID(as_uuid=True), db.ForeignKey('workout_days.id'), nullable=False)
     
     status = db.Column(db.String(50), default='in_progress') # 'in_progress', 'paused', 'completed', 'cancelled'
-    started_at = db.Column(db.DateTime, default=datetime.utcnow)
+    started_at = db.Column(db.DateTime, default=now_cuiaba)
     paused_at = db.Column(db.DateTime, nullable=True)
     completed_at = db.Column(db.DateTime, nullable=True)
     

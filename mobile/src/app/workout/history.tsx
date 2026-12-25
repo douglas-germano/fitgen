@@ -12,7 +12,6 @@ import { formatDayMonth, isSameDay, WEEKDAY_LONG } from '@/lib/workout';
 import { useColors } from '@/providers/theme';
 import type { ExerciseSessionSummary } from '@/types/api';
 
-const DAY = 86400_000;
 const minutesOf = (seconds: number) => Math.max(1, Math.round(seconds / 60));
 
 /** Monday 00:00 of the week a date falls in. */
@@ -23,14 +22,14 @@ function weekStart(d: Date) {
 function weekTitle(start: Date) {
   const current = weekStart(new Date());
   if (start.getTime() === current.getTime()) return 'Esta semana';
-  if (start.getTime() === current.getTime() - 7 * DAY) return 'Semana passada';
+  if (isSameDay(start, new Date(current.getFullYear(), current.getMonth(), current.getDate() - 7))) return 'Semana passada';
   return `Semana de ${formatDayMonth(start, false)}`;
 }
 
 function relativeDay(d: Date) {
   const now = new Date();
   if (isSameDay(d, now)) return 'Hoje';
-  if (isSameDay(d, new Date(now.getTime() - DAY))) return 'Ontem';
+  if (isSameDay(d, new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return 'Ontem';
   return WEEKDAY_LONG[d.getDay()];
 }
 

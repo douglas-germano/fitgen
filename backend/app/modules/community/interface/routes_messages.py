@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.shared import images, storage
 from app.shared.extensions import db, limiter
-from app.shared.utils.timezone import now_cuiaba
+from app.shared.utils.timezone import now_cuiaba, to_app_clock
 from app.modules.identity.domain.models import User
 from app.modules.community.application import graph, moderation, serializers
 from app.modules.community.application.serializers import iso
@@ -269,7 +269,7 @@ def list_messages(thread_id):
         raw = request.args.get(key)
         if raw:
             try:
-                q = q.filter(getattr(DirectMessage.created_at, op)(datetime.fromisoformat(raw)))
+                q = q.filter(getattr(DirectMessage.created_at, op)(to_app_clock(datetime.fromisoformat(raw))))
             except ValueError:
                 return fail('Data inválida.')
     if request.args.get('after'):

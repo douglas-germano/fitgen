@@ -1,6 +1,5 @@
 from app.shared.extensions import db
 from app.modules.communication.domain.notification import Notification
-from datetime import datetime
 
 class NotificationService:
     @staticmethod
@@ -10,11 +9,11 @@ class NotificationService:
         Creates a new notification if a similar one hasn't been sent recently (today).
         Also pushes it to the user's devices (APNs, FCM, Web Push).
         """
-        from app.shared.utils.timezone import now_cuiaba, get_today_cuiaba
+        from app.shared.user_timezone import day_window
+        from app.shared.utils.timezone import now_cuiaba
         
         # Check for duplicates today to avoid spam (especially for goals)
-        today = get_today_cuiaba()
-        start_of_day = datetime.combine(today, datetime.min.time())
+        start_of_day, _ = day_window(user_id)  # the recipient's day
         
         dedupe_query = Notification.query.filter(
             Notification.user_id == user_id,

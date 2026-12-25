@@ -6,7 +6,8 @@ from app.modules.coach.infrastructure.ai_service import AIService
 from app.modules.training.domain.models import WorkoutPlan, WorkoutDay, Exercise
 from app.modules.training.domain.exercise_library import ExerciseLibrary
 from app.shared.extensions import db, release_db_connection
-from datetime import datetime, timedelta
+from app.shared.user_timezone import today_for
+from datetime import timedelta
 
 logger = logging.getLogger(__name__)
 
@@ -166,6 +167,7 @@ class WorkoutGeneratorService:
             for plan in old_plans:
                 plan.is_active = False
             
+        today = today_for(user.id)
         # Create new plan
         new_plan = WorkoutPlan(
             user_id=user.id,
@@ -173,8 +175,8 @@ class WorkoutGeneratorService:
             description=data.get('plan_description', '') + f"\n\nRecomendações: {data.get('recommendations', '')}",
             generated_by_ai=True,
             is_active=not draft,
-            start_date=None if draft else datetime.utcnow().date(),
-            end_date=None if draft else datetime.utcnow().date() + timedelta(weeks=12) # 12 week plan default
+            start_date=None if draft else today,
+            end_date=None if draft else today + timedelta(weeks=12) # 12 week plan default
         )
         db.session.add(new_plan)
         db.session.flush() # Get ID

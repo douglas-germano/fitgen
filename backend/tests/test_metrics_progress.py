@@ -57,8 +57,8 @@ class MetricsProgressTests(unittest.TestCase):
         self.add_metric(2, 79)
         b = self.add_metric(3, 78, waist=88.5)
         waist = self.client.get('/api/metrics/history?type=waist', headers=self.headers[0]).json
-        self.assertEqual(waist, [{'id': str(a.id), 'date': '2026-10-01T00:00:00', 'value': 90},
-                                 {'id': str(b.id), 'date': '2026-10-03T00:00:00', 'value': 88.5}])
+        self.assertEqual(waist, [{'id': str(a.id), 'date': '2026-10-01T03:00:00+00:00', 'value': 90},
+                                 {'id': str(b.id), 'date': '2026-10-03T03:00:00+00:00', 'value': 88.5}])
         weight = self.client.get('/api/metrics/history', headers=self.headers[0]).json
         self.assertEqual(len(weight), 3)
         self.assertTrue(all('id' in p for p in weight))
@@ -109,7 +109,7 @@ class MetricsProgressTests(unittest.TestCase):
              patch.object(routes_progress.storage, 'remove') as remove:
             res = self.upload(pose='side', taken_at='2026-10-02')
             self.assertEqual(res.status_code, 201, res.json)
-            self.assertEqual((res.json['pose'], res.json['url'], res.json['taken_at']), ('side', 'https://signed.example/x', '2026-10-02T00:00:00'))
+            self.assertEqual((res.json['pose'], res.json['url'], res.json['taken_at']), ('side', 'https://signed.example/x', '2026-10-02T03:00:00+00:00'))
             self.assertEqual(save.call_args[0][0], 'progress-photos')
             self.upload(pose='back', taken_at='2026-10-05')
             listed = self.client.get('/api/progress/photos', headers=self.headers[0]).json

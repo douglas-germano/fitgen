@@ -16,6 +16,7 @@ import { usePushRegistration } from '@/hooks/use-push-registration';
 import { AuthProvider, useAuth } from '@/providers/auth';
 import { EntryRevealed } from '@/providers/entry';
 import { useHealthAutoSync } from '@/hooks/use-health-sync';
+import { useLocalDayRefresh } from '@/hooks/use-local-day';
 import { usePurchasesIdentity } from '@/hooks/use-purchases';
 import { useAnalyticsIdentity, useScreenTracking } from '@/hooks/use-analytics';
 import { MonitoredErrorBoundary, reportRequestError, withMonitoring } from '@/lib/analytics';
@@ -93,6 +94,7 @@ function RootNavigator() {
   usePurchasesIdentity(profile.data?.id, signedIn);
   useAnalyticsIdentity(profile.data, signedIn);
   useScreenTracking();
+  useLocalDayRefresh();
   const needsOnboarding = signedIn && profile.data?.onboarding_completed === false;
   // The server says the trial/subscription is over (or never started): nothing else is reachable.
   const locked = signedIn && profile.data?.has_access === false;

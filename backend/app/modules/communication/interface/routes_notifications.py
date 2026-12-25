@@ -3,7 +3,7 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from app.modules.communication.domain.notification import Notification
 from app.modules.communication.domain.device_token import DeviceToken
 from app.shared.extensions import db
-from app.shared.utils.timezone import now_cuiaba
+from app.shared.utils.timezone import iso_app_clock, now_cuiaba
 
 notifications_bp = Blueprint('notifications', __name__)
 
@@ -29,7 +29,7 @@ def get_user_notifications():
             "message": notification.message,
             "type": notification.type,
             "is_read": notification.is_read,
-            "created_at": notification.created_at.isoformat(),
+            "created_at": iso_app_clock(notification.created_at),
             "link_type": notification.link_type,
             "link_id": str(notification.link_id) if notification.link_id else None
         } for notification in notifications
@@ -59,7 +59,7 @@ def get_unread_notifications():
             "title": notification.title,
             "message": notification.message,
             "type": notification.type,
-            "created_at": notification.created_at.isoformat(),
+            "created_at": iso_app_clock(notification.created_at),
             "link_type": notification.link_type,
             "link_id": str(notification.link_id) if notification.link_id else None
         } for notification in notifications

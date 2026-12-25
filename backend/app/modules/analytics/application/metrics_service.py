@@ -1,8 +1,7 @@
-from datetime import datetime
 from app.shared.extensions import db
 from app.modules.analytics.domain.body_metrics import BodyMetric
 from app.modules.identity.domain.models import UserProfile
-from app.shared.utils.timezone import now_cuiaba
+from app.shared.utils.timezone import iso_app_clock, now_cuiaba
 
 class MetricsService:
     @staticmethod
@@ -172,7 +171,7 @@ class MetricsService:
             if val is not None:
                  data.append({
                      "id": str(m.id),
-                     "date": m.recorded_at.isoformat(),
+                     "date": iso_app_clock(m.recorded_at),
                      "value": val
                  })
         
@@ -207,7 +206,7 @@ class MetricsService:
     def serialize_entry(m):
         return {
             "id": str(m.id),
-            "recorded_at": m.recorded_at.isoformat() if m.recorded_at else None,
+            "recorded_at": iso_app_clock(m.recorded_at),
             "weight_kg": m.weight_kg,
             "body_fat_percentage": m.body_fat_percentage,
             "muscle_mass_kg": m.muscle_mass_kg,

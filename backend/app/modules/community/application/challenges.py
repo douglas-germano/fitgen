@@ -1,6 +1,7 @@
 """Challenge visibility, progress and completion."""
 from app.shared.extensions import db
-from app.shared.utils.timezone import get_today_cuiaba, now_cuiaba
+from app.shared.user_timezone import today_for
+from app.shared.utils.timezone import now_cuiaba
 from app.modules.community.application import metrics
 from app.modules.community.application.graph import as_uuid, group_ids
 from app.modules.community.application.notify import notify
@@ -13,8 +14,8 @@ CHALLENGE_ACHIEVEMENT = {
 }
 
 
-def status(challenge, today=None):
-    today = today or get_today_cuiaba()
+def status(challenge, today):
+    """`today` is the viewer's: near midnight a challenge ends at different moments for people far apart."""
     if today < challenge.start_date:
         return 'upcoming'
     if today > challenge.end_date:
@@ -35,10 +36,7 @@ def participant(challenge, user_id):
 
 def progress_by_user(challenge, only=None):
     ids = [p.user_id for p in challenge.participants] if only is None else [as_uuid(only)]
-    end = min(challenge.end_date, get_today_cuiaba())
-    if end < challenge.start_date:
-        return {uid: 0 for uid in ids}
-    return metrics.metric_values(challenge.metric, ids, challenge.start_date, end)
+    return metrics.metric_values(challenge.metric, ids, challenge.start_date, challenge.end_date)
 
 
 def _award(user_id, challenge):
@@ -62,8 +60,6 @@ def complete_if_reached(challenge, progress):
     for p in challenge.participants:
         if p.user_id not in progress or p.completed_at or progress[p.user_id] < challenge.target:
             continue
-        if get_today_cuiaba() < challenge.start_date:
-            continue
         claimed = ChallengeParticipant.query.filter_by(id=p.id, completed_at=None).update({'completed_at': now_cuiaba()}, synchronize_session='fetch')
         if not claimed:
             db.session.rollback()
@@ -80,7 +76,7 @@ def complete_if_reached(challenge, progress):
 
 
 def refresh_user(user_id):
-    today = get_today_cuiaba()
+    today = today_for(user_id)
     rows = Challenge.query.join(ChallengeParticipant).filter(
         ChallengeParticipant.user_id == as_uuid(user_id),
         ChallengeParticipant.completed_at.is_(None),

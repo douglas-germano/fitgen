@@ -1,6 +1,8 @@
 """Validated chat answers. No writes occur until the entire conversation is valid."""
-from datetime import date, datetime
+from datetime import datetime
 import math
+
+from app.shared.utils.timezone import get_today_cuiaba
 
 CHOICES = {
     'goal': ['lose_weight', 'gain_muscle', 'maintain', 'gain_strength', 'improve_health'],
@@ -28,6 +30,7 @@ STYLES = {'vegetarian': 'vegetariano', 'vegan': 'vegano', 'pescatarian': 'pescet
 
 
 def validate_answers(data, today=None):
+    """`today`: the person's own date, for their age."""
     if not isinstance(data, dict):
         raise ValueError('Envie as respostas do onboarding.')
     answers = {}
@@ -68,7 +71,7 @@ def validate_answers(data, today=None):
         numbers[key] = number
     try:
         birth = datetime.strptime(data.get('birth_date', ''), '%d/%m/%Y').date()
-        today = today or date.today()
+        today = today or get_today_cuiaba()
         age = today.year - birth.year - ((today.month, today.day) < (birth.month, birth.day))
         if not 10 <= age <= 100:
             raise ValueError()

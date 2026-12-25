@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.shared import storage
 from app.shared.extensions import db, limiter
+from app.shared.user_timezone import today_for
 from app.shared.utils.timezone import now_cuiaba
 from app.modules.community.application import graph, metrics, moderation, official, serializers
 from app.modules.community.application.group_summary import summary as group_summary
@@ -119,9 +120,10 @@ def list_groups():
     groups = CommunityGroup.query.join(GroupMember).filter(GroupMember.user_id == uid).order_by(CommunityGroup.created_at.desc()).all()
     result = []
     blocked = graph.blocked_ids(uid)
+    today = today_for(uid)
     for g in groups:
         ids = [m.user_id for m in g.members if m.user_id not in blocked]
-        ranking = metrics.weekly_ranking(ids)
+        ranking = metrics.weekly_ranking(ids, today)
         position = next((i + 1 for i, r in enumerate(ranking) if r['user_id'] == uid), None)
         result.append(serializers.group(g, uid, {
             'my_rank': position,
@@ -233,7 +235,8 @@ def get_group(group_id):
             return error
         return jsonify(serializers.group(group, uid, {'members': [], 'challenges': [], 'week': None})), 200
     member_ids = [m.user_id for m in group.members if m.user_id not in graph.blocked_ids(uid)]
-    ranking = metrics.weekly_ranking(member_ids)
+    today = today_for(uid)
+    ranking = metrics.weekly_ranking(member_ids, today)
     users = serializers.users_by_id(member_ids)
     last = metrics.last_active([i for i in member_ids if graph.settings_for(i).share_workouts])
     roles = {m.user_id: m.role for m in group.members}
@@ -254,12 +257,12 @@ def get_group(group_id):
             'is_me': member_id == uid,
             'blocked': member_id in blocked,
         })
-    week_start, week_end = metrics.week_bounds()
+    week_start, week_end = metrics.week_bounds(today)
     challenges = Challenge.query.filter(Challenge.group_id == group.id, Challenge.end_date >= week_start - timedelta(days=7)).order_by(Challenge.start_date.desc()).all()
     return jsonify(serializers.group(group, uid, {
         'members': members,
         'week': {'start': week_start.isoformat(), 'end': week_end.isoformat()},
-        'challenges': [serializers.challenge(c, uid, groups_by_id={group.id: group}) for c in challenges],
+        'challenges': [serializers.challenge(c, uid, groups_by_id={group.id: group}, today=today) for c in challenges],
     })), 200
 
 

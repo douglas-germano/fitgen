@@ -6,6 +6,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.shared.extensions import db
+from app.shared.utils.timezone import now_cuiaba
 
 class Notification(db.Model):
     __tablename__ = 'notifications'
@@ -23,7 +24,7 @@ class Notification(db.Model):
     type: Mapped[str] = mapped_column(Enum('achievement', 'goal', 'reminder', 'social', 'system', name='notification_types'), nullable=False)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     is_read: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    created_at: Mapped[datetime.datetime] = mapped_column(DateTime, nullable=False, default=datetime.datetime.utcnow)
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime, nullable=False, default=now_cuiaba)
     message: Mapped[Optional[str]] = mapped_column(Text)
     read_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime)
     link_type: Mapped[Optional[str]] = mapped_column(String(50))

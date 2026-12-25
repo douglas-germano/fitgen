@@ -1,4 +1,5 @@
 import * as SecureStore from './storage';
+import { deviceTimezone } from './timezone';
 
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://fitgen.suacozinha.site/api';
 export const MEDIA_URL = process.env.EXPO_PUBLIC_MEDIA_URL ?? API_URL.replace(/\/api\/?$/, '');
@@ -148,6 +149,9 @@ export async function api<T = unknown>(
   isRetry = false,
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
+  // The server counts this person's days (water, meals, streaks…) in this timezone.
+  const timezone = deviceTimezone();
+  if (timezone) headers['X-Timezone'] = timezone;
   let body: BodyInit | undefined;
 
   if (options.body instanceof FormData) {

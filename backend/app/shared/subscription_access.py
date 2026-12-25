@@ -27,6 +27,7 @@ from flask import jsonify, request
 from flask_jwt_extended import get_jwt_identity, verify_jwt_in_request
 
 from app.shared.extensions import db
+from app.shared.utils.timezone import iso_utc
 
 ACCESS_STATUSES = {"active", "canceled", "past_due"}
 
@@ -104,7 +105,7 @@ def access_payload(user) -> dict:
         "subscription_required": enforcement_enabled(),
         "subscription_status": user.subscription_status,
         "subscription_source": subscription_source(user) if premium else None,
-        "subscription_expires_at": user.subscription_expires_at.isoformat() if user.subscription_expires_at else None,
+        "subscription_expires_at": iso_utc(user.subscription_expires_at),
     }
 
 

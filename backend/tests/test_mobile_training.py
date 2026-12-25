@@ -42,7 +42,7 @@ class MobileTrainingTests(unittest.TestCase):
         records = sessions.recent_records(rows, since)
         self.assertEqual(records, [{
             'exercise_library_id': str(bench), 'name': 'Supino', 'weight_kg': 32.0,
-            'previous_kg': 30.0, 'achieved_at': '2026-11-10T00:00:00',
+            'previous_kg': 30.0, 'achieved_at': '2026-11-10T03:00:00+00:00',
         }])
 
     def test_recent_records_require_authentication(self):
@@ -82,7 +82,7 @@ class MobileTrainingTests(unittest.TestCase):
         plan = SimpleNamespace(id=uuid4(), name='Plan', description='', is_active=True, created_at=datetime(2026, 11, 16), days=[])
         model.query.options.return_value.filter_by.return_value.first.return_value = plan
         with patch.object(workouts, 'WorkoutPlan', model), patch.object(workouts, 'joinedload', MagicMock()):
-            self.assertEqual(self.client.get(f'/workouts/{plan.id}', headers=self.headers).json['created_at'], '2026-11-16T00:00:00')
+            self.assertEqual(self.client.get(f'/workouts/{plan.id}', headers=self.headers).json['created_at'], '2026-11-16T00:00:00+00:00')
             plan.created_at = None
             self.assertIsNone(self.client.get(f'/workouts/{plan.id}', headers=self.headers).json['created_at'])
 

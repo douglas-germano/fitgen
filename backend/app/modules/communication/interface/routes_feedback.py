@@ -1,5 +1,6 @@
 from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
+from app.shared.utils.timezone import iso_utc
 from app.modules.communication.domain.feedback import Feedback
 
 feedback_bp = Blueprint('feedback', __name__)
@@ -26,7 +27,7 @@ def get_user_feedback():
             "type": item.type,
             "category": item.category,
             "status": item.status,
-            "created_at": item.created_at.isoformat()
+            "created_at": iso_utc(item.created_at)
         } for item in feedback_items
     ])
 
@@ -59,6 +60,6 @@ def get_feedback_by_id(feedback_id):
         "type": feedback_item.type,
         "category": feedback_item.category,
         "status": feedback_item.status,
-        "created_at": feedback_item.created_at.isoformat(),
+        "created_at": iso_utc(feedback_item.created_at),
         "admin_response": feedback_item.admin_response
     })

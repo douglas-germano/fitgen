@@ -1,7 +1,7 @@
-from datetime import datetime
 import uuid
 from sqlalchemy.dialects.postgresql import UUID
 from app.shared.extensions import db
+from app.shared.utils.timezone import now_cuiaba
 
 class Meal(db.Model):
     __tablename__ = 'meals'
@@ -22,5 +22,5 @@ class Meal(db.Model):
     fat_g = db.Column(db.Float, default=0)
     fiber_g = db.Column(db.Float, default=0)
     
-    consumed_at = db.Column(db.DateTime, default=datetime.utcnow)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    consumed_at = db.Column(db.DateTime, default=now_cuiaba)
+    created_at = db.Column(db.DateTime, default=now_cuiaba)

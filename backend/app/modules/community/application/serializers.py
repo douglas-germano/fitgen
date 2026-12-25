@@ -4,13 +4,11 @@ from sqlalchemy import func
 from app.modules.community.application import official
 from app.shared import storage
 from app.shared.extensions import db
+from app.shared.user_timezone import today_for
+from app.shared.utils.timezone import iso_app_clock as iso
 from app.modules.identity.domain.models import User, UserProfile
 from app.modules.community.application import challenges as challenge_service
 from app.modules.community.domain.models import CHALLENGE_METRICS, Comment, Reaction
-
-
-def iso(value):
-    return value.isoformat() if value else None
 
 
 def users_by_id(ids):
@@ -89,7 +87,8 @@ def group(g, viewer_id, extra=None):
     return data
 
 
-def challenge(c, viewer_id, progress=None, groups_by_id=None):
+def challenge(c, viewer_id, progress=None, groups_by_id=None, today=None):
+    """`today` is the viewer's day; pass it when serializing a list, to look it up once."""
     me = challenge_service.participant(c, viewer_id)
     if progress is None:
         progress = challenge_service.progress_by_user(c, only=viewer_id) if me else {}
@@ -97,7 +96,8 @@ def challenge(c, viewer_id, progress=None, groups_by_id=None):
     return {
         'id': str(c.id), 'title': c.title, 'description': c.description, 'cover_image': c.cover_image,
         'metric': c.metric, 'metric_label': CHALLENGE_METRICS.get(c.metric, c.metric), 'target': c.target,
-        'start_date': iso(c.start_date), 'end_date': iso(c.end_date), 'status': challenge_service.status(c),
+        'start_date': c.start_date.isoformat(), 'end_date': c.end_date.isoformat(),
+        'status': challenge_service.status(c, today or today_for(viewer_id)),
         'is_public': c.is_public,
         'group': {'id': str(c.group_id), 'name': group_obj.name if group_obj else None} if c.group_id else None,
         'participant_count': len(c.participants),

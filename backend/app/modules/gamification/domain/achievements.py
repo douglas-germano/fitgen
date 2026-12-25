@@ -1,7 +1,7 @@
-from datetime import datetime
 import uuid
 from sqlalchemy.dialects.postgresql import UUID
 from app.shared.extensions import db
+from app.shared.utils.timezone import now_cuiaba
 
 class Achievement(db.Model):
     __tablename__ = 'achievements'
@@ -26,7 +26,7 @@ class UserAchievement(db.Model):
     user_id = db.Column(UUID(as_uuid=True), db.ForeignKey('users.id'), nullable=False)
     achievement_id = db.Column(UUID(as_uuid=True), db.ForeignKey('achievements.id'), nullable=False)
     
-    unlocked_at = db.Column(db.DateTime, default=datetime.utcnow)
+    unlocked_at = db.Column(db.DateTime, default=now_cuiaba)
     
     # Relationships
     achievement = db.relationship('Achievement', back_populates='user_achievements')

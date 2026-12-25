@@ -5,6 +5,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from app.modules.identity.domain.models import User
 from app.modules.identity.domain.referral import PartnerCommission, Referral, ReferralCode, ReferralReward
 from app.shared.extensions import db
+from app.shared.utils.timezone import iso_utc
 
 
 def new_code(user, program):
@@ -104,5 +105,5 @@ def commission_payload(row):
         "payment_amount": str(row.payment_amount),
         "received_amount": str(row.received_amount) if row.received_amount is not None else None, "amount": str(row.amount), "currency": row.currency,
         "status": row.status, "payout_reference": row.payout_reference,
-        "created_at": row.created_at.isoformat(),
+        "created_at": iso_utc(row.created_at),
     }

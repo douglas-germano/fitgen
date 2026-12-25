@@ -4,6 +4,8 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from app.shared import storage
 from app.shared.extensions import db
+from app.shared.user_timezone import timezone_for
+from app.shared.utils.timezone import iso_utc
 from app.modules.analytics.domain.progress_photo import ProgressPhoto
 from app.modules.identity.interface.routes.profile import _image_extension
 from app.modules.analytics.domain.progress_snapshot import ProgressSnapshot
@@ -65,7 +67,7 @@ def _serialize_photo(photo):
     return {
         "id": photo.id,
         "pose": photo.pose,
-        "taken_at": photo.taken_at.isoformat(),
+        "taken_at": iso_utc(photo.taken_at),
         "url": _photo_url(photo),
     }
 
@@ -125,7 +127,9 @@ def upload_photo():
     if raw_taken:
         try:
             parsed = datetime.fromisoformat(raw_taken.replace('Z', '+00:00'))
-            taken_at = parsed.astimezone(timezone.utc).replace(tzinfo=None) if parsed.tzinfo else parsed
+            if parsed.tzinfo is None:  # a bare date or local time: the person's own
+                parsed = parsed.replace(tzinfo=timezone_for(user_id))
+            taken_at = parsed.astimezone(timezone.utc).replace(tzinfo=None)
         except ValueError:
             return jsonify({"msg": "Data inválida."}), 400
 

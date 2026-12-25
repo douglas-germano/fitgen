@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import timedelta
 from app.shared.extensions import db
 from app.modules.identity.domain.models import UserProfile
 from app.modules.gamification.domain.user_streak import UserStreak
@@ -50,9 +50,8 @@ class GamificationService:
             streak_record = UserStreak(user_id=user_id)
             db.session.add(streak_record)
         
-        # Use BRT Timezone for consistency with other services
-        from app.shared.utils.timezone import get_today_cuiaba
-        today = get_today_cuiaba()
+        from app.shared.user_timezone import today_for
+        today = today_for(user_id)
         
         # Map category to dynamic fields
         if category == 'workout':
@@ -75,8 +74,9 @@ class GamificationService:
         
         new_streak = current_streak
 
-        if last_date == today:
-            # Already active today, do nothing
+        if last_date and last_date >= today:
+            # Already active today, do nothing. A later date means the person flew west (or logged at night
+            # back when every day was Brasília's): their calendar went back, the streak did not break.
             pass
         elif last_date == today - timedelta(days=1):
             # Consecutive day, increment

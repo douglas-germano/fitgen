@@ -6,6 +6,7 @@ os.environ.setdefault('DATABASE_URL', 'sqlite://')
 import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.parse import quote
 
 from flask import Flask
 from flask_jwt_extended import JWTManager, create_access_token
@@ -75,7 +76,7 @@ class DirectMessageTests(unittest.TestCase):
         self.assertEqual(self.req('/messages/unread', 1).json['threads'], 0)
         msgs = self.req(f"/messages/threads/{t['id']}/messages", 1).json
         self.assertEqual([m['text'] for m in msgs['messages']], ['Bora treinar?'])
-        after = self.req(f"/messages/threads/{t['id']}/messages?after={msgs['messages'][-1]['created_at']}", 1).json
+        after = self.req(f"/messages/threads/{t['id']}/messages?after={quote(msgs['messages'][-1]['created_at'])}", 1).json
         self.assertEqual(after['messages'], [])
 
     def test_empty_threads_stay_out_of_the_inbox(self):

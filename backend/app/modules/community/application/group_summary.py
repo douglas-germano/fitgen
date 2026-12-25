@@ -2,6 +2,7 @@
 import logging
 
 from app.shared.extensions import db
+from app.shared.user_timezone import today_for
 from app.modules.community.application import metrics
 from app.modules.community.application.serializers import users_by_id
 
@@ -30,7 +31,8 @@ def fallback(name, ranking, users):
 def summary(group, viewer_id=None):
     from app.modules.community.application.graph import blocked_ids
     blocked = blocked_ids(viewer_id) if viewer_id else set()
-    ranking = metrics.weekly_ranking([m.user_id for m in group.members if m.user_id not in blocked])
+    ranking = metrics.weekly_ranking([m.user_id for m in group.members if m.user_id not in blocked],
+                                     today_for(viewer_id) if viewer_id else None)
     users = users_by_id(r['user_id'] for r in ranking)
     text = None
     lines = '\n'.join(

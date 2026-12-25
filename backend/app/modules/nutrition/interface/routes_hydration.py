@@ -4,10 +4,19 @@ from app.shared.extensions import db
 from app.modules.nutrition.domain.hydration import HydrationLog, HydrationGoal
 from datetime import datetime, timedelta
 from sqlalchemy import func
-from app.shared.utils.timezone import now_cuiaba, get_today_cuiaba, to_cuiaba
+from app.shared.user_timezone import timezone_for
+from app.shared.utils.timezone import day_bounds, local_date, now_cuiaba, today_in
 from collections import defaultdict
+import uuid
 
 hydration_bp = Blueprint('hydration', __name__)
+
+
+def _day_total(user_id, day, tz):
+    """ml logged on `day` as lived in `tz`."""
+    start, end = day_bounds(day, day, tz)
+    return int(db.session.query(func.coalesce(func.sum(HydrationLog.amount_ml), 0)).filter(
+        HydrationLog.user_id == user_id, HydrationLog.logged_at >= start, HydrationLog.logged_at < end).scalar())
 
 @hydration_bp.route('/goal', methods=['POST'])
 @jwt_required()
@@ -33,7 +42,7 @@ def set_goal():
       400:
         description: Goal amount required
     """
-    user_id = get_jwt_identity()
+    user_id = uuid.UUID(get_jwt_identity())
     data = request.get_json()
     
     amount = data.get('goal_amount_ml')
@@ -75,7 +84,7 @@ def log_intake():
       400:
         description: Amount required
     """
-    user_id = get_jwt_identity()
+    user_id = uuid.UUID(get_jwt_identity())
     data = request.get_json()
     
     amount = data.get('amount_ml')
@@ -90,23 +99,16 @@ def log_intake():
     
     db.session.add(log)
     db.session.commit()
+
+    tz = timezone_for(user_id)
+    today = local_date(log.logged_at, tz)
     
     # Check for Goal Achievement
     try:
         from app.modules.communication.application.notification_service import NotificationService
         
-        today = get_today_cuiaba()
-        start_of_day = datetime.combine(today, datetime.min.time())
-        end_of_day = datetime.combine(today, datetime.max.time())
-        
         # Recalculate total including new log
-        daily_logs = HydrationLog.query.filter(
-            HydrationLog.user_id == user_id,
-            HydrationLog.logged_at >= start_of_day,
-            HydrationLog.logged_at <= end_of_day
-        ).all()
-        
-        total = sum(l.amount_ml for l in daily_logs)
+        total = _day_total(user_id, today, tz)
         
         # Get goal
         goal_obj = HydrationGoal.query.filter_by(user_id=user_id).first()
@@ -131,16 +133,7 @@ def log_intake():
         is_goal_met = False
         
         # Re-calc total for today (robustness)
-        today = get_today_cuiaba()
-        start_of_day = datetime.combine(today, datetime.min.time())
-        end_of_day = datetime.combine(today, datetime.max.time())
-        
-        daily_logs = HydrationLog.query.filter(
-            HydrationLog.user_id == user_id,
-            HydrationLog.logged_at >= start_of_day,
-            HydrationLog.logged_at <= end_of_day
-        ).all()
-        total = sum(l.amount_ml for l in daily_logs)
+        total = _day_total(user_id, today, tz)
         
         goal_obj = HydrationGoal.query.filter_by(user_id=user_id).first()
         target = goal_obj.daily_goal_ml if goal_obj else 2500
@@ -170,13 +163,14 @@ def get_daily_hydration():
       - in: query
         name: date
         type: string
-        description: Date in YYYY-MM-DD format
+        description: Date in YYYY-MM-DD format, in the person's timezone (default today)
     responses:
       200:
         description: Daily hydration stats
     """
-    user_id = get_jwt_identity()
-    date_str = request.args.get('date', get_today_cuiaba().isoformat())
+    user_id = uuid.UUID(get_jwt_identity())
+    tz = timezone_for(user_id)
+    date_str = request.args.get('date', today_in(tz).isoformat())
     
     try:
         query_date = datetime.fromisoformat(date_str).date() if 'T' in date_str else datetime.strptime(date_str, '%Y-%m-%d').date()
@@ -191,17 +185,7 @@ def get_daily_hydration():
     goal = HydrationGoal.query.filter_by(user_id=user_id).first()
     target = goal.daily_goal_ml if goal else 2500 # Default 2.5L
     
-    # Get Logs
-    start_of_day = datetime.combine(query_date, datetime.min.time())
-    end_of_day = datetime.combine(query_date, datetime.max.time())
-    
-    logs = HydrationLog.query.filter(
-        HydrationLog.user_id == user_id,
-        HydrationLog.logged_at >= start_of_day,
-        HydrationLog.logged_at <= end_of_day
-    ).all()
-    
-    total_intake = sum(l.amount_ml for l in logs)
+    total_intake = _day_total(user_id, query_date, tz)
     
     return jsonify({
         "date": date_str,
@@ -222,24 +206,22 @@ def get_hydration_history():
       200:
         description: List of daily hydration totals
     """
-    user_id = get_jwt_identity()
-    today = get_today_cuiaba()
-    thirty_days_ago = today - timedelta(days=30)
+    user_id = uuid.UUID(get_jwt_identity())
+    tz = timezone_for(user_id)
+    today = today_in(tz)
+    start, _ = day_bounds(today - timedelta(days=30), today, tz)
     
     # Get all logs from last 30 days
     logs = HydrationLog.query.filter(
         HydrationLog.user_id == user_id,
-        HydrationLog.logged_at >= thirty_days_ago
+        HydrationLog.logged_at >= start
     ).order_by(HydrationLog.logged_at.asc()).all()
     
-    # Group by date in Cuiabá timezone
+    # Group by the person's calendar day
     daily_totals = defaultdict(int)
     
     for log in logs:
-        # Convert to Cuiabá timezone to get correct date
-        cuiaba_dt = to_cuiaba(log.logged_at) if log.logged_at.tzinfo else log.logged_at
-        date_key = cuiaba_dt.date().isoformat()
-        daily_totals[date_key] += log.amount_ml
+        daily_totals[local_date(log.logged_at, tz).isoformat()] += log.amount_ml
     
     # Convert to sorted list
     data = [

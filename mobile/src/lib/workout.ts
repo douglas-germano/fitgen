@@ -29,12 +29,12 @@ export function formatDuration(totalSeconds: number) {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
-/** dd/MM/yyyy in Brasília time, like the site's `formatDateOnlyBRT`. */
+/** dd/MM/yyyy on the phone's calendar. */
 export function formatDateBR(iso: string | null | undefined) {
   if (!iso) return '-';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+  return d.toLocaleDateString('pt-BR');
 }
 
 // ---------- Volt Fit display helpers ----------

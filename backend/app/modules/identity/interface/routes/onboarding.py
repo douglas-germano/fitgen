@@ -5,6 +5,7 @@ from flask import Blueprint, request, jsonify, current_app
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from app.shared.extensions import ai_limit, db
 from app.shared.job_state import jobs
+from app.shared.user_timezone import today_for
 from app.modules.identity.application.onboarding import CHOICES, MULTI
 from app.modules.identity.domain.models import User, UserProfile
 from app.modules.analytics.domain.metrics_calculator import calculate_bmr, calculate_tdee
@@ -13,7 +14,6 @@ from app.modules.training.application.workout_generator import WorkoutGeneratorS
 onboarding_bp = Blueprint('onboarding', __name__)
 
 from app.modules.analytics.domain.body_metrics import BodyMetric
-from datetime import datetime
 
 @onboarding_bp.route('', methods=['POST'])
 @jwt_required()
@@ -121,7 +121,6 @@ def save_onboarding_data():
             user_id=user_id,
             weight_kg=weight,
             body_fat_percentage=body_fat,
-            recorded_at=datetime.utcnow(),
             notes="Initial onboarding measurement"
         )
         db.session.add(new_metric)
@@ -320,7 +319,8 @@ def complete_conversation():
     from app.modules.nutrition.domain.diet import DietPreference
     data = request.get_json(silent=True)
     try:
-        answers, fields, nutrition = validate_answers(data.get('answers') if isinstance(data, dict) else None)
+        answers, fields, nutrition = validate_answers(
+            data.get('answers') if isinstance(data, dict) else None, today=today_for(get_jwt_identity()))
     except ValueError as error:
         return jsonify({'msg': str(error)}), 400
     user_id = uuid.UUID(get_jwt_identity())

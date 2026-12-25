@@ -7,7 +7,7 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 from sqlalchemy.exc import IntegrityError
 from app.shared.extensions import db
-from app.shared.utils.timezone import BRT_TZ
+from app.shared.utils.timezone import to_app_clock
 from app.modules.analytics.domain.health_import import HealthImport
 from app.modules.analytics.domain.body_metrics import BodyMetric
 from app.modules.identity.domain.models import UserProfile
@@ -76,7 +76,7 @@ def sync():
                 entry = HealthImport(user_id=user_id, kind=item['kind'], sample_id=item['sample_id'], payload=item)
                 if item['kind'] == 'weight':
                     metric = BodyMetric(user_id=user_id, weight_kg=item['weight_kg'],
-                        recorded_at=date_value(item['started_at']).astimezone(BRT_TZ).replace(tzinfo=None),
+                        recorded_at=to_app_clock(date_value(item['started_at'])),
                         notes='Importado do Apple Saúde · ' + item['source'])
                     db.session.add(metric)
                     db.session.flush()

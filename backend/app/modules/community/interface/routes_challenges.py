@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.shared import storage
 from app.shared.extensions import db, limiter
-from app.shared.utils.timezone import get_today_cuiaba
+from app.shared.user_timezone import today_for
 from app.modules.identity.domain.models import User
 from app.modules.community.application import challenges as service
 from app.modules.community.application import graph, moderation, serializers
@@ -42,7 +42,7 @@ def list_challenges():
     """scope: mine (joined), available (my groups' + public I haven't joined, not ended), public, group."""
     uid = me()
     scope = request.args.get('scope', 'mine')
-    today = get_today_cuiaba()
+    today = today_for(uid)
     groups = graph.group_ids(uid)
     joined = db.session.query(ChallengeParticipant.challenge_id).filter(ChallengeParticipant.user_id == uid)
     visible = or_(Challenge.is_public.is_(True), Challenge.group_id.in_(groups)) if groups else Challenge.is_public.is_(True)
@@ -62,7 +62,7 @@ def list_challenges():
         return fail('Escopo inválido.')
     items = query.order_by(Challenge.end_date.asc()).limit(100).all()
     by_group = _groups(items)
-    data = [serializers.challenge(c, uid, groups_by_id=by_group) for c in items]
+    data = [serializers.challenge(c, uid, groups_by_id=by_group, today=today) for c in items]
     # Active first, then upcoming, then ended.
     order = {'active': 0, 'upcoming': 1, 'ended': 2}
     data.sort(key=lambda c: (order[c['status']], c['end_date']))
@@ -96,7 +96,7 @@ def create_challenge():
     target = data.get('target')
     if isinstance(target, bool) or not isinstance(target, int) or not 1 <= target <= MAX_TARGET:
         return fail(f'A meta deve ser um número entre 1 e {MAX_TARGET}.')
-    today = get_today_cuiaba()
+    today = today_for(uid)
     start = _parse_date(data.get('start_date'), today)
     if not start or start < today or start > today + timedelta(days=30):
         return fail('O desafio deve começar hoje ou nos próximos 30 dias.')
@@ -192,7 +192,7 @@ def join_challenge(challenge_id):
     challenge = _visible(challenge_id, uid)
     if not challenge:
         return fail('Desafio não encontrado.', 404)
-    if service.status(challenge) == 'ended':
+    if service.status(challenge, today_for(uid)) == 'ended':
         return fail('Este desafio já terminou.', 409)
     if not service.participant(challenge, uid):
         challenge.participants.append(ChallengeParticipant(user_id=uid))

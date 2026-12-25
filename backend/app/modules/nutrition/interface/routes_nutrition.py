@@ -6,7 +6,8 @@ from app.modules.analytics.domain.nutrition_analyzer import NutritionAnalyzerSer
 from app.modules.coach.infrastructure.ai_service import AIService
 from datetime import datetime
 import uuid
-from app.shared.utils.timezone import now_cuiaba, get_today_cuiaba
+from app.shared.user_timezone import day_window, timezone_for
+from app.shared.utils.timezone import day_bounds, iso_app_clock, now_cuiaba, today_in
 
 nutrition_bp = Blueprint('nutrition', __name__)
 
@@ -301,13 +302,12 @@ def log_meal():
             protein_goal = weight * 2.0 # Simple estimation: 2g per kg
             
             # Calculate daily totals
-            start_of_day = datetime.combine(now_cuiaba().date(), datetime.min.time())
-            end_of_day = datetime.combine(now_cuiaba().date(), datetime.max.time())
+            start_of_day, end_of_day = day_window(user_id)
             
             daily_meals = Meal.query.filter(
                 Meal.user_id == user_id,
                 Meal.consumed_at >= start_of_day,
-                Meal.consumed_at <= end_of_day
+                Meal.consumed_at < end_of_day
             ).all()
             
             total_cals = sum((m.calories or 0) for m in daily_meals)
@@ -465,21 +465,20 @@ def get_daily_nutrition():
         description: Daily nutrition summary
     """
     user_id = uuid.UUID(get_jwt_identity())
-    date_str = request.args.get('date', get_today_cuiaba().isoformat())
+    tz = timezone_for(user_id)
+    date_str = request.args.get('date', today_in(tz).isoformat())
     
     try:
         query_date = datetime.fromisoformat(date_str).date()
     except ValueError:
         return jsonify({"msg": "Invalid date format"}), 400
         
-    # Filter by date range for DateTime field (using Cuiabá timezone)
-    start_of_day = datetime.combine(query_date, datetime.min.time())
-    end_of_day = datetime.combine(query_date, datetime.max.time())
+    start_of_day, end_of_day = day_bounds(query_date, query_date, tz)
     
     meals = Meal.query.filter(
         Meal.user_id == user_id,
         Meal.consumed_at >= start_of_day,
-        Meal.consumed_at <= end_of_day
+        Meal.consumed_at < end_of_day
     ).all()
     
     total_cals = sum((m.calories or 0) for m in meals)
@@ -501,7 +500,9 @@ def get_daily_nutrition():
             "fats": m.fat_g
         },
         "is_ai_analyzed": m.analyzed_by_ai,
-        "created_at": m.created_at.isoformat() if m.created_at else None
+        # When it was eaten: the app shows this as the meal's time. (Older meals logged by the coach have
+        # created_at in UTC, so that column can't be trusted here.)
+        "created_at": iso_app_clock(m.consumed_at)
     } for m in meals]
     
     return jsonify({

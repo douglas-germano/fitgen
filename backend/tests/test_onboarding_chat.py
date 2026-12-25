@@ -32,7 +32,7 @@ class OnboardingTests(unittest.TestCase):
         self.client = self.app.test_client()
         self.user_id = uuid4()
         with self.app.app_context():
-            self.headers = {'Authorization': 'Bearer ' + create_access_token(identity=str(self.user_id))}
+            self.headers = {'Authorization': 'Bearer ' + create_access_token(identity=str(self.user_id)), 'X-Timezone': 'America/Sao_Paulo'}
 
     def test_maps_all_profile_and_nutrition_fields_without_inventing_answers(self):
         data = answers()

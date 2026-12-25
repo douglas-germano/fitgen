@@ -7,7 +7,8 @@ from sqlalchemy import and_, func, or_
 from sqlalchemy.exc import IntegrityError
 
 from app.shared.extensions import db, limiter
-from app.shared.utils.timezone import get_today_cuiaba, now_cuiaba
+from app.shared.user_timezone import today_for
+from app.shared.utils.timezone import now_cuiaba
 from app.modules.identity.domain.models import User
 from app.modules.community.application import graph, metrics, serializers
 from app.modules.community.application.notify import notify
@@ -243,7 +244,7 @@ def get_user(user_id):
         return fail('Perfil não encontrado.', 404)
     settings = graph.settings_for(target)
     user = serializers.users_by_id([target])[target]
-    today = get_today_cuiaba()
+    today = today_for(target)  # their month and their streak, on their calendar
     month_start = today.replace(day=1)
     stats = {}
     known = target in graph.network_ids(uid)

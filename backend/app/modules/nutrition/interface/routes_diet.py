@@ -2,6 +2,7 @@ from flask import Blueprint, request, jsonify, current_app
 from sqlalchemy.exc import SQLAlchemyError
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from app.shared.extensions import ai_limit, db, cache_delete, release_db_connection
+from app.shared.utils.timezone import iso_utc
 from app.modules.nutrition.domain.diet import DietPreference, DietPlan
 from app.modules.coach.infrastructure.ai_service import AIService
 from datetime import datetime
@@ -346,7 +347,7 @@ def get_current_diet_plan():
         "weekly_plan": plan.weekly_plan,
         "shopping_list": plan.shopping_list,
         "macro_targets": plan.macro_targets,
-        "created_at": plan.created_at.isoformat()
+        "created_at": iso_utc(plan.created_at)
     }), 200
 
 

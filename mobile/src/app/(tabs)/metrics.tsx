@@ -31,7 +31,7 @@ import { useLogMetrics, useMetricHistory, useRecentRecords, useWorkoutHistory } 
 import { useDeleteMetric, useMetricEntries, useProgressPhotos, useUpdateMetric, type MetricEntryRow } from '@/hooks/progress';
 import { errorMessage } from '@/lib/api';
 import { decimal } from '@/lib/forms';
-import { formatDayMonth, formatDecimal, formatInt } from '@/lib/workout';
+import { formatDayMonth, formatDecimal, formatInt, isSameDay } from '@/lib/workout';
 import { useColors } from '@/providers/theme';
 import type { HistoryPoint } from '@/types/api';
 
@@ -232,8 +232,8 @@ function WeeklyReport({ day, currentWeight }: { day: ReturnType<typeof useDayDas
   const lastStart = new Date(start.getFullYear(), start.getMonth(), start.getDate() - 7);
   const sessions = history.data ?? [];
   const minutes = Array.from({ length: 7 }, (_, offset) => {
-    const from = new Date(start.getFullYear(), start.getMonth(), start.getDate() + offset).getTime();
-    return sessions.filter((s) => { const t = new Date(s.started_at).getTime(); return t >= from && t < from + 86400_000; })
+    const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + offset);
+    return sessions.filter((s) => isSameDay(new Date(s.started_at), day))
       .reduce((sum, s) => sum + s.duration_seconds, 0) / 60;
   });
   const total = minutes.reduce((a, b) => a + b, 0);

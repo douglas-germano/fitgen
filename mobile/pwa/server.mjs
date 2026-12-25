@@ -24,7 +24,7 @@ export default {
     upstream.pathname = url.pathname;
     upstream.search = url.search;
     const headers = new Headers();
-    for (const name of ['Accept', 'Authorization', 'Content-Type']) {
+    for (const name of ['Accept', 'Authorization', 'Content-Type', 'X-Timezone']) {
       const value = request.headers.get(name);
       if (value) headers.set(name, value);
     }

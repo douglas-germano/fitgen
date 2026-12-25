@@ -1,7 +1,7 @@
 from sqlalchemy.dialects.postgresql import UUID
 from app.shared.extensions import db
+from app.shared.utils.timezone import now_cuiaba
 import uuid
-from datetime import datetime
 
 class ChatMessage(db.Model):
     __tablename__ = 'chat_messages'
@@ -15,6 +15,6 @@ class ChatMessage(db.Model):
     tokens_used = db.Column(db.Integer)
     response_time_ms = db.Column(db.Integer)
     
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=now_cuiaba)
     
     user = db.relationship('User', backref='chat_messages')

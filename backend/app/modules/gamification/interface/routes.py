@@ -2,6 +2,8 @@ from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from sqlalchemy import func, desc
 from app.shared import storage
+from app.shared.user_timezone import today_for
+from app.shared.utils.timezone import iso_app_clock
 from app.modules.identity.domain.models import UserProfile, User
 from app.modules.gamification.domain.achievements import UserAchievement, Achievement
 from app.modules.gamification.domain.user_streak import UserStreak
@@ -31,8 +33,7 @@ def get_streaks():
             "hydration_streak": 0
         }), 200
         
-    from app.shared.utils.timezone import get_today_cuiaba
-    today = get_today_cuiaba()
+    today = today_for(user_id)
     return jsonify({
         "workout_streak": live_streak(streaks.current_workout_streak, streaks.last_workout_date, today),
         "nutrition_streak": live_streak(streaks.current_nutrition_streak, streaks.last_nutrition_log_date, today),
@@ -109,7 +110,7 @@ def get_achievements():
             "icon": ach.icon,
             "category": ach.category,
             "unlocked": ach.id in unlocked_ids,
-            "unlocked_at": unlocked_ua.unlocked_at.isoformat() if unlocked_ua else None
+            "unlocked_at": iso_app_clock(unlocked_ua.unlocked_at) if unlocked_ua else None
         })
         
     return jsonify(result), 200

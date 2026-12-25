@@ -2,13 +2,14 @@ import uuid
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from app.shared.extensions import db
-from app.shared.utils.timezone import now_cuiaba
+from app.shared.user_timezone import today_for
+from app.shared.utils.timezone import iso_utc, now_cuiaba
 from app.modules.identity.domain.models import User
 from app.modules.training.application.exercise_animations import exercise_animation_url
 from app.modules.training.domain.exercise_library import ExerciseLibrary
 from app.modules.training.domain.models import WorkoutPlan, WorkoutDay, Exercise, ExerciseLog, WorkoutSession
 from sqlalchemy.orm import joinedload
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 
 def exercise_fields(data):
@@ -179,7 +180,7 @@ def get_workouts():
             "description": p.description,
             "is_active": p.is_active,
             "generated_by_ai": p.generated_by_ai,
-            "created_at": p.created_at.isoformat() if p.created_at else None
+            "created_at": iso_utc(p.created_at)
         })
         
     return jsonify(result), 200
@@ -243,7 +244,7 @@ def get_workout_details(plan_id):
         "name": plan.name,
         "description": plan.description,
         "is_active": plan.is_active,
-        "created_at": plan.created_at.isoformat() if plan.created_at else None,
+        "created_at": iso_utc(plan.created_at),
         "days": days_data
     }), 200
 
@@ -320,7 +321,7 @@ def activate_workout(plan_id):
     # Deactivate others and date a generated preview on first activation.
     WorkoutPlan.query.filter_by(user_id=user_id, is_active=True).update({"is_active": False})
     if plan.generated_by_ai and not plan.start_date and not plan.end_date:
-        plan.start_date = datetime.utcnow().date()
+        plan.start_date = today_for(user_id)
         plan.end_date = plan.start_date + timedelta(weeks=12)
     plan.is_active = True
     db.session.commit()

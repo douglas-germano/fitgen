@@ -1,5 +1,4 @@
 from app.modules.coach.infrastructure.ai_service import AIService, build_user_content
-from datetime import datetime
 import os
 import time
 
@@ -63,7 +62,7 @@ PROGRESSO (Últimos 7 dias):
 - Treinos concluídos: {workouts.get('completed', 0)}/{workouts.get('planned', 0)}
 - Média calorias: N/A kcal/dia
 
-HOJE ({datetime.now().strftime('%d/%m/%Y')}):
+HOJE ({context['today']}):
 - Calorias: {nutrition.get('today_calories', 0)}/{nutrition.get('target_calories', 'N/A')}kcal
 - Proteína: {nutrition.get('today_protein', 0)}g
 - Hidratação: {nutrition.get('today_water', 0)}/{goals.get('hydration_goal', 2500)}ml

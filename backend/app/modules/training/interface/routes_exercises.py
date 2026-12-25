@@ -10,7 +10,7 @@ from app.modules.training.application.exercise_animations import ANIMATION_STORA
 from app.modules.training.domain.models import WorkoutSession, ExerciseLog, Exercise, WorkoutDay, WorkoutPlan
 from app.modules.training.domain.exercise_library import ExerciseLibrary
 from datetime import datetime, timedelta
-from app.shared.utils.timezone import now_cuiaba
+from app.shared.utils.timezone import iso_app_clock, now_cuiaba
 
 exercises_bp = Blueprint('exercises', __name__)
 
@@ -84,7 +84,7 @@ def get_library_exercise_history(exercise_id):
     visible_sessions = sessions[:page_size]
     history = {session.id: {
         'id': str(session.id),
-        'started_at': session.started_at.isoformat(),
+        'started_at': iso_app_clock(session.started_at),
         'sets': [],
     } for session in visible_sessions}
     if history:
@@ -121,7 +121,7 @@ def recent_records(rows, since, limit=3):
         'name': entry['name'],
         'weight_kg': entry['recent'],
         'previous_kg': entry['before'],
-        'achieved_at': entry['at'].isoformat(),
+        'achieved_at': iso_app_clock(entry['at']),
     } for library_id, entry in best.items() if entry['before'] > 0 and entry['recent'] > entry['before']]
     return sorted(records, key=lambda record: record['achieved_at'], reverse=True)[:limit]
 
@@ -131,7 +131,7 @@ def recent_records(rows, since, limit=3):
 def get_recent_records():
     """Personal records (heaviest completed set) set in the last two weeks."""
     user_id = uuid.UUID(get_jwt_identity())
-    since = datetime.utcnow() - timedelta(days=RECORD_WINDOW_DAYS)
+    since = now_cuiaba() - timedelta(days=RECORD_WINDOW_DAYS)
     weighted = (db.session.query(ExerciseLog.exercise_library_id)
                 .join(WorkoutSession, WorkoutSession.id == ExerciseLog.workout_session_id)
                 .filter(ExerciseLog.user_id == user_id, ExerciseLog.completed.is_(True),
@@ -171,7 +171,7 @@ def get_active_session():
         return jsonify({'msg': 'Treino não encontrado.'}), 404
     return jsonify({
         'session_id': str(session.id), 'workout_day_id': str(day.id),
-        'plan_id': str(day.workout_plan_id), 'started_at': session.started_at.isoformat(),
+        'plan_id': str(day.workout_plan_id), 'started_at': iso_app_clock(session.started_at),
         'elapsed_seconds': max(0, int((now_cuiaba() - session.started_at).total_seconds())),
         'logs': [{'exercise_id': str(log.exercise_id), 'set_number': log.set_number,
                   'reps_done': log.reps_done, 'weight_used_kg': log.weight_used_kg}
@@ -348,8 +348,8 @@ def session_detail(session, day=None):
         'id': str(session.id),
         'status': session.status,
         'workout_name': day.name if day and day.name else 'Treino',
-        'started_at': session.started_at.isoformat() if session.started_at else None,
-        'completed_at': session.completed_at.isoformat() if session.completed_at else None,
+        'started_at': iso_app_clock(session.started_at),
+        'completed_at': iso_app_clock(session.completed_at),
         'duration_seconds': session.total_duration_seconds or 0,
         'calories': session.calories_burned,
         'notes': session.notes,
@@ -504,8 +504,8 @@ def get_history():
             
         result.append({
             "id": s.id,
-            "started_at": s.started_at.isoformat(),
-            "completed_at": s.completed_at.isoformat() if s.completed_at else None,
+            "started_at": iso_app_clock(s.started_at),
+            "completed_at": iso_app_clock(s.completed_at),
             "duration_seconds": s.total_duration_seconds,
             "workout_name": day_name,
             # Lets the app tell which planned day a session did, even after the day is renamed.

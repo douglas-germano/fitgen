@@ -10,8 +10,8 @@ from app.modules.nutrition.domain.hydration import HydrationLog
 from app.modules.analytics.domain.body_metrics import BodyMetric
 from app.modules.training.domain.models import WorkoutSession, WorkoutPlan, WorkoutDay, Exercise, ExerciseLog
 from app.shared.extensions import db
-from app.shared.utils.timezone import now_cuiaba, get_today_cuiaba
-from datetime import timedelta
+from app.shared.user_timezone import day_window, timezone_for
+from app.shared.utils.timezone import local_date, now_cuiaba
 from sqlalchemy import func
 import uuid
 
@@ -71,13 +71,12 @@ class CoachFunctions:
             days: Número de dias (padrão: 1 para hoje)
         """
         try:
-            today = get_today_cuiaba()
-            start_date = today - timedelta(days=days-1)
+            start, end = day_window(user_id, days)
             
             meals = Meal.query.filter(
                 Meal.user_id == user_id,
-                func.date(Meal.consumed_at) >= start_date,
-                func.date(Meal.consumed_at) <= today
+                Meal.consumed_at >= start,
+                Meal.consumed_at < end
             ).all()
             
             total_calories = sum(m.calories or 0 for m in meals)
@@ -115,19 +114,19 @@ class CoachFunctions:
             days: Número de dias (padrão: 7)
         """
         try:
-            today = get_today_cuiaba()
-            start_date = today - timedelta(days=days-1)
+            start, end = day_window(user_id, days)
             
             meals = Meal.query.filter(
                 Meal.user_id == user_id,
-                func.date(Meal.consumed_at) >= start_date,
-                func.date(Meal.consumed_at) <= today
+                Meal.consumed_at >= start,
+                Meal.consumed_at < end
             ).all()
             
             # Agrupar por dia
+            tz = timezone_for(user_id)
             daily_calories = {}
             for meal in meals:
-                day = meal.consumed_at.date().isoformat()
+                day = local_date(meal.consumed_at, tz).isoformat()
                 if day not in daily_calories:
                     daily_calories[day] = 0
                 daily_calories[day] += meal.calories or 0
@@ -168,10 +167,11 @@ class CoachFunctions:
             db.session.commit()
             
             # Calcular total do dia
-            today = get_today_cuiaba()
+            start, end = day_window(user_id)
             today_total = db.session.query(func.sum(HydrationLog.amount_ml)).filter(
                 HydrationLog.user_id == user_id,
-                func.date(HydrationLog.logged_at) == today
+                HydrationLog.logged_at >= start,
+                HydrationLog.logged_at < end
             ).scalar() or 0
             
             return {
@@ -194,10 +194,11 @@ class CoachFunctions:
             user_id: ID do usuário
         """
         try:
-            today = get_today_cuiaba()
+            start, end = day_window(user_id)
             logs = HydrationLog.query.filter(
                 HydrationLog.user_id == user_id,
-                func.date(HydrationLog.logged_at) == today
+                HydrationLog.logged_at >= start,
+                HydrationLog.logged_at < end
             ).all()
             
             total = sum(log.amount_ml for log in logs)
@@ -343,13 +344,12 @@ class CoachFunctions:
             days: Período em dias (padrão: 30)
         """
         try:
-            today = get_today_cuiaba()
-            start_date = today - timedelta(days=days-1)
+            start, end = day_window(user_id, days)
             
             sessions = WorkoutSession.query.filter(
                 WorkoutSession.user_id == user_id,
                 WorkoutSession.status == 'completed',
-                func.date(WorkoutSession.completed_at) >= start_date
+                WorkoutSession.completed_at >= start
             ).all()
             
             total_sessions = len(sessions)
@@ -426,8 +426,7 @@ class CoachFunctions:
             days: Período em dias (padrão: 30)
         """
         try:
-            today = get_today_cuiaba()
-            start_date = today - timedelta(days=days-1)
+            start, end = day_window(user_id, days)
             
             # Métricas corporais
             latest_metric = BodyMetric.query.filter_by(
@@ -436,7 +435,7 @@ class CoachFunctions:
             
             oldest_metric = BodyMetric.query.filter(
                 BodyMetric.user_id == user_id,
-                func.date(BodyMetric.recorded_at) >= start_date
+                BodyMetric.recorded_at >= start
             ).order_by(BodyMetric.recorded_at.asc()).first()
             
             weight_change = None
@@ -447,13 +446,13 @@ class CoachFunctions:
             workouts = WorkoutSession.query.filter(
                 WorkoutSession.user_id == user_id,
                 WorkoutSession.status == 'completed',
-                func.date(WorkoutSession.completed_at) >= start_date
+                WorkoutSession.completed_at >= start
             ).count()
             
             # Nutrição
             meals = Meal.query.filter(
                 Meal.user_id == user_id,
-                func.date(Meal.consumed_at) >= start_date
+                Meal.consumed_at >= start
             ).all()
             
             avg_calories = sum(m.calories or 0 for m in meals) / days if days > 0 else 0

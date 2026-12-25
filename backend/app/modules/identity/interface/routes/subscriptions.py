@@ -6,6 +6,7 @@ from app.modules.identity.domain.models import User
 from app.modules.identity.domain.subscription import Subscription
 from app.modules.identity.application.revenuecat import sync_user_access
 from app.shared.subscription_access import access_payload, user_has_access
+from app.shared.utils.timezone import iso_utc
 from app.modules.identity.application import stripe_billing
 from datetime import datetime, timedelta
 import uuid
@@ -94,7 +95,7 @@ def get_subscription_status():
         
     return jsonify({
         "status": user.subscription_status,
-        "expires_at": user.subscription_expires_at.isoformat() if user.subscription_expires_at else None,
+        "expires_at": iso_utc(user.subscription_expires_at),
         "is_active": user.subscription_status == 'active',
         **access_payload(user)
     }), 200

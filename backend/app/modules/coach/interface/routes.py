@@ -4,7 +4,7 @@ from app.modules.coach.domain.chat_message import ChatMessage
 from app.modules.coach.application.coach_ai_service import CoachAIService
 from app.modules.coach.application.coach_context_service import CoachContextService
 from app.shared.extensions import ai_limit, db, release_db_connection
-from app.shared.utils.timezone import now_cuiaba
+from app.shared.utils.timezone import iso_app_clock, now_cuiaba
 
 chat_bp = Blueprint('chat', __name__)
 
@@ -96,7 +96,7 @@ def get_history():
             "id": msg.id,
             "role": msg.role,
             "content": msg.content,
-            "created_at": msg.created_at.isoformat()
+            "created_at": iso_app_clock(msg.created_at)
         }
         for msg in reversed(messages)  # Ordem cronológica
     ]), 200

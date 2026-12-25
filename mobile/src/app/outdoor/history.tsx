@@ -19,7 +19,7 @@ const ICONS = { run: Zap, walk: Footprints, bike: Bike } as const;
 function relativeDay(d: Date) {
   const now = new Date();
   if (isSameDay(d, now)) return 'Hoje';
-  if (isSameDay(d, new Date(now.getTime() - 86400_000))) return 'Ontem';
+  if (isSameDay(d, new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return 'Ontem';
   return WEEKDAY_LONG[d.getDay()];
 }
 
