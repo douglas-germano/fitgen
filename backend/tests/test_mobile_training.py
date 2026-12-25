@@ -113,6 +113,20 @@ class MobileTrainingTests(unittest.TestCase):
             self.assertEqual(second.status_code, 200)
             gamification.assert_called_once()
 
+    def test_history_carries_the_planned_day(self):
+        session_model, day_model = MagicMock(), MagicMock()
+        day_id = uuid4()
+        started = sessions.now_cuiaba() - timedelta(minutes=40)
+        row = SimpleNamespace(id=uuid4(), workout_day_id=day_id, started_at=started, completed_at=started + timedelta(minutes=35),
+                              total_duration_seconds=2100, calories_burned=250)
+        session_model.query.filter_by.return_value.order_by.return_value.limit.return_value.all.return_value = [row]
+        day_model.query.get.return_value = SimpleNamespace(name='Ombro e Core')
+        with patch.object(sessions, 'WorkoutSession', session_model), patch.object(sessions, 'WorkoutDay', day_model):
+            response = self.client.get('/exercises/history?limit=10', headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json[0]['workout_day_id'], str(day_id))
+        self.assertEqual(response.json[0]['workout_name'], 'Ombro e Core')
+
     def test_log_set_again_corrects_the_logged_set(self):
         session_model, exercise_model, log_model = MagicMock(), MagicMock(), MagicMock()
         session = SimpleNamespace(id=uuid4(), status='in_progress', workout_day_id=uuid4())

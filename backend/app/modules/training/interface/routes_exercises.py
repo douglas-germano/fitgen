@@ -508,6 +508,8 @@ def get_history():
             "completed_at": s.completed_at.isoformat() if s.completed_at else None,
             "duration_seconds": s.total_duration_seconds,
             "workout_name": day_name,
+            # Lets the app tell which planned day a session did, even after the day is renamed.
+            "workout_day_id": str(s.workout_day_id) if s.workout_day_id else None,
             "calories": s.calories_burned
         })
         

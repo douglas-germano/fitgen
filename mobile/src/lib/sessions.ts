@@ -1,10 +1,16 @@
 /**
- * Short guided sessions (breathing, mobility, stretching): movement that is not lifting, part of the plan
- * on rest days and of the check-in's suggestions. Everything runs on the phone; nothing goes to the server.
+ * Guided sessions that are not lifting: short pauses (breathing, mobility, stretching) and longer practices
+ * (yoga, pilates, meditation). Part of the plan on rest days and of the check-in's suggestions.
+ * Everything runs on the phone; nothing goes to the server.
  */
 import type { CoverName } from '@/components/cinematic';
 
-export type SessionId = 'respiracao' | 'mobilidade' | 'alongamento' | 'despertar';
+export type SessionId =
+  | 'respiracao' | 'mobilidade' | 'alongamento' | 'despertar'
+  | 'yoga' | 'yoganoite' | 'pilates' | 'postura' | 'meditar' | 'meditarnoite';
+
+/** Which shelf a session sits on: the short pauses, or one of the practices. */
+export type SessionKind = 'pausa' | 'yoga' | 'pilates' | 'meditacao';
 
 export type SessionStep = { title: string; cue: string; seconds: number };
 
@@ -13,6 +19,7 @@ export type BreathPattern = { inhale: number; hold: number; exhale: number; hold
 
 export type Session = {
   id: SessionId;
+  kind: SessionKind;
   title: string;
   /** One line under the title. */
   caption: string;
@@ -24,6 +31,7 @@ export type Session = {
 export const SESSIONS: Record<SessionId, Session> = {
   respiracao: {
     id: 'respiracao',
+    kind: 'pausa',
     title: 'Respirar',
     caption: 'Respiração quadrada para acalmar a cabeça',
     cover: 'respirar',
@@ -31,6 +39,7 @@ export const SESSIONS: Record<SessionId, Session> = {
   },
   mobilidade: {
     id: 'mobilidade',
+    kind: 'pausa',
     title: 'Mobilidade',
     caption: 'Solta o corpo sem cansar',
     cover: 'casa',
@@ -47,6 +56,7 @@ export const SESSIONS: Record<SessionId, Session> = {
   },
   alongamento: {
     id: 'alongamento',
+    kind: 'pausa',
     title: 'Alongamento',
     caption: 'Para depois do treino ou para o fim do dia',
     cover: 'mobilidade',
@@ -63,6 +73,7 @@ export const SESSIONS: Record<SessionId, Session> = {
   },
   despertar: {
     id: 'despertar',
+    kind: 'pausa',
     title: 'Despertar',
     caption: 'Cinco minutos para começar o dia',
     cover: 'arlivre',
@@ -75,9 +86,121 @@ export const SESSIONS: Record<SessionId, Session> = {
       { title: 'Panturrilhas', cue: 'Suba e desça na ponta dos pés, devagar.', seconds: 50 },
     ],
   },
+
+  yoga: {
+    id: 'yoga',
+    kind: 'yoga',
+    title: 'Yoga fluxo',
+    caption: 'Um fluxo suave para acordar o corpo inteiro',
+    cover: 'yoga',
+    steps: [
+      { title: 'Chegue no tapete', cue: 'Sentado, coluna longa. Feche os olhos e respire pelo nariz, devagar.', seconds: 60 },
+      { title: 'Gato e vaca', cue: 'De quatro apoios. Inspire e abra o peito, solte o ar e arredonde as costas.', seconds: 60 },
+      { title: 'Cachorro olhando para baixo', cue: 'Quadril para o alto, calcanhares em direção ao chão. Pedale os pés.', seconds: 60 },
+      { title: 'Avanço baixo, lado direito', cue: 'Pé direito entre as mãos, joelho de trás no chão. Braços ao alto.', seconds: 60 },
+      { title: 'Avanço baixo, lado esquerdo', cue: 'Troque o lado. Quadril afundando, peito aberto.', seconds: 60 },
+      { title: 'Guerreiro II, lado direito', cue: 'Pernas afastadas, joelho da frente dobrado. Braços longos, olhar para a mão da frente.', seconds: 60 },
+      { title: 'Guerreiro II, lado esquerdo', cue: 'Troque o lado. Ombros baixos, respiração calma.', seconds: 60 },
+      { title: 'Postura da cadeira', cue: 'Pés juntos, sente numa cadeira imaginária. Braços ao alto.', seconds: 45 },
+      { title: 'Prancha', cue: 'Mãos sob os ombros, corpo em linha. Respire.', seconds: 45 },
+      { title: 'Cobra', cue: 'Deitado de barriga para baixo, mãos ao lado do peito. Erga o peito sem forçar a lombar.', seconds: 45 },
+      { title: 'Postura da criança', cue: 'Joelhos afastados, testa no chão, braços à frente.', seconds: 60 },
+      { title: 'Torção deitada', cue: 'De costas, leve os joelhos para um lado e olhe para o outro. Troque na metade.', seconds: 90 },
+      { title: 'Descanso final', cue: 'Deitado, braços soltos, palmas para cima. Só respire.', seconds: 120 },
+    ],
+  },
+  yoganoite: {
+    id: 'yoganoite',
+    kind: 'yoga',
+    title: 'Yoga para dormir',
+    caption: 'Posturas lentas para desacelerar no fim do dia',
+    cover: 'yoganoite',
+    steps: [
+      { title: 'Respiração longa', cue: 'Sentado ou deitado. Solte o ar mais devagar do que puxou.', seconds: 60 },
+      { title: 'Postura da criança', cue: 'Testa apoiada, braços ao lado do corpo. Deixe o peso cair.', seconds: 90 },
+      { title: 'Borboleta deitada', cue: 'De costas, solas dos pés juntas, joelhos abertos. Mãos na barriga.', seconds: 90 },
+      { title: 'Abraço nos joelhos', cue: 'Traga os joelhos ao peito e balance devagar de um lado para o outro.', seconds: 60 },
+      { title: 'Torção deitada', cue: 'Joelhos para um lado, braços abertos. Troque na metade.', seconds: 90 },
+      { title: 'Pernas na parede', cue: 'Deite perto da parede e apoie as pernas nela. Braços soltos.', seconds: 120 },
+      { title: 'Descanso final', cue: 'Corpo pesado, rosto solto. Fique o tempo que quiser.', seconds: 120 },
+    ],
+  },
+  pilates: {
+    id: 'pilates',
+    kind: 'pilates',
+    title: 'Pilates de solo',
+    caption: 'Centro forte, movimento controlado',
+    cover: 'pilates',
+    steps: [
+      { title: 'Respiração lateral', cue: 'Deitado, joelhos dobrados. Mãos nas costelas: inspire abrindo para os lados.', seconds: 60 },
+      { title: 'Ponte', cue: 'Suba o quadril vértebra por vértebra e desça do mesmo jeito.', seconds: 60 },
+      { title: 'O cem', cue: 'Cabeça e ombros elevados, pernas no alto. Bata os braços: cinco tempos inspirando, cinco soltando.', seconds: 60 },
+      { title: 'Rolamento para cima', cue: 'Braços acima da cabeça, enrole o corpo até sentar e volte devagar.', seconds: 60 },
+      { title: 'Círculos com a perna', cue: 'Uma perna para o alto, desenhe círculos pequenos. Troque na metade.', seconds: 60 },
+      { title: 'Alongamento de uma perna', cue: 'Cabeça elevada, puxe um joelho ao peito e estenda a outra perna. Alterne.', seconds: 60 },
+      { title: 'Elevação lateral de perna', cue: 'Deitado de lado, suba e desça a perna de cima sem mexer o quadril. Troque na metade.', seconds: 60 },
+      { title: 'Natação', cue: 'De barriga para baixo, braço e perna opostos sobem em pequenos movimentos.', seconds: 45 },
+      { title: 'Prancha', cue: 'Antebraços no chão, umbigo para dentro, corpo em linha.', seconds: 45 },
+      { title: 'Alongamento da coluna', cue: 'Sentado, pernas afastadas. Leve as mãos à frente, crescendo a coluna.', seconds: 60 },
+    ],
+  },
+  postura: {
+    id: 'postura',
+    kind: 'pilates',
+    title: 'Pilates para a postura',
+    caption: 'Costas abertas e ombros no lugar',
+    cover: 'postura',
+    steps: [
+      { title: 'Coluna neutra', cue: 'Deitado, joelhos dobrados. Encontre o meio entre encostar e arquear a lombar.', seconds: 60 },
+      { title: 'Ponte com braços', cue: 'Suba o quadril e leve os braços acima da cabeça. Desça devagar.', seconds: 60 },
+      { title: 'Abertura de livro', cue: 'Deitado de lado, joelhos dobrados. Abra o braço de cima para o outro lado. Troque na metade.', seconds: 90 },
+      { title: 'Cisne', cue: 'De barriga para baixo, antebraços no chão. Erga o peito com as costas, não com os braços.', seconds: 60 },
+      { title: 'Asas', cue: 'Ainda de barriga para baixo, puxe as escápulas para baixo e erga os braços um pouco.', seconds: 60 },
+      { title: 'Gato e vaca', cue: 'De quatro apoios, mova a coluna com a respiração.', seconds: 60 },
+      { title: 'Postura da criança', cue: 'Solte as costas. Respire para dentro delas.', seconds: 60 },
+    ],
+  },
+  meditar: {
+    id: 'meditar',
+    kind: 'meditacao',
+    title: 'Meditar',
+    caption: 'Dez minutos de atenção na respiração',
+    cover: 'meditar',
+    steps: [
+      { title: 'Chegue', cue: 'Sente-se com a coluna longa e as mãos nos joelhos. Feche os olhos.', seconds: 60 },
+      { title: 'Perceba o corpo', cue: 'Note onde o corpo toca o chão. Solte os ombros e o rosto.', seconds: 90 },
+      { title: 'Siga a respiração', cue: 'Sinta o ar entrando e saindo pelo nariz. Não mude nada.', seconds: 120 },
+      { title: 'Conte até dez', cue: 'Conte cada vez que soltar o ar. Chegou a dez, ou se perdeu, recomece do um.', seconds: 120 },
+      { title: 'Quando a mente for embora', cue: 'É normal. Perceba para onde ela foi e volte para a respiração, com gentileza.', seconds: 90 },
+      { title: 'Escute', cue: 'Abra a atenção para os sons ao redor, sem dar nome a eles.', seconds: 60 },
+      { title: 'Volte devagar', cue: 'Mexa as mãos e os pés. Abra os olhos quando quiser.', seconds: 60 },
+    ],
+  },
+  meditarnoite: {
+    id: 'meditarnoite',
+    kind: 'meditacao',
+    title: 'Meditar para dormir',
+    caption: 'Uma viagem lenta pelo corpo, dos pés à cabeça',
+    cover: 'meditarnoite',
+    steps: [
+      { title: 'Deite', cue: 'De costas, braços ao lado do corpo. Deixe o colchão segurar todo o peso.', seconds: 60 },
+      { title: 'Três respirações longas', cue: 'Puxe o ar pelo nariz e solte bem devagar pela boca.', seconds: 60 },
+      { title: 'Pés e pernas', cue: 'Leve a atenção aos pés. Solte. Suba para as pernas e solte também.', seconds: 120 },
+      { title: 'Quadril e barriga', cue: 'Sinta a barriga subir e descer. Nada para fazer.', seconds: 90 },
+      { title: 'Costas e ombros', cue: 'Deixe as costas afundarem. Os ombros se afastam das orelhas.', seconds: 90 },
+      { title: 'Braços e mãos', cue: 'Braços pesados, mãos abertas, dedos soltos.', seconds: 90 },
+      { title: 'Rosto', cue: 'Solte a testa, os olhos, a mandíbula, a língua.', seconds: 90 },
+      { title: 'O corpo inteiro', cue: 'Sinta o corpo todo de uma vez, pesado e quente. Pode dormir.', seconds: 120 },
+    ],
+  },
 };
 
 export const SESSION_LIST = [SESSIONS.respiracao, SESSIONS.mobilidade, SESSIONS.alongamento, SESSIONS.despertar];
+
+/** Yoga, pilates and meditation, in the order they show on the Movimento shelf. */
+export const PRACTICE_LIST = [SESSIONS.yoga, SESSIONS.pilates, SESSIONS.meditar, SESSIONS.yoganoite, SESSIONS.postura, SESSIONS.meditarnoite];
+
+export const KIND_LABELS: Record<SessionKind, string> = { pausa: 'Pausa', yoga: 'Yoga', pilates: 'Pilates', meditacao: 'Meditação' };
 
 export function breathCycle(b: BreathPattern) {
   return b.inhale + b.hold + b.exhale + b.holdOut;

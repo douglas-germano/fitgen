@@ -121,19 +121,45 @@ export type WeekCell = {
   weekday: string;
   /** Planned workout for that weekday, if any. */
   day?: WorkoutDay;
-  /** A workout was logged on that date (Apple Health imports don't count). */
+  /** A workout of at least 5 minutes was logged on that date (health app imports don't count). */
   done: boolean;
   today: boolean;
 };
 
+/** Shorter sessions (opened by mistake, a quick test) never count as a workout done. */
+export const MIN_WORKOUT_SECONDS = 5 * 60;
+
+type LoggedSession = { started_at: string; from_health?: boolean; duration_seconds: number; workout_name?: string; workout_day_id?: string | null };
+
+/** A workout logged in the app (not imported from a health app) that lasted long enough to count. */
+export function countsAsWorkout(s: LoggedSession) {
+  return !s.from_health && s.duration_seconds >= MIN_WORKOUT_SECONDS;
+}
+
+const sameName = (a?: string | null, b?: string | null) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Same planned day: by id when the server sends it, else by name (older history); a day without a name takes any. */
+function didDay(s: LoggedSession, day: WorkoutDay) {
+  if (s.workout_day_id) return s.workout_day_id === day.id;
+  return !day.name || sameName(s.workout_name, day.name);
+}
+
+/** The session that did `day`'s workout on `date`, if any, long enough to count. Renaming the day keeps it. */
+export function sessionForDay<S extends LoggedSession>(day: WorkoutDay | undefined, sessions: S[], date = new Date()): S | undefined {
+  if (!day) return undefined;
+  return sessions
+    .filter((s) => countsAsWorkout(s) && isSameDay(new Date(s.started_at), date) && didDay(s, day))
+    .sort((a, b) => b.started_at.localeCompare(a.started_at))[0];
+}
+
 /** Monday → Sunday of this week with the planned workout and whether it was trained. */
-export function weekCells(plan: WorkoutPlan | undefined, sessions: { started_at: string; from_health?: boolean }[] = []): WeekCell[] {
+export function weekCells(plan: WorkoutPlan | undefined, sessions: LoggedSession[] = []): WeekCell[] {
   const now = new Date();
   return currentWeek(now).map((date) => ({
     date,
     weekday: WEEKDAY_SHORT[date.getDay()],
     day: plan?.days?.find((d) => d.day_of_week === DAYS[date.getDay()]),
-    done: sessions.some((s) => !s.from_health && isSameDay(new Date(s.started_at), date)),
+    done: sessions.some((s) => countsAsWorkout(s) && isSameDay(new Date(s.started_at), date)),
     today: isSameDay(date, now),
   }));
 }
@@ -142,9 +168,9 @@ export function weekCells(plan: WorkoutPlan | undefined, sessions: { started_at:
 export type MonthCell = WeekCell & { inMonth: boolean };
 
 /** Every Monday → Sunday week that touches this month, and which one is the current week. */
-export function monthWeeks(plan: WorkoutPlan | undefined, sessions: { started_at: string; from_health?: boolean }[] = []): { weeks: MonthCell[][]; current: number } {
+export function monthWeeks(plan: WorkoutPlan | undefined, sessions: LoggedSession[] = []): { weeks: MonthCell[][]; current: number } {
   const now = new Date();
-  const trained = new Set(sessions.filter((s) => !s.from_health).map((s) => new Date(s.started_at).toDateString()));
+  const trained = new Set(sessions.filter(countsAsWorkout).map((s) => new Date(s.started_at).toDateString()));
   const last = new Date(now.getFullYear(), now.getMonth() + 1, 0, 12);
   const thisMonday = currentWeek(now)[0];
   const weeks: MonthCell[][] = [];

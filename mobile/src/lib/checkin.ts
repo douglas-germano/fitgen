@@ -39,7 +39,7 @@ export function suggestionFor(mood: Mood, workoutToday: boolean): DaySuggestion 
     case 'bem':
       return workoutToday
         ? { kind: 'plano', train: true, otto: 'Siga o plano no seu ritmo.' }
-        : { kind: 'descanso', train: false, session: 'alongamento', otto: 'Dia leve. Um alongamento e uma boa noite de sono já contam.' };
+        : { kind: 'descanso', train: false, session: 'yoga', otto: 'Dia leve. Um fluxo de yoga e uma boa noite de sono já contam.' };
     case 'cansado':
       return { kind: 'mobilidade', train: false, session: 'mobilidade',
         otto: workoutToday ? 'Hoje é dia de mobilidade. Se quiser treinar, reduza a carga.' : 'Hoje é dia de mobilidade: solta o corpo sem cansar.' };

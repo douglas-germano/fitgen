@@ -13,24 +13,24 @@ import { useColors } from '@/providers/theme';
 
 const COPY: Record<PremiumFeature | 'default', { title: string; headline: string; description: string }> = {
   coach: {
-    title: 'IA Coach',
-    headline: 'Converse com o Otto, seu coach de IA',
-    description: 'Tire dúvidas, troque exercícios e ajuste dieta e treino a qualquer hora, com base no seu histórico.',
+    title: 'Otto, seu coach',
+    headline: 'Alguém que conhece a sua rotina',
+    description: 'Converse com o Otto a qualquer hora: ele troca exercícios, ajusta a alimentação e o movimento com base no seu histórico.',
   },
   diet_plan: {
     title: 'Plano alimentar',
-    headline: 'Seu cardápio montado pela IA',
-    description: 'Refeições da semana na sua meta de calorias, com receitas e lista de compras.',
+    headline: 'Uma semana de comida boa, já pensada',
+    description: 'Refeições da semana no equilíbrio certo para você, com receitas e lista de compras.',
   },
   meal_estimate: {
-    title: 'Calorias pela foto',
-    headline: 'Fotografe e saiba as calorias',
-    description: 'A IA estima calorias e macros da refeição pela foto ou descrição. Registrar manualmente continua grátis.',
+    title: 'Refeição pela foto',
+    headline: 'Fotografe o prato, o resto é com a gente',
+    description: 'O FitGen estima energia e nutrientes pela foto ou pela descrição. Registrar à mão continua grátis.',
   },
   workout_plan: {
-    title: 'Novo treino com IA',
-    headline: 'Um treino novo sempre que evoluir',
-    description: 'O Otto monta novos planos de treino para o seu nível, objetivo e equipamentos.',
+    title: 'Novo plano',
+    headline: 'Um plano novo a cada fase sua',
+    description: 'O Otto monta novos planos para o seu nível, objetivo e equipamentos.',
   },
   exercise_history: {
     title: 'Histórico do exercício',
@@ -38,14 +38,14 @@ const COPY: Record<PremiumFeature | 'default', { title: string; headline: string
     description: 'Reveja as séries, cargas e repetições que você registrou nos treinos anteriores.',
   },
   pro_club: {
-    title: 'Clube FitGen PRO',
-    headline: 'Entre no clube dos assinantes',
-    description: 'Um clube exclusivo de quem assina: desafios, novidades em primeira mão e troca com quem leva o treino a sério.',
+    title: 'Clube FitGen Premium',
+    headline: 'Uma comunidade para caminhar junto',
+    description: 'O clube de quem assina: desafios, novidades em primeira mão e gente que cuida do corpo e da cabeça como você.',
   },
   default: {
     title: 'FitGen Premium',
-    headline: 'Libere a IA do FitGen',
-    description: 'Registrar treinos, refeições, água e medidas é grátis. O Premium libera toda a inteligência artificial.',
+    headline: 'O FitGen inteiro, feito para você',
+    description: 'Registrar movimento, refeições, água e medidas é grátis. O Premium traz o Otto, os planos personalizados e a refeição pela foto.',
   },
 };
 

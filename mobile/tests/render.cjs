@@ -193,7 +193,7 @@ try {
           assert.ok(result.includes('Nenhuma refeição registrada neste período.'));
         }
         if (mode === 'content' && file.endsWith('/app/(tabs)/metrics.tsx')) {
-          for (const text of ['Progresso', 'Medidas', 'Peso', 'Gordura', 'Músculo', 'Meta de peso', 'Fotos de progresso', 'Indicadores', 'Registros']) {
+          for (const text of ['Progresso', 'Seu corpo', 'Peso', 'Gordura', 'Músculo', 'Fotos de progresso', 'Para quem gosta de números', 'Registros']) {
             assert.ok(result.includes(text), `Missing metrics content: ${text}`);
           }
         }

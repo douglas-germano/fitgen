@@ -13,15 +13,16 @@ import { dayMeta, shortTitle } from '@/components/home-editorial';
 import { BelowMonth, MonthCalendar, MonthTitle, useMonthPull } from '@/components/month-pull';
 import { BUBBLE_CLEARANCE, OttoBubble } from '@/components/action-menu';
 import { openSession, SessionRows } from '@/components/checkin';
-import { SESSIONS, sessionMinutes } from '@/lib/sessions';
+import { KIND_LABELS, PRACTICE_LIST, SESSIONS, sessionMinutes } from '@/lib/sessions';
+import { useSessionsDone } from '@/lib/checkin';
 import { Control, Spacing } from '@/constants/theme';
 import { useActiveSession, useActiveWorkoutPlan, useGenerateWorkout, useWorkoutHistory } from '@/hooks/queries';
 import { errorMessage, isPremiumRequired } from '@/lib/api';
 import {
-  isSameDay,
   monthWeeks,
   nextWorkout,
   relativeDayLabel,
+  sessionForDay,
   sortedDays,
   todaysWorkout,
   workoutMinutes,
@@ -42,6 +43,7 @@ export default function WorkoutsScreen() {
   const { requirePremium } = usePremium();
   const { width } = useWindowDimensions();
   const [pickerOpen, setPickerOpen] = useState(false);
+  const sessionsDone = new Set(useSessionsDone().data ?? []);
 
   // A session left open elsewhere (or just finished) must show up when the tab regains focus.
   const refetchActive = active.refetch;
@@ -72,15 +74,14 @@ export default function WorkoutsScreen() {
       ],
     );
 
-  if (isLoading || history.isLoading) return <PageSkeleton title="Treino" />;
+  if (isLoading || history.isLoading) return <PageSkeleton title="Movimento" />;
 
-  if (error || history.error) return <QueryError title="Treino" tab error={error ?? history.error} onRetry={() => { refetch(); history.refetch(); }} />;
+  if (error || history.error) return <QueryError title="Movimento" tab error={error ?? history.error} onRetry={() => { refetch(); history.refetch(); }} />;
 
   const today = todaysWorkout(plan);
   const sessions = history.data ?? [];
-  const todaySession = sessions
-    .filter((s) => !s.from_health && !s.outdoor_type && isSameDay(new Date(s.started_at), new Date()))
-    .sort((a, b) => b.started_at.localeCompare(a.started_at))[0];
+  // Only a session of today's workout, long enough to count, marks today as done.
+  const todaySession = sessionForDay(today, sessions.filter((s) => !s.outdoor_type));
   const activeSession = active.data ?? null;
   const next = nextWorkout(plan);
   const start = (day: WorkoutDay) => {
@@ -103,6 +104,8 @@ export default function WorkoutsScreen() {
   const upcoming = [...days.slice(first), ...days.slice(0, first)];
   const cardWidth = Math.min(340, Math.round(width * 0.78));
   const cardStyle = { width: cardWidth, height: Math.round(cardWidth * 1.38) };
+  const practiceWidth = Math.min(260, Math.round(width * 0.62));
+  const practiceStyle = { width: practiceWidth, height: Math.round(practiceWidth * 1.3) };
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -113,7 +116,7 @@ export default function WorkoutsScreen() {
       contentStyle={{ ...SCREEN_COLUMN, gap: plan ? Spacing.two : Spacing.six, paddingBottom: BUBBLE_CLEARANCE }}
       pull={pull.page}>
       <View style={{ gap: Spacing.six }}>
-        <MonthTitle title="Treino" progress={pull.progress} actionsWidth={HEADER_ACTIONS} />
+        <MonthTitle title="Movimento" progress={pull.progress} actionsWidth={HEADER_ACTIONS} />
         {plan ? <MonthCalendar {...month} progress={pull.progress} travel={pull.travel} /> : null}
       </View>
 
@@ -157,7 +160,12 @@ export default function WorkoutsScreen() {
                   onPress={() => router.push({ pathname: '/workout/[id]', params: { id: plan.id, day: day.id } })}>
                   {isToday
                     ? todayDone
-                      ? <PhotoButton title="Escolher outro treino" onPress={() => setPickerOpen(true)} />
+                      ? (
+                        <View style={{ gap: Spacing.three }}>
+                          <PhotoAction icon={Play} title="Treinar de novo" onPress={() => start(day)} disabled={!!activeSession} />
+                          <PhotoButton title="Escolher outro treino" onPress={() => setPickerOpen(true)} />
+                        </View>
+                      )
                       : <PhotoAction icon={Play} title={todayActive ? 'Retomar treino' : 'Começar treino'} onPress={todayActive ? resume : () => start(day)} />
                     : null}
                 </PhotoStory>
@@ -167,13 +175,26 @@ export default function WorkoutsScreen() {
         )}
       </View>
 
+      {/* Practices for the body and the mind, as much a part of the week as lifting. */}
+      <View style={{ gap: Spacing.three }}>
+        <SectionTitle title="Yoga, pilates e meditação" />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToInterval={practiceWidth + Spacing.three}
+          style={{ marginHorizontal: -Spacing.five }} contentContainerStyle={{ paddingHorizontal: Spacing.five, gap: Spacing.three }}>
+          {PRACTICE_LIST.map((s) => (
+            <PhotoStory key={s.id} cover={s.cover} style={practiceStyle} titleSize={24}
+              over={`${KIND_LABELS[s.kind]} · ${sessionMinutes(s)} min`} title={s.title} meta={s.caption}
+              done={sessionsDone.has(s.id)} onPress={() => openSession(s.id)} />
+          ))}
+        </ScrollView>
+      </View>
+
       <View style={{ gap: Spacing.three }}>
         <SectionTitle title="Ao ar livre" action="Percursos" onAction={() => router.push('/outdoor/history')} />
         <PhotoStory cover="arlivre" title="Corrida, caminhada ou pedal" meta="Grave seu percurso com GPS" titleSize={24} style={{ height: 220 }} onPress={() => router.push('/outdoor')} />
       </View>
 
       <View style={{ gap: Spacing.two }}>
-        <SectionTitle title="Movimento leve" />
+        <SectionTitle title="Pausas curtas" />
         <SessionRows />
       </View>
 

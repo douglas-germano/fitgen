@@ -56,11 +56,14 @@ function PhotoCopy({ over, title, meta, size, anchor = false, children }: { over
   );
 }
 
-/** Darkens the lower part of a photo so the copy stays readable. */
+/**
+ * Shades the lower part of a photo so the copy stays readable: a warm brown that matches the covers' grade
+ * (cream highlights, brown shadows), soft enough that the photo still reads as daylight, never pitch black.
+ */
 function Scrim() {
   return (
-    <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.88)']} locations={[0, 0.5, 1]}
-      style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '65%' }} />
+    <LinearGradient pointerEvents="none" colors={['rgba(27,21,17,0)', 'rgba(27,21,17,0.34)', 'rgba(27,21,17,0.72)']} locations={[0, 0.45, 1]}
+      style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '62%' }} />
   );
 }
 
@@ -112,8 +115,9 @@ export function PhotoStory({ cover, icon, over, title, meta, done, onPress, chil
   style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <View style={[{ borderRadius: Radius.sm, borderCurve: 'continuous', overflow: 'hidden', justifyContent: 'flex-end' }, style]}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}
+    // Same corner as the bottom sheets and the opening photo, so every photo belongs to the same family.
+    <View style={[{ borderRadius: Radius.lg, borderCurve: 'continuous', overflow: 'hidden', justifyContent: 'flex-end' }, style]}>
+      <Pressable style={({ pressed }) => [StyleSheet.absoluteFill, { opacity: pressed ? 0.88 : 1 }]} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}
         accessibilityLabel={[over, title, meta, done ? 'Feito' : null].filter(Boolean).join('. ')}>
         <Photo cover={cover} icon={icon} style={StyleSheet.absoluteFill} />
         <Scrim />

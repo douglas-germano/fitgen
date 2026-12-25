@@ -15,7 +15,7 @@ type Filter = 'all' | 'workout' | 'nutrition' | 'hydration';
 const FILTERS: { value: Filter; label: string }[] = [
   { value: 'all', label: 'Todas' },
   { value: 'workout', label: 'Treino' },
-  { value: 'nutrition', label: 'Dieta' },
+  { value: 'nutrition', label: 'Nutrição' },
   { value: 'hydration', label: 'Hidratação' },
 ];
 

@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Check, Dumbbell, Leaf, PersonStanding, Sunrise, Wind, type LucideIcon } from 'lucide-react-native';
+import { Check, Dumbbell, Flower2, Leaf, Moon, PersonStanding, Sparkle, Sunrise, Wind, type LucideIcon } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
 import { LightTitle, PlainList, PlainRow } from '@/components/editorial';
@@ -16,6 +16,12 @@ export const SESSION_ICONS: Record<SessionId, LucideIcon> = {
   mobilidade: PersonStanding,
   alongamento: Leaf,
   despertar: Sunrise,
+  yoga: Flower2,
+  yoganoite: Moon,
+  pilates: PersonStanding,
+  postura: PersonStanding,
+  meditar: Sparkle,
+  meditarnoite: Moon,
 };
 
 export const openSession = (id: SessionId) => router.push({ pathname: '/pausa/[id]', params: { id } });

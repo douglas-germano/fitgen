@@ -19,9 +19,9 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
       </NativeTabs.Trigger>
 
-      <NativeTabs.Trigger disableAutomaticContentInsets name="workouts" accessibilityLabel="Treino">
-        <NativeTabs.Trigger.Label>Treino</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'dumbbell', selected: 'dumbbell.fill' }} md="fitness_center" />
+      <NativeTabs.Trigger disableAutomaticContentInsets name="workouts" accessibilityLabel="Movimento">
+        <NativeTabs.Trigger.Label>Movimento</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'figure.mind.and.body', selected: 'figure.mind.and.body' }} md="self_improvement" />
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger disableAutomaticContentInsets name="social" accessibilityLabel="Comunidade">
@@ -29,8 +29,8 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Icon sf={{ default: 'person.2', selected: 'person.2.fill' }} md="group" />
       </NativeTabs.Trigger>
 
-      <NativeTabs.Trigger disableAutomaticContentInsets name="diet" accessibilityLabel="Dieta">
-        <NativeTabs.Trigger.Label>Dieta</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger disableAutomaticContentInsets name="diet" accessibilityLabel="Nutrição">
+        <NativeTabs.Trigger.Label>Nutrição</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="fork.knife" md="restaurant" />
       </NativeTabs.Trigger>
 

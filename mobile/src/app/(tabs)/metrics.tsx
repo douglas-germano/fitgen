@@ -74,18 +74,18 @@ export default function MetricsScreen() {
       onRefresh={refresh}>
       <LargeTitle title="Progresso" inBar />
       <WeeklyReport day={day} currentWeight={currentWeight} />
+      <PhotosGroup />
 
-      <Group title="Medidas">
+      <Group title="Seu corpo">
         {METRIC_KEYS.map((key) => (
           <BodyMetricRow key={key} metric={key} points={histories[key]} fallback={key === 'weight' ? currentWeight : undefined}
             loading={key !== 'weight' && { fat, muscle, waist }[key].isLoading} />
         ))}
       </Group>
       <GoalCard start={histories.weight[0]?.value ?? currentWeight} current={currentWeight} target={profile.data?.target_weight_kg ?? undefined} />
-      <PhotosGroup />
       <TrainingGroup volume={day.dashboard.data?.workout_volume ?? undefined} />
-      <IndicatorsGroup weight={currentWeight} heightCm={profile.data?.height_cm ?? undefined} bmr={profile.data?.bmr} tdee={profile.data?.tdee} />
       <RecordsGroup entries={entries.data ?? []} onNew={() => setSheet({ mode: 'new' })} onEdit={(entry) => setSheet({ mode: 'edit', entry })} />
+      <IndicatorsGroup weight={currentWeight} heightCm={profile.data?.height_cm ?? undefined} bmr={profile.data?.bmr} tdee={profile.data?.tdee} />
       <Button size="lg" icon={Scale} title="Registrar medidas" onPress={() => setSheet({ mode: 'new' })} />
 
       {sheet && <MetricsSheet sheet={sheet} latestWeight={currentWeight} onClose={() => setSheet(null)} />}
@@ -101,7 +101,7 @@ function GoalCard({ start, current, target }: { start?: number; current?: number
   if (target === undefined || current === undefined || start === undefined) {
     return (
       <Group>
-        <GroupRow icon={Target} title={target === undefined ? 'Escolha um peso objetivo' : 'Acompanhe seu peso'}
+        <GroupRow icon={Target} title={target === undefined ? 'Defina um objetivo, se quiser' : 'Acompanhe seu peso'}
           caption={target === undefined ? 'No seu perfil, se quiser acompanhar o caminho' : 'Um registro por semana já mostra o caminho'}
           onPress={target === undefined ? () => router.push('/profile-edit') : undefined} />
       </Group>
@@ -111,13 +111,13 @@ function GoalCard({ start, current, target }: { start?: number; current?: number
   const done = total > 0 ? Math.min(Math.max((start - current) / (start - target), 0), 1) : 1;
   const left = current - target;
   return (
-    <HeaderCard title="Meta de peso" value={`${Math.round(done * 100)}% concluído`}>
+    <HeaderCard title="Seu objetivo" value={`${Math.round(done * 100)}% do caminho`}>
       <View style={{ paddingHorizontal: Spacing.four, paddingBottom: Spacing.four, gap: Spacing.three }}>
         {Math.abs(left) < 0.1 ? (
-          <Text variant="titleLg" color={Colors.volt}>Você chegou lá</Text>
+          <Text variant="titleLg" color={Colors.volt}>Você chegou lá. Agora é manter.</Text>
         ) : (
           <Row style={{ alignItems: 'baseline', gap: Spacing.two }}>
-            <Text font="display" style={{ fontSize: 30, lineHeight: 36, fontWeight: '700' }}>{formatDecimal(Math.abs(left))} kg</Text>
+            <Text font="display" style={{ fontSize: 30, lineHeight: 36 }}>{formatDecimal(Math.abs(left))} kg</Text>
             <Text muted>{left > 0 ? 'para perder' : 'para ganhar'}</Text>
           </Row>
         )}
@@ -126,7 +126,7 @@ function GoalCard({ start, current, target }: { start?: number; current?: number
         </View>
         <Row style={{ justifyContent: 'space-between' }}>
           <Text variant="label" muted>Início {formatDecimal(start)} kg</Text>
-          <Text variant="label" muted>Meta {formatDecimal(target)} kg</Text>
+          <Text variant="label" muted>Objetivo {formatDecimal(target)} kg</Text>
         </Row>
       </View>
     </HeaderCard>
@@ -148,7 +148,7 @@ function PhotosGroup() {
             <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: Colors.voltSoft, alignItems: 'center', justifyContent: 'center' }}>
               <Camera size={18} color={Colors.voltInk} />
             </View>
-            <Text muted style={{ flex: 1 }}>Guarde fotos da sua evolução. Só você vê</Text>
+            <Text muted style={{ flex: 1 }}>Guarde fotos do seu caminho. Só você vê.</Text>
           </Pressable>
         ) : (
           <Pressable onPress={open} accessibilityRole="button" accessibilityLabel="Abrir fotos de progresso" style={{ flexDirection: 'row', gap: Spacing.two }}>
@@ -168,7 +168,7 @@ function TrainingGroup({ volume }: { volume?: { volume_kg: number; change_percen
   const records = useRecentRecords();
   const list = (records.data ?? []).slice(0, 3);
   return (
-    <Group title="Treino">
+    <Group title="Força">
       {records.isLoading ? <GroupRow icon={BarChart3} title="Carregando…" /> : null}
       {!records.isLoading && volume && volume.volume_kg > 0 ? (
         <GroupRow icon={BarChart3} title="Volume na semana"
@@ -180,22 +180,24 @@ function TrainingGroup({ volume }: { volume?: { volume_kg: number; change_percen
           caption={r.previous_kg > 0 ? `Antes ${formatDecimal(r.previous_kg)} kg` : 'Novo recorde'} value={`${formatDecimal(r.weight_kg)} kg`} />
       ))}
       {!records.isLoading && !(volume && volume.volume_kg > 0) && list.length === 0 ? (
-        <GroupRow icon={Dumbbell} title="Sem treinos ainda" caption="Seus treinos aparecem aqui assim que você fizer o primeiro" />
+        <GroupRow icon={Dumbbell} title="Nada por aqui ainda" caption="Seus treinos de força aparecem aqui depois do primeiro" />
       ) : null}
     </Group>
   );
 }
 
-const bmiLabel = (bmi: number) => bmi < 18.5 ? 'Abaixo do peso' : bmi < 25 ? 'Peso normal' : bmi < 30 ? 'Sobrepeso' : 'Obesidade';
 
-/** "Indicadores": BMI, basal metabolism and daily expenditure. The health app link lives in Perfil. */
+/**
+ * "Para quem gosta de números": BMI, basal metabolism and daily expenditure, at the end of the page and
+ * without judging labels. The health app link lives in Perfil.
+ */
 function IndicatorsGroup({ weight, heightCm, bmr, tdee }: { weight?: number; heightCm?: number; bmr?: number; tdee?: number }) {
   const bmi = weight !== undefined && heightCm ? weight / (heightCm / 100) ** 2 : undefined;
   return (
-    <Group title="Indicadores">
-      <GroupRow icon={User} title="IMC" caption={bmi !== undefined ? bmiLabel(bmi) : null} value={bmi !== undefined ? formatDecimal(bmi) : '—'} />
-      <GroupRow icon={Flame} title="Metabolismo basal" caption="Energia em repouso" value={bmr ? `${formatInt(bmr)} kcal` : '—'} />
-      <GroupRow icon={Bolt} title="Gasto diário" caption="Com sua rotina de atividade" value={tdee ? `${formatInt(tdee)} kcal` : '—'} />
+    <Group title="Para quem gosta de números">
+      <GroupRow icon={User} title="IMC" caption="Uma referência geral, não diz tudo sobre você" value={bmi !== undefined ? formatDecimal(bmi) : '—'} />
+      <GroupRow icon={Flame} title="Energia em repouso" caption="O que o corpo gasta só para funcionar" value={bmr ? `${formatInt(bmr)} kcal` : '—'} />
+      <GroupRow icon={Bolt} title="Energia no dia" caption="Somando a sua rotina" value={tdee ? `${formatInt(tdee)} kcal` : '—'} />
     </Group>
   );
 }
@@ -251,12 +253,12 @@ function WeeklyReport({ day, currentWeight }: { day: ReturnType<typeof useDayDas
         <View style={{ gap: Spacing.one }}>
           <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <Row style={{ alignItems: 'baseline', gap: 4 }}>
-              <Text font="display" style={{ fontSize: 40, lineHeight: 48, fontWeight: '700' }}>{formatInt(total)}</Text>
+              <Text font="display" style={{ fontSize: 40, lineHeight: 48 }}>{formatInt(total)}</Text>
               <Text font="display" muted style={{ fontSize: 15, fontWeight: '500' }}>min</Text>
             </Row>
             {change !== undefined && <TrendBadge text={`${Math.round(Math.abs(change))}%`} up={change >= 0} />}
           </Row>
-          <Text muted style={{ fontSize: 12 }}>Minutos de treino na semana</Text>
+          <Text muted style={{ fontSize: 12 }}>Minutos em movimento na semana</Text>
         </View>
         <View style={{ paddingTop: Spacing.two }}>
           <WeekChart values={minutes} selected={(now.getDay() + 6) % 7} />
@@ -264,7 +266,7 @@ function WeeklyReport({ day, currentWeight }: { day: ReturnType<typeof useDayDas
       </Panel>
       <MetricRow items={[
         { value: String(done), unit: planned ? `de ${planned}` : undefined, label: 'Treinos' },
-        { value: String(streak), unit: streak === 1 ? 'dia' : 'dias', label: 'Sequência' },
+        { value: String(streak), unit: streak === 1 ? 'dia' : 'dias', label: 'Seguidos' },
         { value: currentWeight !== undefined ? formatDecimal(currentWeight) : '—', unit: 'kg', label: 'Peso atual' },
       ]} />
     </View>

@@ -59,7 +59,7 @@ export function OnboardingWorkoutReview({ answers, onActivated }: { answers: Ans
   const clearPreview = () => { setDraftId(''); generate.reset(); activate.reset(); };
   const planDays = sortedDays(draft.data);
   return <OttoCard title="Revise sua primeira ficha">
-    {activated ? <p role="status">Sua ficha está ativa na aba Treino.</p> : <>
+    {activated ? <p role="status">Sua ficha está ativa na aba Movimento.</p> : <>
       <fieldset disabled={working}><legend>Dias disponíveis</legend>
         <div className="fitgen-otto-grid">{daysOptions.map(({ value, label }) =>
           <label key={value}><input type="checkbox" checked={days.includes(value)} onChange={(event) => {

@@ -38,8 +38,18 @@ const COVERS = {
   casa: require('../../assets/images/covers/cover-casa.jpg'),
   /** Outdoors in the morning: waking up, walks, runs. */
   arlivre: require('../../assets/images/covers/cover-arlivre.jpg'),
+  // Yoga, pilates and meditation practices: same studio, same light.
+  yoga: require('../../assets/images/covers/cover-yoga.jpg'),
+  yoganoite: require('../../assets/images/covers/cover-yoganoite.jpg'),
+  pilates: require('../../assets/images/covers/cover-pilates.jpg'),
+  postura: require('../../assets/images/covers/cover-postura.jpg'),
+  meditar: require('../../assets/images/covers/cover-meditar.jpg'),
+  meditarnoite: require('../../assets/images/covers/cover-meditarnoite.jpg'),
 } as const;
 export type CoverName = keyof typeof COVERS;
+
+/** Covers framed with the person in the middle (the rest keep the athlete on the right third). */
+const CENTERED: ReadonlySet<CoverName> = new Set(['dupla', 'yoga', 'yoganoite', 'pilates', 'postura', 'meditar', 'meditarnoite']);
 
 /** Same scenes with a woman, for accounts whose profile says so. Covers missing here already show a woman. */
 const FEMALE_COVERS: Partial<Record<CoverName, number>> = {
@@ -109,8 +119,8 @@ export function Photo({ cover, icon: Icon, style }: { cover?: CoverName; icon?: 
         style={StyleSheet.absoluteFill}
       />
       {cover ? (
-        // Covers keep the athlete on the right third, so they are cropped from the right.
-        <Image source={(female && FEMALE_COVERS[cover]) || COVERS[cover]} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={cover === 'dupla' ? 'center' : 'right'} accessibilityIgnoresInvertColors />
+        // Most covers keep the athlete on the right third, so they are cropped from the right.
+        <Image source={(female && FEMALE_COVERS[cover]) || COVERS[cover]} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={CENTERED.has(cover) ? 'center' : 'right'} accessibilityIgnoresInvertColors />
       ) : Icon ? (
         <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
           <Icon size={48} color={colors.onBadge} strokeWidth={1.1} opacity={0.8} />

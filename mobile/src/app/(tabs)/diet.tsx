@@ -59,19 +59,19 @@ function CaloriesPanel({ calories, goal, hasGoal }: { calories: number; goal: nu
     <Panel style={{ borderTopWidth: 0, paddingTop: 0, paddingBottom: Spacing.five, borderBottomWidth: 1, borderBottomColor: Colors.line }}>
       <View style={{ gap: Spacing.one }}>
         <Row style={{ alignItems: 'baseline', gap: 4 }}>
-          <Text font="display" style={{ fontSize: 40, lineHeight: 48, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{formatInt(calories)}</Text>
+          <Text font="display" style={{ fontSize: 40, lineHeight: 48, fontVariant: ['tabular-nums'] }}>{formatInt(calories)}</Text>
           <Text font="display" muted style={{ fontSize: 15, fontWeight: '500' }}>kcal</Text>
         </Row>
-        <Text muted style={{ fontSize: 12 }}>Calorias de hoje</Text>
+        <Text muted style={{ fontSize: 12 }}>Energia de hoje</Text>
       </View>
       <View style={{ paddingTop: Spacing.two, gap: Spacing.three }}>
         <WeekChart values={values} selected={days.indexOf(today)} height={90} />
         <View style={{ gap: Spacing.one }}>
           {/* Over the goal is shown neutrally, never in alarm red. */}
-          {hasGoal && <Text style={{ fontSize: 13, fontWeight: '600' }} color={Colors.volt}>
-            {calories <= goal ? `Ainda cabem ${formatInt(goal - calories)} kcal hoje` : `${formatInt(calories - goal)} kcal além do planejado`}
+          {hasGoal && <Text style={{ fontSize: 13 }} color={Colors.inkBody}>
+            {calories <= goal ? `Ainda cabem cerca de ${formatInt(goal - calories)} kcal no seu dia` : 'Um pouco além do planejado. Amanhã é outro dia.'}
           </Text>}
-          {!hasGoal && <Text muted style={{ fontSize: 12 }}>Com peso, altura e idade no perfil, ou um plano do Otto, você ganha um objetivo de calorias.</Text>}
+          {!hasGoal && <Text muted style={{ fontSize: 12 }}>Com peso, altura e idade no perfil, ou um plano do Otto, você ganha uma referência de energia para o dia.</Text>}
           {logged.length > 0 && <Text muted style={{ fontSize: 11, fontWeight: '500' }}>Média da semana: {formatInt(logged.reduce((a, b) => a + b, 0) / logged.length)} kcal</Text>}
         </View>
       </View>
@@ -110,9 +110,9 @@ export default function DietScreen() {
   const [loggerOpen, setLoggerOpen] = useState(false);
   const [editing, setEditing] = useState<LoggedMeal | null>(null);
 
-  if (daily.isLoading || plan.isLoading) return <PageSkeleton title="Dieta" />;
+  if (daily.isLoading || plan.isLoading) return <PageSkeleton title="Nutrição" />;
 
-  if (daily.error || plan.error) return <QueryError title="Dieta" tab error={daily.error ?? plan.error} onRetry={() => { daily.refetch(); plan.refetch(); }} />;
+  if (daily.error || plan.error) return <QueryError title="Nutrição" tab error={daily.error ?? plan.error} onRetry={() => { daily.refetch(); plan.refetch(); }} />;
 
   const totals = daily.data?.totals ?? {};
   const t = plan.data?.macro_targets;
@@ -133,21 +133,10 @@ export default function DietScreen() {
         daily.refetch();
         plan.refetch();
       }}>
-      <LargeTitle title="Dieta" inBar />
-      <CaloriesPanel calories={calories} goal={target} hasGoal={!!(plan.data?.calories || t)} />
-
-      <View style={{ gap: Spacing.four }}>
-        <GroupTitle title="Macronutrientes" action={plan.data ? 'Ver plano' : 'Criar plano'} onAction={() => router.push(plan.data ? '/diet-plan' : '/diet-preferences')} />
-        <MetricRow items={[
-          { value: formatInt(totals.protein ?? 0), unit: 'g', label: 'Proteína', note: t ? `meta ${formatInt(t.protein)}` : undefined },
-          { value: formatInt(totals.carbs ?? 0), unit: 'g', label: 'Carboidratos', note: t ? `meta ${formatInt(t.carbs)}` : undefined },
-          { value: formatInt(totals.fats ?? 0), unit: 'g', label: 'Gorduras', note: t ? `meta ${formatInt(t.fats)}` : undefined },
-        ]} />
-      </View>
-
-      <Group title="Refeições de hoje">
+      <LargeTitle title="Nutrição" inBar />
+      <Group title="O que você comeu hoje">
         {meals.length === 0 ? (
-          <GroupRow icon={Utensils} title="Nenhuma refeição registrada" caption="Tire uma foto ou descreva o que você comeu" onPress={() => setLoggerOpen(true)} />
+          <GroupRow icon={Utensils} title="Nada por aqui ainda" caption="Tire uma foto do prato ou conte o que você comeu" onPress={() => setLoggerOpen(true)} />
         ) : [...meals.map((meal) => {
           const type = MEAL_TYPES.find((m) => m.value === meal.meal_type);
           const time = mealTime(meal.created_at);
@@ -161,16 +150,28 @@ export default function DietScreen() {
         }), <GroupRow key="add" icon={CirclePlus} title="Adicionar refeição" chevron={false} onPress={() => setLoggerOpen(true)} />]}
       </Group>
 
+      {/* Food first, numbers after: the day's balance sits under what was eaten, never above it. */}
+      <View style={{ gap: Spacing.four }}>
+        <GroupTitle title="Equilíbrio do dia" />
+        <CaloriesPanel calories={calories} goal={target} hasGoal={!!(plan.data?.calories || t)} />
+        <GroupTitle title="Do que foi feito o seu prato" />
+        <MetricRow items={[
+          { value: formatInt(totals.protein ?? 0), unit: 'g', label: 'Proteína', note: t ? `de ${formatInt(t.protein)} g` : undefined },
+          { value: formatInt(totals.carbs ?? 0), unit: 'g', label: 'Carboidratos', note: t ? `de ${formatInt(t.carbs)} g` : undefined },
+          { value: formatInt(totals.fats ?? 0), unit: 'g', label: 'Gorduras', note: t ? `de ${formatInt(t.fats)} g` : undefined },
+        ]} />
+      </View>
+
       <WaterCard />
 
-      <Group title="Plano alimentar">
+      <Group title="Para a semana">
         <GroupRow leading={<OttoAvatar size={26} />} title={plan.data ? 'Cardápio da semana' : 'Peça um plano ao Otto'}
           caption={plan.data ? 'Refeições e metas montadas pelo Otto' : 'Um cardápio com base nas suas preferências'}
           onPress={() => router.push(plan.data ? '/diet-plan' : '/diet-preferences')} />
         {plan.data?.shopping_list?.length ? (
           <GroupRow icon={ShoppingBasket} title="Lista de compras" value={`${plan.data.shopping_list.length} itens`} onPress={() => router.push('/shopping-list')} />
         ) : null}
-        <GroupRow icon={History} title="Histórico alimentar" caption="Média de calorias dos últimos dias" onPress={() => router.push('/nutrition-history')} />
+        <GroupRow icon={History} title="Histórico alimentar" caption="Como foram os últimos dias" onPress={() => router.push('/nutrition-history')} />
       </Group>
 
       <Button size="lg" icon={Camera} title="Registrar refeição" onPress={() => setLoggerOpen(true)} />

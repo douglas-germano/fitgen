@@ -28,10 +28,10 @@ import { useColors } from '@/providers/theme';
 import type { Profile } from '@/types/api';
 
 export const BENEFITS = [
-  'IA Coach Otto 24h para tirar dúvidas e ajustar seu plano',
-  'Plano alimentar com receitas e lista de compras',
-  'Calorias da refeição pela foto ou descrição',
-  'Novos planos de treino sempre que você evoluir',
+  'O Otto, a qualquer hora, para ajustar o seu plano',
+  'Cardápio da semana com receitas e lista de compras',
+  'Refeição registrada pela foto ou pela descrição',
+  'Um plano novo a cada fase sua',
 ];
 
 const IS_ANDROID = Platform.OS === 'android';

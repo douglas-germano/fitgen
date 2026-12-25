@@ -15,7 +15,7 @@ import { useActiveSession, useLogWater, useWorkoutHistory } from '@/hooks/querie
 import { errorMessage } from '@/lib/api';
 import { AppAlert } from '@/lib/feedback';
 import { SESSIONS, sessionMinutes } from '@/lib/sessions';
-import { formatLiters, isSameDay, nextWorkout, relativeDayLabel, todaysWorkout, weekCells, workoutMinutes, workoutTitle } from '@/lib/workout';
+import { formatLiters, nextWorkout, sessionForDay, relativeDayLabel, todaysWorkout, weekCells, workoutMinutes, workoutTitle } from '@/lib/workout';
 import { useColors } from '@/providers/theme';
 import type { WorkoutDay } from '@/types/api';
 
@@ -34,7 +34,7 @@ function useToday(d: DayDashboard) {
   const history = useWorkoutHistory().data;
   const plan = d.plan;
   const today = todaysWorkout(plan);
-  const done = !!today && (history ?? []).some((s) => !s.from_health && isSameDay(new Date(s.started_at), new Date()));
+  const done = !!sessionForDay(today, history ?? []);
   const running = active && plan ? plan.days?.find((day) => day.id === active.workout_day_id) : undefined;
   return { plan, today, done, running, active, workoutToday: !!today && !done && !running };
 }
@@ -98,7 +98,7 @@ export function HomeHero({ d, height }: { d: DayDashboard; height: number }) {
 
 /**
  * The day in light type: how you are, what you did, light movement and the week.
- * Goals, calories and medals live one level down (Dieta, Progresso), not on the first screen.
+ * Goals, calories and medals live one level down (Nutrição, Progresso), not on the first screen.
  */
 export function HomeBody({ d }: { d: DayDashboard }) {
   const colors = useColors();

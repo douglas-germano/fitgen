@@ -143,6 +143,8 @@ export interface ExerciseSessionSummary {
   started_at: string;
   duration_seconds: number;
   workout_name: string;
+  /** Planned day this session did (app workouts only; health and outdoor sessions have none). */
+  workout_day_id?: string | null;
   calories?: number | null;
 }
 

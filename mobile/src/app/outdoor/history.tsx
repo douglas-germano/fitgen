@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Photo } from '@/components/cinematic';
 import { Group, GroupRow, SCREEN_COLUMN } from '@/components/grouped';
 import { Page, PageSkeleton, QueryError, Row, Text, TopBar, LargeTitle } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useWorkoutHistory } from '@/hooks/queries';
 import { api, errorMessage } from '@/lib/api';
 import { AppAlert } from '@/lib/feedback';
@@ -61,7 +61,7 @@ export default function OutdoorHistoryScreen() {
             accessibilityRole="button" accessibilityHint="Toque e segure para excluir"
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.four, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.line, opacity: pressed ? 0.5 : 1 })}>
             <View>
-              <Photo cover="cardio" style={{ width: 68, height: 68, borderRadius: Radius.sm }} />
+              <Photo cover="cardio" style={{ width: 68, height: 68, borderRadius: 16 }} />
               <View style={{ position: 'absolute', right: -4, bottom: -4, width: 22, height: 22, borderRadius: 11, backgroundColor: Colors.volt, alignItems: 'center', justifyContent: 'center' }}>
                 <Icon size={11} color={Colors.onVolt} strokeWidth={1.6} />
               </View>

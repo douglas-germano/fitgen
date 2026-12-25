@@ -170,13 +170,13 @@ function ProClub({ query }: { query: ReturnType<typeof usePublicGroups> }) {
   const enter = () => isPremium
     ? join.mutate({ group_id: pro.id }, { onSuccess: () => router.push(`/community/group/${pro.id}`), onError: e => { if (!isPremiumRequired(e)) AppAlert.alert('Não foi possível entrar', errorMessage(e)); } })
     : openPremiumSheet('pro_club');
-  return <Group title="FitGen PRO">
+  return <Group title="FitGen Premium">
     <MediaRow leading={<GroupAvatar group={pro} size={44} />} title={pro.name} captionLines={3}
-      caption={isPremium ? 'Exclusivo para assinantes · você já pode entrar' : 'Exclusivo para quem assina o FitGen PRO'}
+      caption={isPremium ? 'Exclusivo para assinantes · você já pode entrar' : 'Exclusivo para quem assina o FitGen Premium'}
       onPress={join.isPending ? undefined : enter}
       trailing={isPremium
         ? <Button size="sm" title="Entrar" loading={join.isPending} onPress={enter} />
-        : <View style={{ paddingHorizontal: Spacing.two, paddingVertical: 3, borderRadius: 8, backgroundColor: Colors.volt }}><Text style={{ fontSize: 12, fontWeight: '700' }} color={Colors.onVolt}>PRO</Text></View>} />
+        : <View style={{ paddingHorizontal: Spacing.two, paddingVertical: 3, borderRadius: 8, backgroundColor: Colors.volt }}><Text style={{ fontSize: 12, fontWeight: '700' }} color={Colors.onVolt}>Premium</Text></View>} />
   </Group>;
 }
 
