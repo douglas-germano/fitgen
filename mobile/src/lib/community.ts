@@ -76,7 +76,7 @@ export function describeActivity(a: Pick<CommunityActivity, 'type' | 'payload' |
     case 'challenge_completed':
       return { title: `${who} completou o desafio "${String(p.title ?? '')}"` };
     case 'group_joined':
-      return { title: `${who} entrou no grupo`, detail: p.group_name ? String(p.group_name) : undefined };
+      return { title: `${who} entrou no clube`, detail: p.group_name ? String(p.group_name) : undefined };
     case 'post':
     default:
       return { title: a.user.name };
@@ -128,7 +128,7 @@ export const inviteLink = (code: string) => {
 };
 
 export const groupInviteMessage = (groupName: string, code: string) =>
-  `Bora treinar juntos? Entre no meu clube "${groupName}" no FitGen.\n\nCódigo: ${code}\n${inviteLink(code)}`;
+  `Vamos nos mover juntos? Entre no meu clube "${groupName}" no FitGen.\n\nCódigo: ${code}\n${inviteLink(code)}`;
 
 /** Codes are typed from messages: uppercase, no spaces, our alphabet only. */
 export const normalizeCode = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);

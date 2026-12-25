@@ -22,12 +22,12 @@ export default function ActivityScreen() {
     {comments.data?.map(c => <Row key={c.id} style={{ alignItems: 'flex-start', gap: 12 }}>
       <Pressable onPress={() => openProfile(c.user.id)} accessibilityRole="button" accessibilityLabel={`Perfil de ${c.user.name}`}><Avatar name={c.user.name} uri={c.user.profile_picture} size={32} /></Pressable>
       <View style={{ flex: 1, gap: 4 }}>
-        <Text style={{ fontSize: 14, lineHeight: 20 }}><Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '700' }}>{c.user.name.split(' ')[0]} </Text>{c.text}</Text>
+        <Text style={{ fontSize: 14, lineHeight: 20 }}><Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500' }}>{c.user.name.split(' ')[0]} </Text>{c.text}</Text>
         <Row style={{ gap: 16 }}>
           <Text variant="caption">{timeAgo(c.created_at)}</Text>
           {c.is_mine || query.data?.is_mine
-            ? <Pressable hitSlop={8} accessibilityRole="button" onPress={() => AppAlert.alert('Excluir comentário?', undefined, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Excluir', style: 'destructive', onPress: () => del.mutate(c.id, { onError: error }) }])}><Text variant="caption" style={{ fontWeight: '600' }}>Excluir</Text></Pressable>
-            : <Pressable hitSlop={8} accessibilityRole="button" onPress={() => report.mutate({ target_type: 'comment', target_id: c.id }, { onSuccess: () => AppAlert.alert('Denúncia enviada'), onError: error })}><Text variant="caption" style={{ fontWeight: '600' }}>Denunciar</Text></Pressable>}
+            ? <Pressable hitSlop={8} accessibilityRole="button" onPress={() => AppAlert.alert('Excluir comentário?', undefined, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Excluir', style: 'destructive', onPress: () => del.mutate(c.id, { onError: error }) }])}><Text variant="caption">Excluir</Text></Pressable>
+            : <Pressable hitSlop={8} accessibilityRole="button" onPress={() => report.mutate({ target_type: 'comment', target_id: c.id }, { onSuccess: () => AppAlert.alert('Denúncia enviada'), onError: error })}><Text variant="caption">Denunciar</Text></Pressable>}
         </Row>
       </View>
     </Row>)}

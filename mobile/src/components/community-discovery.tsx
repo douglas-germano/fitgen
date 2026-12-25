@@ -27,12 +27,12 @@ export function SuggestedPeople({ title = 'Sugestões para seguir' }: { title?: 
         const sent = requested.has(p.id);
         return <Pressable key={p.id} onPress={() => openProfile(p.id)} accessibilityRole="button" accessibilityLabel={`${p.name}, ${p.reason}`}
           style={({ pressed }) => ({ width: 148, alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two, opacity: pressed ? 0.5 : 1 })}>
-          <Avatar name={p.name} uri={p.profile_picture} size={56} />
+          <Avatar name={p.name} uri={p.profile_picture} size={64} />
           <View style={{ alignItems: 'center', gap: 2, alignSelf: 'stretch' }}>
-            <Text style={{ fontSize: 14, fontWeight: '700', textAlign: 'center' }} numberOfLines={1}>{p.name}</Text>
+            <Text style={{ fontSize: 15, lineHeight: 20, textAlign: 'center' }} numberOfLines={1}>{p.name}</Text>
             <Text muted style={{ fontSize: 11, lineHeight: 14, textAlign: 'center', minHeight: 28 }} numberOfLines={2}>{p.reason}</Text>
           </View>
-          <Button size="sm" title={sent ? 'Solicitado' : 'Seguir'} variant={sent ? 'soft' : 'primary'} disabled={sent} style={{ alignSelf: 'stretch' }}
+          <Button size="sm" title={sent ? 'Solicitado' : 'Seguir'} variant={sent ? 'soft' : 'outline'} disabled={sent} style={{ alignSelf: 'stretch' }}
             loading={follow.isPending && follow.variables?.id === p.id}
             onPress={() => follow.mutate({ id: p.id, follow: true }, {
               onSuccess: () => setRequested((s) => new Set(s).add(p.id)),

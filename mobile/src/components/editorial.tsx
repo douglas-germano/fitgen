@@ -42,6 +42,56 @@ export function SectionTitle({ title, action, onAction }: { title: string; actio
   );
 }
 
+/**
+ * Text tabs over a hairline: the open one in ink with a thin line under it, the others muted. Quieter than a
+ * segmented track; `trailing` sits at the right end of the same line (a filter, a link).
+ */
+export function QuietTabs<T extends string>({ options, value, onChange, trailing }: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+  trailing?: ReactNode;
+}) {
+  const colors = useColors();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.five, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }}>
+      <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: Spacing.five }}>
+        {options.map((o) => {
+          const on = o.value === value;
+          return (
+            <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="tab" accessibilityState={{ selected: on }} hitSlop={{ top: 8, bottom: 0, left: 8, right: 8 }}
+              style={{ paddingTop: Spacing.two, paddingBottom: Spacing.three, borderBottomWidth: 1, borderBottomColor: on ? colors.ink : 'transparent', marginBottom: -StyleSheet.hairlineWidth }}>
+              <Text muted={!on} style={{ fontSize: 16, lineHeight: 22, fontWeight: on ? '400' : '300' }}>{o.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {trailing ? <View style={{ marginLeft: 'auto', paddingBottom: Spacing.two }}>{trailing}</View> : null}
+    </View>
+  );
+}
+
+/** Thin progress line (2 pt), the same one the quiet numbers use. */
+export function HairlineProgress({ value }: { /** 0–1 */ value: number }) {
+  const colors = useColors();
+  return (
+    <View style={{ height: 2, backgroundColor: colors.line }}>
+      <View style={{ height: 2, width: `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`, backgroundColor: colors.ink }} />
+    </View>
+  );
+}
+
+/** Small outlined pill for a quiet status ("Premium", "Concluído"): hairline border, no fill. */
+export function QuietTag({ label, color }: { label: string; color?: string }) {
+  const colors = useColors();
+  const ink = color ?? colors.ink;
+  return (
+    <View style={{ alignSelf: 'center', borderRadius: Radius.full, borderWidth: StyleSheet.hairlineWidth, borderColor: ink, paddingHorizontal: 10, paddingVertical: 3 }}>
+      <Text color={ink} style={{ fontSize: 12, lineHeight: 16 }}>{label}</Text>
+    </View>
+  );
+}
+
 // ---------- Photos ----------
 
 /** Text at the bottom of a photo: small line, light title, meta and an optional action. */

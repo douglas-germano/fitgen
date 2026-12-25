@@ -10,9 +10,9 @@ import { GroupAvatar } from '@/components/group-photo';
 import { CommunityFeed } from '@/components/community-feed';
 import { ClubPresenceCard, SuggestedPeople } from '@/components/community-discovery';
 import { ChallengeSection, openProfile } from '@/components/community';
-import { PhotoStory } from '@/components/editorial';
+import { PhotoStory, QuietTabs, QuietTag } from '@/components/editorial';
 import { Group, GroupRow, MediaRow, SCREEN_COLUMN } from '@/components/grouped';
-import { Avatar, Button, HeaderButton, Page, Row, Segmented, Text, TopBar } from '@/components/ui';
+import { Accent, Avatar, Button, HeaderButton, LargeTitle, Page, Row, Text, TopBar } from '@/components/ui';
 import { tabBarClearance, Spacing } from '@/constants/theme';
 import { useUnreadMessages } from '@/hooks/messages';
 import { useChallenges, useFriends, useGroups, useJoinGroup, usePublicGroups } from '@/hooks/community';
@@ -48,15 +48,19 @@ export default function SocialScreen() {
   const { data: unreadDms } = useUnreadMessages();
 
   return <View style={{ flex: 1, backgroundColor: Colors.surface }}>
-    <Page tab topBar={<TopBar title="Comunidade"
-        center={tab === 'feed' ? <FeedPicker value={feedKind} onChange={setFeedKind} /> : undefined}
+    <Page tab topBar={<TopBar
         leading={<HeaderButton label="Meu perfil na comunidade" hint="Abre seu perfil público" onPress={() => me.data && openProfile(me.data.id)}>
           <Avatar name={me.data?.name} uri={me.data?.profile_picture} size={36} />
         </HeaderButton>}
         action={<HeaderButton icon={Plus} label="Adicionar à comunidade" hint="Abre as ações da comunidade" onPress={() => setActionsOpen(true)} />} />}
       refreshing={refreshing} onRefresh={refresh}
-      contentStyle={{ ...SCREEN_COLUMN, paddingBottom: OTTO_CLEARANCE }}>
-      <Segmented options={TABS} value={tab} onChange={setTab} />
+      contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.five, paddingBottom: OTTO_CLEARANCE }}>
+      <View style={{ gap: Spacing.one }}>
+        <LargeTitle title="Comunidade" />
+        <Accent muted size={19}>Melhor em boa companhia</Accent>
+      </View>
+      <QuietTabs options={TABS} value={tab} onChange={setTab}
+        trailing={tab === 'feed' ? <FeedPicker value={feedKind} onChange={setFeedKind} /> : undefined} />
 
       {tab === 'feed' && <ClubPresenceCard />}
       {tab === 'feed' && (feedKind === 'home' || friends.data?.friends.length === 0) && <SuggestedPeople />}
@@ -65,7 +69,7 @@ export default function SocialScreen() {
         {groups.isLoading && <View style={{ paddingVertical: 40 }}><Text muted style={{ textAlign: 'center' }}>Carregando seus clubes…</Text></View>}
         {groups.error && <View style={{ paddingVertical: 40, gap: 16 }}><Text muted>{errorMessage(groups.error)}</Text><Button title="Tentar novamente" onPress={() => groups.refetch()} /></View>}
         {!groups.isLoading && !groups.error && !groups.data?.length && !publicGroups.isLoading && !publicGroups.data?.length && <View style={{ minHeight: Math.max(420, height - insets.top - bottom - 200), justifyContent: 'center', alignItems: 'center', paddingVertical: 36, gap: 24 }}>
-          <PhotoStory cover="juntos" over="Clubes" title="Melhor em boa companhia" meta="Entre em um clube para dividir a semana e incentivar outras pessoas." style={{ width: '100%', height: 380 }} />
+          <PhotoStory cover="juntos" over="Clubes" title="Sua turma começa aqui" meta="Entre em um clube para dividir a semana e incentivar outras pessoas." style={{ width: '100%', height: 380 }} />
           <Row style={{ gap: 10, width: '100%', maxWidth: 370, flexWrap: 'wrap', justifyContent: 'center' }}>
             <Button title="Entrar com código" size="lg" variant="soft" style={{ flexGrow: 1 }} onPress={() => router.push('/community/join')} />
             <Button title="Criar clube" size="lg" style={{ flexGrow: 1 }} onPress={() => router.push('/community/create-group')} />
@@ -107,9 +111,9 @@ function FeedPicker({ value, onChange }: { value: FeedKind; onChange: (v: FeedKi
   const current = FEED_KINDS.find(k => k.value === value)!;
   return <>
     <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`Feed: ${current.label}`} accessibilityHint="Escolhe entre Para você e Seguindo" hitSlop={8}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, opacity: pressed ? 0.8 : 1 })}>
-      <Text style={{ fontSize: 17, lineHeight: 22, fontWeight: '500' }}>{current.label}</Text>
-      <ChevronDown size={16} color={Colors.inkMuted} />
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, opacity: pressed ? 0.5 : 1 })}>
+      <Text muted style={{ fontSize: 14, lineHeight: 20 }}>{current.label}</Text>
+      <ChevronDown size={14} color={Colors.inkMuted} strokeWidth={1.4} />
     </Pressable>
     <ActionMenu visible={open} title="O que ver no feed" onClose={() => setOpen(false)} items={FEED_KINDS.map(k => ({
       key: k.value, icon: k.icon, title: k.label, caption: k.caption, selected: k.value === value, onPress: () => onChange(k.value),
@@ -119,7 +123,6 @@ function FeedPicker({ value, onChange }: { value: FeedKind; onChange: (v: FeedKi
 
 /** The subscribers' club: Premium joins in one tap, everyone else sees what it is and can subscribe. */
 function ProClub({ query }: { query: ReturnType<typeof usePublicGroups> }) {
-  const Colors = useColors();
   const { isPremium } = usePremium();
   const join = useJoinGroup();
   const pro = query.data?.find(g => g.premium_only);
@@ -133,7 +136,7 @@ function ProClub({ query }: { query: ReturnType<typeof usePublicGroups> }) {
       onPress={join.isPending ? undefined : enter}
       trailing={isPremium
         ? <Button size="sm" title="Entrar" loading={join.isPending} onPress={enter} />
-        : <View style={{ paddingHorizontal: Spacing.two, paddingVertical: 3, borderRadius: 8, backgroundColor: Colors.volt }}><Text style={{ fontSize: 12, fontWeight: '700' }} color={Colors.onVolt}>Premium</Text></View>} />
+        : <QuietTag label="Premium" />} />
   </Group>;
 }
 

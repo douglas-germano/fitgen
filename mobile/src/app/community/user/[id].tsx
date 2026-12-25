@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Ban, Check, Clock, Flame, Flag, MessageCircle, MoreHorizontal, Timer, UserCheck, UserPlus, Users, Dumbbell, type LucideIcon } from 'lucide-react-native';
+import { Ban, Check, Clock, Flag, MessageCircle, MoreHorizontal, UserCheck, UserPlus, Users } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ActionMenu } from '@/components/action-menu';
 import { CommunityFeed } from '@/components/community-feed';
-import { BackBar, GroupTitle, SCREEN_COLUMN, Tile, TileRow } from '@/components/grouped';
-import { Avatar, Badge, Button, Card, HeaderButton, Page, PageSkeleton, QueryError, Row, Text, TitleAnchor } from '@/components/ui';
+import { LightTitle, QuietMetrics } from '@/components/editorial';
+import { BackBar, GroupTitle, SCREEN_COLUMN } from '@/components/grouped';
+import { Accent, Avatar, Button, Card, HeaderButton, Page, PageSkeleton, QueryError, Row, Text, TitleAnchor } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useBlockUser, useCommunityProfile, useFollowUser, useReport, useRespondFriendRequest } from '@/hooks/community';
 import { useCommunityRefresh } from '@/hooks/use-community-refresh';
@@ -36,10 +37,10 @@ export default function UserScreen() {
   const isSelf = p.friendship === 'self';
   const firstName = p.name.split(' ')[0];
   const { month_workouts: workouts, month_minutes: minutes, workout_streak: streak } = p.stats;
-  const highlights: { icon: LucideIcon; value: string; label: string }[] = [];
-  if (workouts !== undefined) highlights.push({ icon: Dumbbell, value: String(workouts), label: workouts === 1 ? 'treino no mês' : 'treinos no mês' });
-  if (minutes !== undefined) highlights.push({ icon: Timer, value: String(minutes), label: 'min no mês' });
-  if (streak !== undefined) highlights.push({ icon: Flame, value: String(streak), label: streak === 1 ? 'dia seguido' : 'dias seguidos' });
+  const highlights: { value: string; label: string }[] = [];
+  if (workouts !== undefined) highlights.push({ value: String(workouts), label: workouts === 1 ? 'treino no mês' : 'treinos no mês' });
+  if (minutes !== undefined) highlights.push({ value: String(minutes), label: 'min no mês' });
+  if (streak !== undefined) highlights.push({ value: String(streak), label: streak === 1 ? 'dia seguido' : 'dias seguidos' });
 
   const toggleBlock = () => AppAlert.alert(
     p.blocked_by_me ? 'Desbloquear pessoa?' : 'Bloquear pessoa?',
@@ -56,14 +57,10 @@ export default function UserScreen() {
       refreshing={refreshing} onRefresh={refresh} contentStyle={SCREEN_COLUMN}>
 
       <View style={{ alignItems: 'center', gap: Spacing.three }}>
-        <View style={{ padding: 4, borderRadius: 64, borderWidth: 1, borderColor: Colors.volt }}>
-          <Avatar name={p.name} uri={p.profile_picture} size={104} />
-        </View>
-        <View style={{ alignItems: 'center', gap: Spacing.two }}>
-          <TitleAnchor title={p.name}><Text variant="titleLg" accessibilityRole="header" style={{ textAlign: 'center' }}>{p.name}</Text></TitleAnchor>
-          <Row style={{ gap: Spacing.two, flexWrap: 'wrap', justifyContent: 'center' }}>
-            {p.follows_me && !isSelf && <Badge label="Segue você" tone="chip" />}
-          </Row>
+        <Avatar name={p.name} uri={p.profile_picture} size={112} />
+        <View style={{ alignItems: 'center', gap: Spacing.one }}>
+          <TitleAnchor title={p.name}><LightTitle size={34} center lines={2}>{p.name}</LightTitle></TitleAnchor>
+          {p.follows_me && !isSelf ? <Accent muted size={18}>segue você</Accent> : null}
         </View>
       </View>
 
@@ -76,7 +73,7 @@ export default function UserScreen() {
       </Row>
 
       {p.incoming_request_id && <Card>
-        <Text style={{ fontWeight: '600' }} color={Colors.voltInk}>{firstName} quer seguir você</Text>
+        <Text style={{ fontSize: 18, lineHeight: 24, fontWeight: '300' }}>{firstName} quer seguir você</Text>
         <Row style={{ gap: Spacing.three }}>
           <Button title="Aceitar" icon={Check} style={{ flex: 1 }} loading={respond.isPending && respond.variables?.accept === true}
             onPress={() => respond.mutate({ id: p.incoming_request_id!, accept: true }, { onError: error })} />
@@ -108,18 +105,16 @@ export default function UserScreen() {
       {!p.blocked_by_me && <>
         {!!highlights.length && <View style={{ gap: Spacing.three }}>
           <GroupTitle title="Este mês" />
-          <TileRow>
-            {highlights.map(h => <Tile key={h.label} icon={h.icon} value={h.value} title={h.label} />)}
-          </TileRow>
+          <QuietMetrics items={highlights.map(h => ({ label: h.label, value: h.value }))} />
         </View>}
 
         {!!p.shared_group_list?.length && <View style={{ gap: Spacing.three }}>
           <GroupTitle title={isSelf ? 'Seus clubes' : 'Clubes em comum'} />
           <Row style={{ flexWrap: 'wrap', gap: Spacing.two }}>
             {p.shared_group_list.map(g => <Pressable key={g.id} onPress={() => router.push(`/community/group/${g.id}`)} accessibilityRole="button" accessibilityLabel={`Abrir clube ${g.name}`}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: Radius.full, backgroundColor: pressed ? Colors.volt : Colors.surfaceChip })}>
-              <Users size={14} color={Colors.ink} />
-              <Text style={{ fontSize: 13, fontWeight: '600' }}>{g.name}</Text>
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: Radius.full, borderWidth: StyleSheet.hairlineWidth, borderColor: Colors.lineStrong, opacity: pressed ? 0.5 : 1 })}>
+              <Users size={14} color={Colors.ink} strokeWidth={1.4} />
+              <Text style={{ fontSize: 14 }}>{g.name}</Text>
             </Pressable>)}
           </Row>
         </View>}
@@ -140,7 +135,7 @@ export default function UserScreen() {
 
 function Count({ value, label }: { value?: number; label: string }) {
   return <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
-    <Text variant="titleMd">{value ?? '–'}</Text>
+    <Text style={{ fontSize: 26, lineHeight: 32, fontWeight: '300', fontVariant: ['tabular-nums'] }}>{value ?? '–'}</Text>
     <Text variant="caption" style={{ textAlign: 'center' }}>{label}</Text>
   </View>;
 }

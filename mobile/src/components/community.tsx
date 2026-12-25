@@ -9,6 +9,7 @@ import {
   Dumbbell,
   Flame,
   Globe,
+  Heart,
   MessageCircle,
   MoreHorizontal,
   PenLine,
@@ -19,14 +20,16 @@ import {
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { Group, GroupRow, GroupTitle } from '@/components/grouped';
-import { Avatar, Badge, ProgressBar, Row, Text } from '@/components/ui';
+import { Photo } from '@/components/cinematic';
+import { HairlineProgress, QuietTag } from '@/components/editorial';
+import { Accent, Avatar, Row, Text } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { imageQueryOptions, imageUri, useBlockUser, useChallenges, useDeleteActivity, useReact, useReport, type ImagePayload } from '@/hooks/community';
 import { api, API_URL, errorMessage } from '@/lib/api';
-import { challengeWhen, describeActivity, imageAspect, metricUnit, REACTIONS, timeAgo } from '@/lib/community';
+import { challengeWhen, describeActivity, imageAspect, metricUnit, timeAgo } from '@/lib/community';
 import { AppActionSheet, AppAlert } from '@/lib/feedback';
 import { useColors } from '@/providers/theme';
-import type { Challenge, CommunityActivity, ReactionKind } from '@/types/api';
+import type { Challenge, CommunityActivity } from '@/types/api';
 
 const TYPE_ICONS: Record<string, { icon: LucideIcon }> = {
   workout_completed: { icon: Dumbbell },
@@ -74,64 +77,35 @@ export function useActivityMenu() {
   };
 }
 
-/** One-tap reactions: tap an emoji to react, tap it again to remove. */
+/**
+ * One quiet heart instead of a row of emojis: tap to like, tap again to undo. Older reactions of any kind
+ * still count in the total and as "liked" for whoever gave them.
+ */
 export function ReactionBar({ activity, onComments }: { activity: CommunityActivity; onComments?: () => void }) {
   const Colors = useColors();
   const react = useReact();
-  const choose = (kind: ReactionKind) => {
+  const liked = !!activity.my_reaction;
+  const total = Object.values(activity.reactions ?? {}).reduce((sum, n) => sum + (n ?? 0), 0);
+  const toggle = () => {
     Haptics.selectionAsync();
-    react.mutate({ id: activity.id, kind: activity.my_reaction === kind ? null : kind }, {
-      onError: (e) => AppAlert.alert('Não foi possível reagir', errorMessage(e)),
+    react.mutate({ id: activity.id, kind: liked ? null : 'heart' }, {
+      onError: (e) => AppAlert.alert('Não foi possível curtir', errorMessage(e)),
     });
   };
   return (
-    <Row style={{ gap: Spacing.one, flexWrap: 'wrap', marginLeft: -Spacing.two }}>
-      {REACTIONS.map((r) => {
-        const on = activity.my_reaction === r.kind;
-        const count = activity.reactions[r.kind] ?? 0;
-        return (
-          <Pressable
-            key={r.kind}
-            onPress={() => choose(r.kind)}
-            disabled={react.isPending}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on }}
-            accessibilityLabel={`${r.label}${count ? `, ${count}` : ''}`}
-            hitSlop={4}
-            style={({ pressed }) => ({
-              height: 30,
-              minWidth: 36,
-              paddingHorizontal: Spacing.two,
-              borderRadius: Radius.full,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 4,
-              backgroundColor: on ? Colors.voltSoft : pressed ? Colors.surfaceChip : 'transparent',
-            })}>
-            <Text style={{ fontSize: 17, lineHeight: 20, opacity: on || count ? 1 : 0.55 }}>{r.emoji}</Text>
-            {count > 0 && <Text style={{ fontSize: 13, fontVariant: ['tabular-nums'], fontWeight: '600' }} color={on ? Colors.voltInk : Colors.inkMuted}>{count}</Text>}
-          </Pressable>
-        );
-      })}
+    <Row style={{ gap: Spacing.five }}>
+      <Pressable onPress={toggle} disabled={react.isPending} accessibilityRole="button" accessibilityState={{ selected: liked }}
+        accessibilityLabel={`${liked ? 'Descurtir' : 'Curtir'}${total ? `, ${total} ${total === 1 ? 'curtida' : 'curtidas'}` : ''}`} hitSlop={10}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, opacity: pressed ? 0.5 : 1 })}>
+        <Heart size={22} strokeWidth={1.4} color={Colors.ink} fill={liked ? Colors.ink : 'transparent'} />
+        {total > 0 && <Text style={{ fontSize: 14, lineHeight: 20, fontVariant: ['tabular-nums'] }}>{total}</Text>}
+      </Pressable>
       {onComments && (
-        <Pressable
-          onPress={onComments}
-          accessibilityRole="button"
-          accessibilityLabel={activity.comment_count ? `${activity.comment_count} comentários` : 'Comentar'}
-          hitSlop={4}
-          style={({ pressed }) => ({
-            height: 30,
-            paddingHorizontal: Spacing.two,
-            borderRadius: Radius.full,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 5,
-            marginLeft: 'auto',
-            backgroundColor: pressed ? Colors.surfaceChip : 'transparent',
-          })}>
-          <MessageCircle size={19} color={Colors.inkMuted} />
-          {activity.comment_count > 0 && <Text style={{ fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] }} color={Colors.inkMuted}>{activity.comment_count}</Text>}
+        <Pressable onPress={onComments} accessibilityRole="button" hitSlop={10}
+          accessibilityLabel={activity.comment_count ? `${activity.comment_count} ${activity.comment_count === 1 ? 'comentário' : 'comentários'}` : 'Comentar'}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, opacity: pressed ? 0.5 : 1 })}>
+          <MessageCircle size={21} strokeWidth={1.4} color={Colors.ink} />
+          {activity.comment_count > 0 && <Text style={{ fontSize: 14, lineHeight: 20, fontVariant: ['tabular-nums'] }}>{activity.comment_count}</Text>}
         </Pressable>
       )}
     </Row>
@@ -158,7 +132,7 @@ export function ActivityCard({ activity: a, showGroup = true, detail = false }: 
           <Avatar name={a.user.name} uri={a.user.profile_picture} size={36} />
         </Pressable>
         <Pressable style={{ flex: 1, gap: 1 }} onPress={() => openProfile(a.user.id)} accessibilityRole="button">
-          <Text style={{ fontSize: 15, lineHeight: 20, fontWeight: '600' }} numberOfLines={1}>{a.user.name}</Text>
+          <Text style={{ fontSize: 15, lineHeight: 20, fontWeight: '500' }} numberOfLines={1}>{a.user.name}</Text>
           <Row style={{ gap: 6 }}>
             <Text variant="caption" numberOfLines={1} style={{ flexShrink: 1 }}>
               {[timeAgo(a.created_at), showGroup ? a.group?.name : null].filter(Boolean).join(' · ')}
@@ -175,11 +149,11 @@ export function ActivityCard({ activity: a, showGroup = true, detail = false }: 
       {!isPost && (
         <Pressable onPress={open} disabled={!open} accessibilityRole={open ? 'button' : undefined} accessibilityLabel={open ? 'Abrir publicação' : undefined}
           style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two, opacity: pressed ? 0.5 : 1 })}>
-          <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Colors.lineStrong }}>
-            <KindIcon size={18} color={Colors.ink} strokeWidth={1.6} />
+          <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: Colors.lineStrong }}>
+            <KindIcon size={17} color={Colors.ink} strokeWidth={1.3} />
           </View>
-          <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-            <Text style={{ fontSize: 15, lineHeight: 20 }} numberOfLines={3}>{title}</Text>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text style={{ fontSize: 18, lineHeight: 24, fontWeight: '300' }} numberOfLines={3}>{title}</Text>
             {line ? <Text muted style={{ fontSize: 13, lineHeight: 18 }} numberOfLines={2}>{line}</Text> : null}
           </View>
         </Pressable>
@@ -197,7 +171,7 @@ export function ActivityCard({ activity: a, showGroup = true, detail = false }: 
       {a.text ? (
         <Pressable onPress={open} disabled={!open} accessibilityRole={open ? 'button' : undefined}>
           <Text style={{ fontSize: 15, lineHeight: 21 }} numberOfLines={detail ? undefined : 6}>
-            <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '700' }}>{a.user.name.split(' ')[0]} </Text>
+            <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: '500' }}>{a.user.name.split(' ')[0]} </Text>
             {a.text}
           </Text>
         </Pressable>
@@ -229,40 +203,41 @@ export function ChallengeCard({ challenge: c, onPress, largeCover = false }: {
   const Icon = c.completed ? Flag : c.is_public ? Globe : Users;
   return (
     <Pressable onPress={onPress ?? (() => router.push(`/community/challenge/${c.id}`))} accessibilityRole="button" accessibilityLabel={`Desafio ${c.title}`}
-      style={({ pressed }) => ({ paddingVertical: Spacing.four, gap: Spacing.three, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.line, opacity: pressed ? 0.5 : 1 })}>
-      {uri && largeCover && (
-        <Image source={{ uri }} contentFit="cover" cachePolicy={cover.data?.url ? 'disk' : 'none'}
-          style={{ width: '100%', aspectRatio: 1.8, borderRadius: Radius.md }} />
-      )}
+      style={({ pressed }) => ({ paddingVertical: Spacing.four, gap: Spacing.three, borderTopWidth: largeCover ? 0 : StyleSheet.hairlineWidth, borderTopColor: Colors.line, opacity: pressed ? 0.5 : 1 })}>
+      {largeCover && (uri
+        ? <Image source={{ uri }} contentFit="cover" cachePolicy={cover.data?.url ? 'disk' : 'none'}
+          style={{ width: '100%', aspectRatio: 1.4, borderRadius: Radius.lg, borderCurve: 'continuous' }} />
+        // No photo of its own: the outdoor cover, so a challenge always opens on a photo like every other screen.
+        : <Photo cover="arlivre" style={{ width: '100%', aspectRatio: 1.4, borderRadius: Radius.lg, borderCurve: 'continuous' }} />)}
       <Row style={{ gap: Spacing.three }}>
-        {uri && !largeCover ? (
+        {largeCover ? null : uri ? (
           <Image source={{ uri }} contentFit="cover" cachePolicy={cover.data?.url ? 'disk' : 'none'}
             style={{ width: 40, height: 40, borderRadius: Radius.sm }} />
         ) : (
-          <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: c.completed || c.joined ? Colors.voltSoft : Colors.surfaceChip }}>
-            <Icon size={20} color={c.completed || c.joined ? Colors.voltInk : Colors.ink} />
+          <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: c.completed || c.joined ? Colors.ink : Colors.lineStrong }}>
+            <Icon size={18} color={Colors.ink} strokeWidth={1.3} />
           </View>
         )}
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: '600' }} numberOfLines={1}>{c.title}</Text>
+          <Text style={largeCover ? { fontSize: 28, lineHeight: 33, fontWeight: '300', letterSpacing: -0.7 } : { fontSize: 18, lineHeight: 24, fontWeight: '300' }} numberOfLines={largeCover ? 3 : 1}>{c.title}</Text>
           <Text muted style={{ fontSize: 13, lineHeight: 18 }} numberOfLines={1}>
             {[c.is_public ? 'FitGen' : c.group?.name, challengeWhen(c), `${c.participant_count} ${c.participant_count === 1 ? 'participante' : 'participantes'}`].filter(Boolean).join(' · ')}
           </Text>
         </View>
-        {c.completed ? <Badge label="Concluído" /> : null}
+        {c.completed ? <QuietTag label="Concluído" /> : null}
       </Row>
       {c.joined ? (
         <View style={{ gap: Spacing.two }}>
           <Row style={{ justifyContent: 'space-between' }}>
             <Text muted style={{ fontSize: 13 }}>Seu progresso</Text>
-            <Text style={{ fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] }}>
-              {Math.min(progress, c.target)}/{c.target} {metricUnit(c.metric)}
+            <Text style={{ fontSize: 13, fontVariant: ['tabular-nums'] }}>
+              {Math.min(progress, c.target)} de {c.target} {metricUnit(c.metric)}
             </Text>
           </Row>
-          <ProgressBar value={pct} />
+          <HairlineProgress value={pct / 100} />
         </View>
       ) : (
-        <Text muted style={{ fontSize: 13 }}>Meta: {c.target} {metricUnit(c.metric)} · toque para participar</Text>
+        <Text muted style={{ fontSize: 13 }}>Meta de {c.target} {metricUnit(c.metric)}, no seu ritmo</Text>
       )}
     </Pressable>
   );
@@ -317,17 +292,17 @@ export function WorkoutOverlay({ workout, overlay = false }: { workout: PostWork
   return <View accessible accessibilityLabel={`Treino concluído: ${workout.title}. ${stats.map((s) => `${s.value} ${s.label}`).join(', ')}`}
     style={[{ gap: 6 },
       overlay
-        ? { position: 'absolute', left: Spacing.three, right: Spacing.three, bottom: Spacing.three, padding: Spacing.four, borderRadius: Radius.md, backgroundColor: Colors.badgeBg }
-        : { paddingVertical: Spacing.three, borderTopWidth: 1, borderTopColor: Colors.volt }]}>
-    <Row style={{ justifyContent: 'space-between' }}>
-      <Text style={{ fontSize: 11, fontWeight: '700' }} color={ink}>Treino concluído</Text>
-      <Text style={{ fontSize: 11, fontWeight: '700' }} color={ink}>FitGen</Text>
+        ? { position: 'absolute', left: Spacing.three, right: Spacing.three, bottom: Spacing.three, padding: Spacing.four, borderRadius: Radius.md, borderCurve: 'continuous', backgroundColor: 'rgba(27,21,17,0.62)' }
+        : { paddingVertical: Spacing.four, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: Colors.lineStrong }]}>
+    <Row style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
+      <Accent size={17} color={ink}>Treino concluído</Accent>
+      <Text style={{ fontSize: 11, letterSpacing: 0.4 }} color={ink}>FitGen</Text>
     </Row>
-    <Text font="display" style={{ fontSize: 20, lineHeight: 25, fontWeight: '700' }} color={ink} numberOfLines={2}>{workout.title}</Text>
+    <Text style={{ fontSize: 22, lineHeight: 27, fontWeight: '300', letterSpacing: -0.5 }} color={ink} numberOfLines={2}>{workout.title}</Text>
     {stats.length > 0 && <Row style={{ gap: Spacing.five }}>
       {stats.map((st) => <Row key={st.label} style={{ alignItems: 'baseline', gap: 3 }}>
-        <Text font="display" style={{ fontSize: 22, lineHeight: 26, fontWeight: '700' }} color={ink}>{st.value}</Text>
-        <Text style={{ fontSize: 12, fontWeight: '600' }} color={ink}>{st.label}</Text>
+        <Text style={{ fontSize: 22, lineHeight: 26, fontWeight: '300', fontVariant: ['tabular-nums'] }} color={ink}>{st.value}</Text>
+        <Text style={{ fontSize: 12 }} color={ink}>{st.label}</Text>
       </Row>)}
     </Row>}
   </View>;
@@ -337,7 +312,7 @@ function ActivityImage({ id, aspect }: { id: string; aspect: number }) {
   const query = useQuery({ queryKey: ['community', 'image', id], queryFn: () => api<ImagePayload>(`/community/activities/${id}/image`), ...imageQueryOptions });
   const uri = imageUri(query.data);
   if (!uri) return <View style={{ width: '100%', aspectRatio: aspect, alignItems: 'center', justifyContent: 'center', backgroundColor: undefined }}><Text variant="caption">{query.error ? 'Foto indisponível' : 'Carregando foto…'}</Text></View>;
-  return <Image source={{ uri, cacheKey: `post-${id}` }} cachePolicy={query.data?.url ? 'disk' : 'none'} recyclingKey={id} style={{ width: '100%', aspectRatio: aspect, borderRadius: Radius.md, borderCurve: 'continuous' }} contentFit="cover" accessibilityLabel="Foto da publicação" />;
+  return <Image source={{ uri, cacheKey: `post-${id}` }} cachePolicy={query.data?.url ? 'disk' : 'none'} recyclingKey={id} style={{ width: '100%', aspectRatio: aspect, borderRadius: Radius.lg, borderCurve: 'continuous' }} contentFit="cover" accessibilityLabel="Foto da publicação" />;
 }
 
 /** Titled list of challenge cards with loading, error and empty states as group rows. */

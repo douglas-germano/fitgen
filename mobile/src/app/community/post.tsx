@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Camera, Globe, Images, Lock, Send, Users, X, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { WorkoutOverlay, type PostWorkout } from '@/components/community';
 import { BackBar, GroupTitle, SCREEN_COLUMN } from '@/components/grouped';
@@ -89,7 +89,7 @@ export default function PostScreen() {
 
   const publish = () =>
     create.mutate(
-      { text: text.trim() || (workout && !image ? `Treino concluído: ${workout.title} 💪` : ''), audience, groupId: audience === 'group' ? gid : undefined, imageUri: image, ratio, workout },
+      { text: text.trim() || (workout && !image ? `Treino concluído: ${workout.title}` : ''), audience, groupId: audience === 'group' ? gid : undefined, imageUri: image, ratio, workout },
       {
         onSuccess: () => {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -152,19 +152,16 @@ export default function PostScreen() {
           style={{
             borderRadius: Radius.md,
             borderCurve: 'continuous',
-            borderWidth: 1,
-            borderStyle: 'dashed',
+            borderWidth: StyleSheet.hairlineWidth,
             borderColor: Colors.lineStrong,
             paddingVertical: Spacing.six,
             paddingHorizontal: Spacing.four,
             alignItems: 'center',
             gap: Spacing.four,
           }}>
-          <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: Colors.volt, alignItems: 'center', justifyContent: 'center' }}>
-            <Camera size={26} color={Colors.onVolt} />
-          </View>
+          <Camera size={30} color={Colors.ink} strokeWidth={1.1} />
           <View style={{ gap: 2, alignItems: 'center' }}>
-            <Text variant="titleMd">Adicione uma foto</Text>
+            <Text style={{ fontSize: 22, lineHeight: 28, fontWeight: '300' }}>Adicione uma foto</Text>
             <Text variant="caption" style={{ textAlign: 'center' }}>Tire agora ou escolha da galeria. É opcional.</Text>
           </View>
           <Row style={{ gap: Spacing.three, flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -205,9 +202,7 @@ export default function PostScreen() {
                 borderBottomColor: Colors.line,
                 opacity: pressed ? 0.5 : 1,
               })}>
-              <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? Colors.volt : Colors.surfaceChip }}>
-                <a.icon size={18} color={on ? Colors.onVolt : Colors.inkMuted} />
-              </View>
+              <a.icon size={22} color={on ? Colors.ink : Colors.inkMuted} strokeWidth={1.4} />
               <View style={{ flex: 1, gap: 2 }}>
                 <Text variant="titleSm">{a.title}</Text>
                 <Text variant="caption">{a.caption}</Text>

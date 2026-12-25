@@ -149,7 +149,7 @@ export default function ChatScreen() {
           style={({ pressed }) => ({ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: Spacing.three, opacity: pressed ? 0.7 : 1 })}>
           {isGroup && t?.group ? <GroupAvatar group={t.group} size={38} /> : <Avatar name={other?.name} uri={other?.profile_picture} size={38} />}
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ fontSize: 16, fontWeight: '700' }} numberOfLines={1}>{title}</Text>
+            <Text style={{ fontSize: 16, fontWeight: '500' }} numberOfLines={1}>{title}</Text>
             {t && <Text muted style={{ fontSize: 12 }} numberOfLines={1}>
               {isGroup ? `Chat do clube · ${t.group?.member_count ?? 0} ${t.group?.member_count === 1 ? 'pessoa' : 'pessoas'}` : 'Ver perfil'}
             </Text>}
