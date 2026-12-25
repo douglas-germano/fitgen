@@ -2,11 +2,13 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { Bandage, BatteryLow, CloudRain, Play, Smile, X, Zap, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { CardScroll, CardTail, CardTop, useCardDrag } from '@/components/card-drag';
 import { ChoiceOption } from '@/components/choice';
 import { type CoverName } from '@/components/cinematic';
 import { LightTitle, PhotoAction, PhotoStory } from '@/components/editorial';
@@ -71,6 +73,7 @@ export function CheckInSheet({ visible, current, name, workout, onClose, onSkip 
     clearTimeout(timer.current);
     shown.set(withTiming(0, { duration: reducedMotion ? 0 : 260, easing: Easing.in(Easing.cubic) }, (done) => { if (done) scheduleOnRN(finish); }));
   };
+  const drag = useCardDrag({ onCommit: () => clearTimeout(timer.current), onDismiss: finish });
   const scrim = useAnimatedStyle(() => ({ opacity: shown.get() }));
   const sheet = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - shown.get()) * height * 0.8 }] }));
 
@@ -97,20 +100,23 @@ export function CheckInSheet({ visible, current, name, workout, onClose, onSkip 
 
   return (
     <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={close}>
+      <GestureHandlerRootView style={{ flex: 1 }}>
       <Animated.View style={[StyleSheet.absoluteFill, scrim]}>
-        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: Colors.scrim }]} onPress={close} accessibilityRole="button" accessibilityLabel="Fechar" />
+        <Animated.View style={[StyleSheet.absoluteFill, drag.shade]}>
+          <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: Colors.scrim }]} onPress={close} accessibilityRole="button" accessibilityLabel="Fechar" />
+        </Animated.View>
       </Animated.View>
-      <View style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents="box-none">
-        <Animated.View accessibilityViewIsModal style={[{
+      <Animated.View style={[{ flex: 1, justifyContent: 'flex-end' }, drag.card]} pointerEvents="box-none">
+        <Animated.View accessibilityViewIsModal onLayout={drag.onLayout} style={[{
           backgroundColor: Colors.surface, borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg, borderCurve: 'continuous',
-          maxHeight: '94%', paddingTop: Spacing.three, paddingBottom: insets.bottom + Spacing.five,
+          maxHeight: '94%', paddingBottom: insets.bottom + Spacing.five,
         }, sheet]}>
-          <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: Colors.lineStrong }} />
+          <CardTop drag={drag} style={{ paddingTop: Spacing.three, paddingBottom: Spacing.three }} />
           <View style={{ position: 'absolute', top: Spacing.four, right: Spacing.four, zIndex: 1 }}>
             <IconButton icon={X} label="Fechar" onPress={close} />
           </View>
 
-          <ScrollView bounces={false} contentContainerStyle={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.four, gap: Spacing.five }}>
+          <CardScroll drag={drag} contentContainerStyle={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.one, gap: Spacing.five }}>
             {/* Otto stays at the top through the whole moment: listening, thinking, then pleased. */}
             <View style={{ alignItems: 'center' }}>
               <OttoLive key={phase} look="hero" size={OTTO} thinking={phase === 'thinking'} first={phase === 'answer' ? 'happy' : 'blink2'} />
@@ -162,9 +168,11 @@ export function CheckInSheet({ visible, current, name, workout, onClose, onSkip 
                 </View>
               </Animated.View>
             ) : null}
-          </ScrollView>
+          </CardScroll>
+          <CardTail />
         </Animated.View>
-      </View>
+      </Animated.View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

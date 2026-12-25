@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { formatDayMonth, weeksSince } from '../src/lib/workout.ts';
+import { formatDayMonth, shortTitle, weeksSince } from '../src/lib/workout.ts';
 
 test('missing or invalid plan dates do not crash formatting or produce NaN progress', () => {
   for (const value of [undefined, null, '', 'invalid-date']) {
@@ -22,4 +22,12 @@ test('elapsed weeks are whole and never negative', () => {
   const now = Date.now();
   assert.equal(weeksSince(new Date(now - 24 * 864e5).toISOString()), 3);
   assert.equal(weeksSince(new Date(now + 7 * 864e5).toISOString()), 0);
+});
+
+test('workout titles drop the word "treino" and gym English', () => {
+  assert.equal(shortTitle('Treino C - Pernas e Core'), 'Pernas e Core');
+  assert.equal(shortTitle('Chest e Tríceps'), 'Peito e Tríceps');
+  assert.equal(shortTitle('Treino Full-Body Metabólico'), 'Corpo inteiro Metabólico');
+  assert.equal(shortTitle('Treino A'), 'Treino A');
+  assert.equal(shortTitle('Feedback'), 'Feedback');
 });

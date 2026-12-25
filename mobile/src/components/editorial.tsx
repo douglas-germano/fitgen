@@ -49,6 +49,7 @@ function PhotoCopy({ over, title, meta, size, anchor = false, children }: { over
   const line = <LightTitle size={size} color={ON_PHOTO} lines={3}>{title}</LightTitle>;
   return (
     <View style={{ gap: Spacing.two }}>
+      <CopyShade />
       {over ? <Accent color={ON_PHOTO} size={size >= 32 ? 23 : 20} style={{ marginBottom: -Spacing.one }}>{over}</Accent> : null}
       {anchor ? <TitleAnchor title={title}>{line}</TitleAnchor> : line}
       {meta ? <Text color={ON_PHOTO_MUTED} style={{ fontSize: 14, lineHeight: 20 }} numberOfLines={2}>{meta}</Text> : null}
@@ -58,13 +59,14 @@ function PhotoCopy({ over, title, meta, size, anchor = false, children }: { over
 }
 
 /**
- * Shades the lower part of a photo so the copy stays readable: a warm brown that matches the covers' grade
- * (cream highlights, brown shadows), soft enough that the photo still reads as daylight, never pitch black.
+ * Shades a photo behind its copy, from a little above the first line down to the edge: it follows the length of the
+ * text, so a pale plate or sky never sits right under it. A warm brown that matches the covers' grade (cream
+ * highlights, brown shadows), so the rest of the photo still reads as daylight.
  */
-function Scrim() {
+function CopyShade() {
   return (
-    <LinearGradient pointerEvents="none" colors={['rgba(27,21,17,0)', 'rgba(27,21,17,0.34)', 'rgba(27,21,17,0.72)']} locations={[0, 0.45, 1]}
-      style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '62%' }} />
+    <LinearGradient pointerEvents="none" colors={['rgba(27,21,17,0)', 'rgba(27,21,17,0.14)', 'rgba(27,21,17,0.5)', 'rgba(27,21,17,0.74)']} locations={[0, 0.12, 0.36, 1]}
+      style={{ position: 'absolute', left: -1000, right: -1000, top: -72, bottom: -40 }} />
   );
 }
 
@@ -101,7 +103,6 @@ export function PhotoHero({ height, cover, over, title, meta, onPress, children,
       <Pressable style={StyleSheet.absoluteFill} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={onPress ? `Ver ${title}` : undefined}>
         <Animated.View style={[StyleSheet.absoluteFill, zoom]}><Photo cover={cover} style={StyleSheet.absoluteFill} /></Animated.View>
         <TopShade />
-        <Scrim />
       </Pressable>
       <Animated.View pointerEvents="box-none" style={[{ width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: Spacing.five, paddingBottom: Spacing.six }, rise]}>
         <PhotoCopy anchor over={over} title={title} meta={meta} size={40}>{children}</PhotoCopy>
@@ -130,7 +131,6 @@ export function PhotoStory({ cover, icon, over, title, meta, done, onPress, chil
       <Pressable style={({ pressed }) => [StyleSheet.absoluteFill, { opacity: pressed ? 0.88 : 1 }]} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}
         accessibilityLabel={[over, title, meta, done ? 'Feito' : null].filter(Boolean).join('. ')}>
         <Photo cover={cover} icon={icon} style={StyleSheet.absoluteFill} />
-        <Scrim />
       </Pressable>
       {done ? (
         <View pointerEvents="none" style={{ position: 'absolute', top: Spacing.four, right: Spacing.four, width: 28, height: 28, borderRadius: 14, backgroundColor: ON_PHOTO, alignItems: 'center', justifyContent: 'center' }}>

@@ -118,7 +118,7 @@ export function Photo({ cover, icon: Icon, style }: { cover?: CoverName; icon?: 
   return (
     <View style={[{ overflow: 'hidden', backgroundColor: colors.photoWarmLow }, style]}>
       <LinearGradient
-        colors={[colors.photoWarmHi, colors.photoWarmMid, colors.photoWarmLow, '#000000']}
+        colors={[colors.photoWarmHi, colors.photoWarmMid, colors.photoWarmLow, '#1b1511']}
         locations={[0, 0.3, 0.62, 1]}
         start={{ x: 0.85, y: 0.15 }}
         end={{ x: 0, y: 1 }}

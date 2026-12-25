@@ -88,9 +88,25 @@ export function upcomingWorkouts(plan: WorkoutPlan | undefined, count = 2) {
 
 export const workoutTitle = (day: WorkoutDay) => day.name || day.focus || DAY_LABELS[day.day_of_week] || 'Treino';
 
+/** Gym English that sometimes comes in a plan's names, in the app's own language. */
+const GYM_WORDS: [RegExp, string][] = [
+  [/\bfull[\s-]?body\b/gi, 'corpo inteiro'],
+  [/\bupper(?:[\s-]body)?\b/gi, 'membros superiores'],
+  [/\blower(?:[\s-]body)?\b/gi, 'membros inferiores'],
+  [/\bchest\b/gi, 'peito'],
+  [/\bback\b/gi, 'costas'],
+  [/\blegs?\b/gi, 'pernas'],
+  [/\bshoulders?\b/gi, 'ombros'],
+  [/\barms?\b/gi, 'braços'],
+];
+
 /** "Treino C - Pernas e Core" and "Treino de Pernas e Core" → "Pernas e Core": the photo already says it is a workout. */
 export function shortTitle(title: string) {
-  const short = title.replace(/^treino\s+(?:\S{1,2}\s*[-–—:]|d[eao]s?\s)\s*(?=\S)/i, '');
+  let short = title.replace(/^treino\s+(?:\S{1,2}\s*[-–—:]|d[eao]s?\s)\s*(?=\S)/i, '');
+  // The word keeps the capital it had: "Chest e Tríceps" → "Peito e Tríceps".
+  for (const [word, own] of GYM_WORDS) short = short.replace(word, (found) => /^[A-Z]/.test(found) ? own.charAt(0).toUpperCase() + own.slice(1) : own);
+  // "Treino corpo inteiro…" reads better without the word the photo already says.
+  short = short.replace(/^treino\s+(?=corpo inteiro|membros )/i, '');
   return short.charAt(0).toUpperCase() + short.slice(1);
 }
 

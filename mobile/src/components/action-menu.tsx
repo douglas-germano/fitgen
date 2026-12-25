@@ -1,13 +1,15 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { Check, ChevronRight, MessageCircle, Plus, type LucideIcon } from 'lucide-react-native';
-import { useRef, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { OttoLive } from '@/components/otto-live';
 import { Dialog, ListItem, Text, type DialogHandle } from '@/components/ui';
 import { tabBarClearance, Spacing } from '@/constants/theme';
+import { bubbleAway } from '@/lib/bubble';
 import { useColors } from '@/providers/theme';
 
 const FAB_SIZE = 58;
@@ -25,15 +27,34 @@ const BUBBLE = 58;
 /** Bottom room for a tab with the Otto bubble, so it never covers the last item. */
 export const BUBBLE_CLEARANCE = BUBBLE + Spacing.six;
 
+/** With a screen reader on, Otto never leaves: out of sight he could not be reached. */
+function useScreenReader() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    void AccessibilityInfo.isScreenReaderEnabled().then(setOn);
+    const change = AccessibilityInfo.addEventListener('screenReaderChanged', setOn);
+    return () => change.remove();
+  }, []);
+  return on;
+}
+
 /**
- * Otto in the bottom-right corner of a tab, above the tab bar: one tap opens the chat.
+ * Otto in the bottom-right corner of a tab, above the tab bar: one tap opens the chat. He steps down behind the
+ * tab bar while the page scrolls down, so he never sits on what is being read, and returns as it scrolls up.
  * Render it after the <Page>, inside a view that fills the screen.
  */
 export function OttoBubble() {
   const Colors = useColors();
   const insets = useSafeAreaInsets();
   const bottom = tabBarClearance(insets.bottom) + Spacing.four;
+  const reader = useScreenReader();
+  const travel = bottom + BUBBLE;
+  const place = useAnimatedStyle(() => {
+    const away = bubbleAway.get() && !reader;
+    return { transform: [{ translateY: withTiming(away ? travel : 0, { duration: away ? 220 : 280, easing: Easing.bezier(0.23, 1, 0.32, 1) }) }] };
+  });
   return (
+    <Animated.View style={[{ position: 'absolute', right: Spacing.five, bottom, width: BUBBLE, height: BUBBLE }, place]}>
     <Pressable
       onPress={() => {
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -44,7 +65,7 @@ export function OttoBubble() {
       accessibilityHint="Abre o chat com o Otto, seu coach de treino e dieta"
       hitSlop={6}
       style={({ pressed }) => ({
-        position: 'absolute', right: Spacing.five, bottom, width: BUBBLE, height: BUBBLE, borderRadius: BUBBLE / 2,
+        width: BUBBLE, height: BUBBLE, borderRadius: BUBBLE / 2,
         overflow: 'hidden', alignItems: 'center', justifyContent: 'center',
         // Otto's frames are black: a black circle makes the bubble Otto himself; the hairline keeps it apart from a dark page.
         backgroundColor: '#000', borderWidth: StyleSheet.hairlineWidth, borderColor: Colors.lineStrong,
@@ -54,6 +75,7 @@ export function OttoBubble() {
       {/* A touch larger than the circle, so Otto fills it the way the flat mark did. */}
       <OttoLive size={BUBBLE * 1.1} first="blink2" />
     </Pressable>
+    </Animated.View>
   );
 }
 

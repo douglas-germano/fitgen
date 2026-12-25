@@ -48,10 +48,10 @@ const Dark = {
   badgeBg: 'rgba(0,0,0,0.6)',
   /** Text on badgeBg and on photos (always light: photos are dark in both themes). */
   onBadge: '#ffffff',
-  /** Placeholder photo gradient. */
-  photoWarmHi: '#6e6e6e',
-  photoWarmMid: '#333333',
-  photoWarmLow: '#0d0d0d',
+  /** Behind a photo that is still loading: sand to warm brown, the covers' own grade. */
+  photoWarmHi: '#b7a48f',
+  photoWarmMid: '#7d6a58',
+  photoWarmLow: '#3a2f27',
 } as const;
 
 /** Semantic palette shared by all screens and components. */

@@ -3,7 +3,7 @@ import { Droplets, Dumbbell, Play, Plus, Sparkles, Target, Utensils } from 'luci
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import { CheckInRow, openSession, SessionRows, useDaySuggestion } from '@/components/checkin';
+import { CheckInRow, openSession, SessionShelf, useDaySuggestion } from '@/components/checkin';
 import { CheckInSheet } from '@/components/checkin-sheet';
 import { coverFor, type CoverName } from '@/components/cinematic';
 import { type DayDashboard } from '@/components/dashboard-sections';
@@ -176,10 +176,10 @@ export function HomeBody({ d }: { d: DayDashboard }) {
         ) : null}
       </View>
 
-      <View style={{ gap: Spacing.two }}>
-        <SectionTitle title="Movimento leve" />
+      <View style={{ gap: Spacing.five }}>
+        <SectionTitle title="Pausas curtas" action="Ver todas" onAction={goWorkouts} />
         {/* The session already in the photo is not listed twice. */}
-        <SessionRows exclude={suggestion && !suggestion.train ? suggestion.session : undefined} />
+        <SessionShelf exclude={suggestion && !suggestion.train ? suggestion.session : undefined} />
       </View>
 
       {mealOpen && <MealLogger visible onClose={() => setMealOpen(false)} />}

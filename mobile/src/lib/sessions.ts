@@ -206,6 +206,12 @@ export const isRestful = (s: Session) => s.kind === 'meditacao' || s.id === 'yog
 
 export const SESSION_LIST = [SESSIONS.respiracao, SESSIONS.mobilidade, SESSIONS.alongamento, SESSIONS.despertar];
 
+/** The short pauses that fit this hour: waking up is for the morning, stretching for the rest of the day. */
+export function pausesFor(hour: number) {
+  const early = hour >= 4 && hour < 12;
+  return early ? [SESSIONS.despertar, SESSIONS.mobilidade, SESSIONS.respiracao] : [SESSIONS.respiracao, SESSIONS.alongamento, SESSIONS.mobilidade];
+}
+
 /** Yoga, pilates and meditation, in the order they show on the Movimento shelf. */
 export const PRACTICE_LIST = [SESSIONS.yoga, SESSIONS.pilates, SESSIONS.meditar, SESSIONS.yoganoite, SESSIONS.postura, SESSIONS.meditarnoite];
 

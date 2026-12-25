@@ -52,7 +52,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
-import { GestureDetector, type useCompetingGestures } from 'react-native-gesture-handler';
+import { GestureDetector, GestureHandlerRootView, type useCompetingGestures } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -60,6 +60,8 @@ import { tabBarClearance, Control, DarkColors, displayFontFor, fontFor, Fonts, L
 import { useColors } from '@/providers/theme';
 import { Motion } from '@/constants/motion';
 import { MEDIA_URL, errorMessage } from '@/lib/api';
+import { BUBBLE_TRAVEL, bubbleAway } from '@/lib/bubble';
+import { CardScroll, CardTail, CardTop, useCardDrag } from '@/components/card-drag';
 import { FeedbackLayer } from '@/components/feedback';
 import { dismissFeedbackInScope, registerFeedbackScope, sheetIsOpen, subscribeFeedback } from '@/lib/feedback';
 
@@ -222,6 +224,8 @@ export function Page({
   // Scroll is tracked on the UI thread; React only hears about it when a threshold is crossed.
   const solidNow = useSharedValue(false);
   const collapsedNow = useSharedValue(false);
+  const lastY = useSharedValue(0);
+  const travelled = useSharedValue(0);
   const dragListeners = useRef(new Set<() => void>());
   const onDrag = useCallback((fn: () => void) => {
     dragListeners.current.add(fn);
@@ -256,9 +260,11 @@ export function Page({
     // A tab that was off screen gets no scroll event for this.
     solidNow.set(false);
     collapsedNow.set(false);
+    lastY.set(0);
+    bubbleAway.set(false);
     setSolid(false);
     setCollapsed(false);
-  }, [tab, ios, inset, solidNow, collapsedNow]));
+  }, [tab, ios, inset, solidNow, collapsedNow, lastY]));
 
   const header = useMemo(() => ({ large, collapsed, onPhoto, lightPhoto: lightHero, setLarge, content, onDrag, ready }), [large, collapsed, onPhoto, lightHero, onDrag, ready]);
 
@@ -268,6 +274,20 @@ export function Page({
     onScroll: (e) => {
       const y = e.contentOffset.y + (ios ? inset : 0);
       onPullY?.(y);
+      if (tab) {
+        // Otto steps aside while the page goes down and returns as it comes back up. The bounce at either end counts for nothing.
+        const end = e.contentSize.height - e.layoutMeasurement.height + (ios ? inset : 0);
+        const moved = Math.min(y, end) - Math.min(lastY.get(), end);
+        lastY.set(y);
+        if (y <= BUBBLE_TRAVEL || end < 4 * BUBBLE_TRAVEL) {
+          travelled.set(0);
+          if (bubbleAway.get()) bubbleAway.set(false);
+        } else if (moved !== 0) {
+          travelled.set(Math.sign(moved) === Math.sign(travelled.get()) ? travelled.get() + moved : moved);
+          const away = travelled.get() > 0;
+          if (Math.abs(travelled.get()) > BUBBLE_TRAVEL && away !== bubbleAway.get()) bubbleAway.set(away);
+        }
+      }
       const s = y >= solidAt;
       if (s !== solidNow.get()) { solidNow.set(s); scheduleOnRN(setSolid, s); }
       const c = y >= collapseAt;
@@ -1402,11 +1422,24 @@ export function Dialog({
   const [progress] = useState(() => new NativeAnimated.Value(0));
   const closing = useRef(false);
   const height = sheetSize === 'registration' ? Math.min(window.height * 0.7, 640) : sheetSize === 'half' ? window.height * 0.5 : undefined;
+  const drag = useCardDrag({
+    onCommit: () => {
+      closing.current = true;
+      Keyboard.dismiss();
+    },
+    onDismiss: () => {
+      // The next opening starts from below, not from where the finger left the card.
+      progress.setValue(0);
+      onClose();
+    },
+  });
+  const resetDrag = drag.reset;
   const open = useCallback(() => {
     closing.current = false;
     progress.setValue(0);
+    resetDrag();
     NativeAnimated.timing(progress, { toValue: 1, duration: reducedMotion ? 0 : Motion.open, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-  }, [progress, reducedMotion]);
+  }, [progress, reducedMotion, resetDrag]);
   const close = useCallback(() => {
     if (dismissFeedbackInScope(scope)) return;
     if (closing.current) return;
@@ -1422,8 +1455,11 @@ export function Dialog({
 
   return (
     <Modal visible={visible} transparent animationType="none" onShow={open} onRequestClose={onBack ?? close} onDismiss={onDismissed} statusBarTranslucent>
+      <GestureHandlerRootView style={{ flex: 1 }}>
       <NativeAnimated.View style={[StyleSheet.absoluteFill, { opacity: progress }]}>
-        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: Colors.scrim }]} onPress={close} accessibilityLabel="Fechar painel" accessibilityRole="button" />
+        <Animated.View style={[StyleSheet.absoluteFill, drag.shade]}>
+          <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: Colors.scrim }]} onPress={close} accessibilityLabel="Fechar painel" accessibilityRole="button" />
+        </Animated.View>
       </NativeAnimated.View>
       {/* The entrance lives on a full-screen layer of its own. On the iPhone the keyboard resizes the panel with a
           LayoutAnimation, which ends by writing back the props the panel had when it started: with the entrance on the
@@ -1434,12 +1470,15 @@ export function Dialog({
           flex: 1,
           transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: reducedMotion ? [0, 0] : [height ?? window.height * 0.75, 0] }) }],
         }}>
+        {/* The finger's pull, on a layer of its own for the same reason. */}
+        <Animated.View style={[{ flex: 1 }, drag.card]} pointerEvents="box-none">
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'web' ? undefined : 'padding'} keyboardVerticalOffset={-insets.bottom} pointerEvents="box-none">
           <View
             style={{ flex: 1, justifyContent: 'flex-end' }}
             pointerEvents="box-none">
             <View
               accessibilityViewIsModal
+              onLayout={drag.onLayout}
               style={{
                 backgroundColor: Colors.surface,
                 borderWidth: 1,
@@ -1450,14 +1489,14 @@ export function Dialog({
                 borderBottomRightRadius: 0,
                 borderCurve: 'continuous',
                 paddingHorizontal: Spacing.five,
-                paddingTop: Spacing.three,
                 paddingBottom: insets.bottom + Spacing.five,
                 gap: sheetSize === 'registration' ? Spacing.three : Spacing.five,
                 maxHeight: '92%',
                 height,
                 flexShrink: 1,
               }}>
-              <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: Colors.lineStrong }} />
+              {/* Edge to edge, so the whole top of the card can be pulled. */}
+              <CardTop drag={drag} style={{ gap: sheetSize === 'registration' ? Spacing.three : Spacing.five, paddingTop: Spacing.three, marginHorizontal: -Spacing.five, paddingHorizontal: Spacing.five }}>
               <Row style={{ alignItems: 'flex-start', gap: Spacing.three }}>
                 {onBack ? <IconButton icon={ChevronLeft} label="Voltar" onPress={onBack} /> : null}
                 <View style={{ flex: 1, gap: 4 }}>
@@ -1468,19 +1507,23 @@ export function Dialog({
                 </View>
                 <IconButton icon={X} label="Fechar" onPress={close} />
               </Row>
+              </CardTop>
               {scrollable ? (
-                <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: Spacing.four }} bounces={false}>
+                <CardScroll drag={drag} style={{ flexShrink: 1 }} contentContainerStyle={{ gap: Spacing.four }}>
                   {children}
-                </ScrollView>
+                </CardScroll>
               ) : (
                 <View style={{ flex: 1, minHeight: 0, gap: Spacing.three }}>{children}</View>
               )}
               {footer}
+              <CardTail />
             </View>
           </View>
         </KeyboardAvoidingView>
+        </Animated.View>
       </NativeAnimated.View>
       <FeedbackLayer scope={scope} />
+      </GestureHandlerRootView>
     </Modal>
   );
 }

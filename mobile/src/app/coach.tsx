@@ -98,19 +98,21 @@ function CoachChat() {
   // Only the newest reply's avatar moves; older ones keep still.
   const liveReply = messages.find((message) => message.role !== 'user');
   const liveReplyKey = liveReply ? chatMessageKey(liveReply, history.indexOf(liveReply)) : null;
-  const showEmpty = !isLoading && !error && messages.length === 0 && !sending && !activeTool;
+  const empty = messages.length === 0;
+  const showEmpty = !isLoading && !error && empty && !sending && !activeTool;
   // Otto leaps out of the floating button the first time his screen opens empty.
   const { root: arrivalRoot, hero: ottoHero, layer: ottoLayer, played: arrived } = useOttoArrival(HERO, showEmpty);
   const enter = (step: number) => arrived ? FadeInDown.duration(420).delay(OTTO_LANDED_MS + 60 + step * 70) : undefined;
 
   useFocusEffect(useCallback(() => {
-    if (Platform.OS === 'web' || isLoading || error || !showGreeting || openedKeyboard.current) return;
+    // With a conversation already there, the last answer is what matters: the keyboard waits for a tap on the field.
+    if (Platform.OS === 'web' || isLoading || error || !empty || !showGreeting || openedKeyboard.current) return;
     const timer = setTimeout(() => {
       openedKeyboard.current = true;
       inputRef.current?.focus();
     }, reducedMotion ? 0 : arrived ? OTTO_LANDED_MS + 700 : OTTO_KEYBOARD_DELAY);
     return () => clearTimeout(timer);
-  }, [arrived, error, isLoading, reducedMotion, showGreeting]));
+  }, [arrived, empty, error, isLoading, reducedMotion, showGreeting]));
 
   useFocusEffect(useCallback(() => {
     if (isLoading || !latestKey) return;
@@ -164,12 +166,10 @@ function CoachChat() {
   ]);
   const openMenu = () => {
     if (sendingRef.current) return;
-    if (Platform.OS === 'ios') {
-      AppActionSheet.showActionSheetWithOptions(
-        { options: ['Limpar conversa', 'Cancelar'], destructiveButtonIndex: 0, cancelButtonIndex: 1 },
-        (index) => { if (index === 0) clearHistory(); },
-      );
-    } else clearHistory();
+    AppActionSheet.showActionSheetWithOptions(
+      { options: ['Limpar conversa', 'Cancelar'], destructiveButtonIndex: 0, cancelButtonIndex: 1 },
+      (index) => { if (index === 0) clearHistory(); },
+    );
   };
 
   if (error) return <QueryError title="Otto" back error={error} onRetry={refetch} />;
@@ -219,7 +219,7 @@ function CoachChat() {
             maintainVisibleContentPosition={ANCHOR}
             contentInsetAdjustmentBehavior="never"
             automaticallyAdjustKeyboardInsets={false}
-            contentContainerStyle={{ paddingHorizontal: Spacing.five, paddingVertical: Spacing.four, gap: Spacing.four, flexGrow: 1 }}
+            contentContainerStyle={{ paddingHorizontal: Spacing.five, paddingVertical: Spacing.four, gap: Spacing.six, flexGrow: 1 }}
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
             ListHeaderComponent={sending ? (
@@ -233,12 +233,18 @@ function CoachChat() {
               const fresh = item.id?.startsWith('local-');
               return (
                 <Animated.View entering={fresh && !reducedMotion ? FadeIn.duration(Motion.message) : undefined}
-                  style={{ flexDirection: 'row', justifyContent: mine ? 'flex-end' : 'flex-start', alignItems: 'flex-end', gap: Spacing.two }}>
-                  {!mine && <OttoBadge live={chatMessageKey(item, history.indexOf(item)) === liveReplyKey} first="nod" />}
-                  <View style={{ flexShrink: 1, maxWidth: '86%', backgroundColor: mine ? Colors.volt : Colors.surfaceSunken, borderWidth: mine ? 0 : 1, borderColor: Colors.line, borderRadius: 20, borderBottomRightRadius: mine ? 6 : 20, borderBottomLeftRadius: mine ? 20 : 6, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three }}>
-                    {mine ? <Text color={Colors.onVolt} style={{ fontSize: 15, lineHeight: 22 }} selectable>{item.content}</Text> : <Markdown content={item.content} />}
-                  </View>
-                  
+                  style={mine ? { alignItems: 'flex-end' } : { gap: Spacing.three }}>
+                  {mine ? (
+                    <View style={{ maxWidth: '86%', backgroundColor: Colors.volt, borderRadius: 20, borderBottomRightRadius: 6, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three }}>
+                      <Text color={Colors.onVolt} style={{ fontSize: 15, lineHeight: 22 }} selectable>{item.content}</Text>
+                    </View>
+                  ) : (
+                    // Otto's answers are read, not skimmed: no bubble, the full width of the page and larger type.
+                    <>
+                      <OttoBadge live={chatMessageKey(item, history.indexOf(item)) === liveReplyKey} first="nod" />
+                      <Markdown content={item.content} />
+                    </>
+                  )}
                 </Animated.View>
               );
             }}
@@ -279,10 +285,10 @@ function CoachChat() {
           <Row style={{ gap: Spacing.two, alignItems: 'flex-end' }}>
             <TextInput ref={inputRef} onFocus={() => { openedKeyboard.current = true; }} value={input} onChangeText={setInput} placeholder="Pergunte sobre treino ou dieta…" placeholderTextColor={Colors.inkMuted}
               selectionColor={Colors.volt} cursorColor={Colors.volt} multiline maxLength={2000} accessibilityLabel="Mensagem para o Otto"
-              style={{ flex: 1, minHeight: 44, maxHeight: 120, backgroundColor: Colors.surfaceSunken, borderWidth: 1, borderColor: Colors.lineStrong, color: Colors.ink, borderRadius: 22, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11, fontSize: 15, fontFamily: fontFor(400) }} />
+              style={{ flex: 1, minHeight: 48, maxHeight: 120, backgroundColor: Colors.surfaceSunken, borderWidth: 1, borderColor: Colors.lineStrong, color: Colors.ink, borderRadius: 24, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 12, fontSize: 15, fontFamily: fontFor(400) }} />
             <Pressable onPress={() => void send()} disabled={!canSend} accessibilityRole="button" accessibilityLabel="Enviar mensagem"
-              style={{ width: 40, height: 40, marginBottom: 2, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: canSend ? Colors.volt : Colors.surfaceSunken, borderWidth: canSend ? 0 : 1, borderColor: Colors.lineStrong }}>
-              {sending ? <ActivityIndicator size="small" color={Colors.inkMuted} /> : <ArrowUp size={16} strokeWidth={3} color={canSend ? Colors.onVolt : Colors.inkMuted} />}
+              style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: canSend ? Colors.volt : Colors.surfaceSunken, borderWidth: canSend ? 0 : 1, borderColor: Colors.lineStrong }}>
+              {sending ? <ActivityIndicator size="small" color={Colors.inkMuted} /> : <ArrowUp size={20} strokeWidth={1.8} color={canSend ? Colors.onVolt : Colors.inkMuted} />}
             </Pressable>
           </Row>
         </View>
