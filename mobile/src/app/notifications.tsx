@@ -1,12 +1,11 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Bell, CheckCheck, Flame, Heart, LayoutGrid, Settings, Users, Utensils, type LucideIcon } from 'lucide-react-native';
 import { Group, GroupRow, BackBar } from '@/components/grouped';
 import { Button, HeaderButton, Page, PageSkeleton, QueryError, Row, Text, LargeTitle } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useFriends, useRespondFriendRequest } from '@/hooks/community';
-import { useMarkNotificationRead, useNotifications } from '@/hooks/queries';
+import { useMarkAllNotificationsRead, useMarkNotificationRead, useNotifications } from '@/hooks/queries';
 import { errorMessage } from '@/lib/api';
 import { communityNotificationPath } from '@/lib/community';
 import { AppAlert } from '@/lib/feedback';
@@ -16,7 +15,7 @@ import { useColors } from '@/providers/theme';
 const ICONS: Record<string, LucideIcon> = { achievement: Flame, hydration: Heart, workout: LayoutGrid, nutrition: Utensils, social: Users };
 export default function NotificationsScreen() {
   const query = useNotifications(); const requests = useFriends(); const respond = useRespondFriendRequest();
-  const markRead = useMarkNotificationRead(); const [markingAll, setMarkingAll] = useState(false);
+  const markRead = useMarkNotificationRead(); const markAll = useMarkAllNotificationsRead();
   const error = (e: unknown) => AppAlert.alert('Não foi possível concluir', errorMessage(e));
   if (query.isLoading) return <PageSkeleton title="Notificações" back />;
   if (query.error) return <QueryError title="Notificações" back error={query.error} onRetry={query.refetch} />;
@@ -30,14 +29,9 @@ export default function NotificationsScreen() {
   ].filter(g => g.items.length);
   const unread = data.filter(n => !n.is_read);
   const refresh = () => { void query.refetch(); void requests.refetch(); };
-  const markAll = async () => {
-    setMarkingAll(true);
-    try { await Promise.all(unread.map(n => markRead.mutateAsync(n.id))); } catch (e) { error(e); }
-    finally { setMarkingAll(false); }
-  };
   return <Page topBar={
     <BackBar>
-        {unread.length > 0 && <HeaderButton icon={CheckCheck} label="Marcar todas como lidas" onPress={markingAll ? undefined : markAll} />}
+        {unread.length > 0 && <HeaderButton icon={CheckCheck} label="Marcar todas como lidas" onPress={markAll.isPending ? undefined : () => markAll.mutate(undefined, { onError: error })} />}
         <HeaderButton icon={Settings} label="Configurações de notificações" onPress={() => router.push('/otto-notifications')} />
     </BackBar>
   } refreshing={query.isRefetching} onRefresh={refresh}

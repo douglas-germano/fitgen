@@ -63,7 +63,7 @@ function LoginPage() {
                         id="email"
                         type="email"
                         autoComplete="email"
-                        placeholder="voce@fitgen.com"
+                        placeholder="voce@fitgen.pro"
                         value={formData.email}
                         onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                         required

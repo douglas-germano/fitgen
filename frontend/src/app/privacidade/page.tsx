@@ -1,90 +1,55 @@
-import { ArrowLeft, Shield, Lock, Eye, FileText, Mail } from "lucide-react";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import type { Metadata } from "next";
+import { LegalPage, type LegalSection } from "../legal";
 
-export default function PrivacyPolicy() {
-    return (
-        <div className="min-h-screen bg-black text-zinc-100 p-6 md:p-12 font-sans">
-            <div className="max-w-3xl mx-auto space-y-8">
-                {/* Header */}
-                <div className="space-y-4">
-                    <Link href="/">
-                        <Button variant="ghost" className="pl-0 gap-2 text-zinc-400 hover:text-white mb-4">
-                            <ArrowLeft className="w-4 h-4" /> Voltar
-                        </Button>
-                    </Link>
-                    <div className="flex items-center gap-3">
-                        <div className="p-3 bg-primary/10 rounded-full">
-                            <Shield className="w-8 h-8 text-primary" />
-                        </div>
-                        <h1 className="text-3xl font-bold tracking-tight">Política de Privacidade</h1>
-                    </div>
-                    <p className="text-zinc-400">Última atualização: 09 de Janeiro de 2025</p>
-                </div>
+export const metadata: Metadata = { title: "Política de privacidade | FitGen", description: "Quais dados o FitGen guarda, para que servem e como apagar." };
 
-                {/* Content */}
-                <div className="space-y-8 text-zinc-300 leading-relaxed">
-                    <section className="space-y-3">
-                        <h2 className="text-xl font-semibold text-white flex items-center gap-2">
-                            <Eye className="w-5 h-5 text-primary" /> 1. Introdução
-                        </h2>
-                        <p>
-                            Bem-vindo ao FitGen. Sua privacidade é nossa prioridade. Esta política descreve como coletamos, usamos e protegemos suas informações pessoais ao utilizar nosso aplicativo de fitness e nutrição.
-                        </p>
-                    </section>
+const SECTIONS: LegalSection[] = [
+  ["Quem cuida dos seus dados", [
+    "O FitGen (fitgen.pro) é o responsável pelos dados tratados no app e no site. Para qualquer assunto de privacidade, escreva para suporte@fitgen.pro.",
+  ]],
+  ["O que guardamos", [
+    "Conta: nome, email, foto e, se você usar, a identificação do login com Google ou Apple. A senha fica guardada só em forma cifrada.",
+    "Corpo e saúde: idade ou data de nascimento, sexo, altura, peso, medidas, lesões e limitações, restrições alimentares, objetivo e o que você contar no cadastro sobre sono e estresse.",
+    "Rotina: treinos, séries e cargas, atividades ao ar livre, sessões de yoga, pilates e meditação, refeições, água, cardápios e fotos de progresso.",
+    "Conversas e comunidade: o que você escreve para o Otto, publicações, comentários, mensagens, clubes e amizades.",
+    "Pagamento: plano, datas e situação da assinatura. Os dados do cartão ficam com a loja ou com a Stripe e nunca passam por nós.",
+    "Aparelho e uso: modelo, versão do app, fuso horário, endereço de internet, telas abertas e erros.",
+  ]],
+  ["Para que usamos", [
+    "Para montar seus treinos e cardápios, responder no Otto, mostrar seu progresso, enviar os lembretes que você ligar, manter a comunidade segura, cuidar da assinatura e corrigir falhas.",
+    "Dados de saúde são usados apenas para fazer o app funcionar para você, com o seu consentimento ao informá-los. Não vendemos dados e não os usamos para anúncios.",
+  ]],
+  ["Inteligência artificial", [
+    "Treinos, cardápios, estimativas de refeição e respostas do Otto são criados com modelos de inteligência artificial de terceiros. Enviamos a eles o necessário para a resposta: por exemplo seu nome, objetivo, medidas, limitações, registros recentes, o que você escreveu e a foto da refeição. Seu email não é enviado.",
+    "Textos e fotos publicados na comunidade podem passar por uma verificação automática antes de aparecer.",
+  ]],
+  ["Localização", [
+    "Ao gravar uma corrida, caminhada ou pedal, o app usa sua localização precisa para medir a distância e desenhar o trajeto. Com sua permissão, isso continua com a tela bloqueada. O trajeto fica só no seu histórico: não vai para a comunidade nem para a inteligência artificial.",
+  ]],
+  ["Apple Saúde e Conexão Saúde", [
+    "A conexão é opcional. Você escolhe o que o FitGen pode ler e gravar. Treinos e pesos dos últimos 90 dias são copiados para a sua conta e atualizados enquanto o app estiver em uso. Desconectar interrompe novas cópias; o que já foi importado continua no FitGen até você apagar. Esses dados nunca são usados para publicidade.",
+  ]],
+  ["Com quem dividimos", [
+    "Só com empresas que fazem o serviço funcionar: hospedagem e armazenamento (Railway e Cloudflare), inteligência artificial (OpenRouter e os modelos usados por ela), pagamentos (Stripe, Google, Apple e RevenueCat), envio de email (Brevo), notificações (Google e Apple), registro de erros (Sentry) e medição de uso (PostHog).",
+    "Algumas ficam fora do Brasil. Também podemos entregar dados quando a lei obrigar.",
+  ]],
+  ["O que os outros veem", [
+    "Na comunidade, as pessoas veem seu nome, sua foto e o que você publicar. Em Privacidade da comunidade você decide quem vê seu perfil e o que é publicado sozinho. Suas medidas, refeições, fotos de progresso e conversas com o Otto não aparecem para ninguém.",
+  ]],
+  ["Por quanto tempo", [
+    "Guardamos os dados enquanto a conta existir. Quando você a exclui, eles são apagados na hora do sistema. Cópias de segurança e registros que a lei manda guardar, como os de pagamento, saem depois do prazo de cada um.",
+  ]],
+  ["Seus direitos", [
+    "Pela Lei Geral de Proteção de Dados, você pode pedir acesso, correção, cópia ou exclusão dos seus dados, retirar o consentimento e saber com quem foram divididos. Boa parte disso está no próprio app, em Conta. Para o restante, escreva para suporte@fitgen.pro.",
+  ]],
+  ["Segurança e idade mínima", [
+    "Usamos conexão cifrada, acesso restrito e sessões que podem ser encerradas. Nenhum sistema é infalível: se algo afetar seus dados, avisaremos você. O FitGen é para pessoas a partir de 16 anos.",
+  ]],
+  ["Mudanças", [
+    "Se esta política mudar de forma importante, avisaremos no app ou por email.",
+  ]],
+];
 
-                    <section className="space-y-3">
-                        <h2 className="text-xl font-semibold text-white flex items-center gap-2">
-                            <FileText className="w-5 h-5 text-primary" /> 2. Dados que Coletamos
-                        </h2>
-                        <p>O FitGen pode coletar os seguintes tipos de dados para fornecer uma experiência personalizada:</p>
-                        <ul className="list-disc pl-5 space-y-2 text-zinc-400">
-                            <li><strong>Informações de Identificação:</strong> Nome, e-mail e foto de perfil (via login social).</li>
-                            <li><strong>Dados de Saúde e Físicos:</strong> Idade, peso, altura, nível de atividade física e objetivos de fitness.</li>
-                            <li><strong>Dados de Uso:</strong> Registro de exercícios, consumo de água e refeições.</li>
-                        </ul>
-                    </section>
-
-                    <section className="space-y-3">
-                        <h2 className="text-xl font-semibold text-white flex items-center gap-2">
-                            <Lock className="w-5 h-5 text-primary" /> 3. Como Usamos seus Dados
-                        </h2>
-                        <p>Utilizamos suas informações exclusivamente para:</p>
-                        <ul className="list-disc pl-5 space-y-2 text-zinc-400">
-                            <li>Gerar planos de treino e dieta personalizados através de nossa IA.</li>
-                            <li>Monitorar seu progresso e fornecer insights detalhados.</li>
-                            <li>Melhorar a funcionalidade e segurança do aplicativo.</li>
-                        </ul>
-                        <p className="mt-2 text-sm bg-zinc-900 border border-zinc-800 p-4 rounded-lg">
-                            O FitGen <strong>não vende</strong> seus dados pessoais para terceiros.
-                        </p>
-                    </section>
-
-                    <section className="space-y-3">
-                        <h2 className="text-xl font-semibold text-white flex items-center gap-2">
-                            <Shield className="w-5 h-5 text-primary" /> 4. Segurança
-                        </h2>
-                        <p>
-                            Implementamos medidas de segurança técnicas e organizacionais robustas para proteger seus dados contra acesso não autorizado, alteração ou destruição.
-                        </p>
-                    </section>
-
-                    <section className="space-y-3">
-                        <h2 className="text-xl font-semibold text-white flex items-center gap-2">
-                            <Mail className="w-5 h-5 text-primary" /> 5. Contato
-                        </h2>
-                        <p>
-                            Se você tiver dúvidas sobre esta política ou sobre seus dados, entre em contato conosco através do e-mail:
-                        </p>
-                        <a href="mailto:suporte@fitgen.com" className="text-primary hover:underline">suporte@fitgen.com</a>
-                    </section>
-                </div>
-
-                {/* Footer */}
-                <div className="pt-8 border-t border-zinc-800 text-center text-zinc-500 text-sm">
-                    <p>&copy; 2025 FitGen. Todos os direitos reservados.</p>
-                </div>
-            </div>
-        </div>
-    );
+export default function PrivacyPage() {
+  return <LegalPage title="Política de privacidade" updated="25 de dezembro de 2026" sections={SECTIONS} />;
 }

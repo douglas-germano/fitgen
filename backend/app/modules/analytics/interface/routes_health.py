@@ -8,6 +8,7 @@ from flask_jwt_extended import get_jwt_identity, jwt_required
 from sqlalchemy.exc import IntegrityError
 from app.shared.extensions import db
 from app.shared.utils.timezone import to_app_clock
+from app.modules.analytics.application.metrics_service import MetricsService
 from app.modules.analytics.domain.health_import import HealthImport
 from app.modules.analytics.domain.body_metrics import BodyMetric
 from app.modules.identity.domain.models import UserProfile
@@ -36,7 +37,7 @@ def validate(item):
     start = date_value(item['started_at'])
     result['started_at'] = start.astimezone(timezone.utc).isoformat()
     if result['kind'] == 'weight':
-        result['weight_kg'] = number(item['weight_kg'], 1, 1000)
+        result['weight_kg'] = number(item['weight_kg'], 20, 400)
     elif result['kind'] == 'workout':
         end = date_value(item['ended_at'])
         if end <= start:
@@ -65,7 +66,7 @@ def sync():
         return jsonify(msg='Registros do Saúde inválidos. Revise os dados e tente novamente.'), 400
 
     user_id = uuid.UUID(user_id)
-    profile = UserProfile.query.filter_by(user_id=user_id).with_for_update().first()
+    UserProfile.query.filter_by(user_id=user_id).with_for_update().first()
     imported = 0
     for item in samples:
         if HealthImport.query.filter_by(user_id=user_id, kind=item['kind'], sample_id=item['sample_id']).first():
@@ -89,9 +90,7 @@ def sync():
             if not HealthImport.query.filter_by(user_id=user_id, kind=item['kind'], sample_id=item['sample_id']).first():
                 raise
     # Backfills must never replace a newer manual measurement with an old weight.
-    latest = BodyMetric.query.filter(BodyMetric.user_id == user_id, BodyMetric.weight_kg > 0).order_by(BodyMetric.recorded_at.desc()).first()
-    if latest and profile:
-        profile.current_weight_kg = latest.weight_kg
+    MetricsService.sync_profile(user_id)
     db.session.commit()
     return jsonify(imported=imported, skipped=len(samples) - imported)
 

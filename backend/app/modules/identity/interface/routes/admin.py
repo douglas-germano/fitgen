@@ -1,6 +1,6 @@
 from decimal import Decimal, InvalidOperation
 
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, current_app, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from app.shared.extensions import db
 from app.shared.subscription_access import user_has_access
@@ -25,9 +25,7 @@ def check_admin():
         user = db.session.get(User, uuid.UUID(user_id))
     except (ValueError, TypeError):
         user = None
-    print(f"Admin Access Check: User {user.email if user else 'None'} ({user_id}), Role: {user.role if user else 'None'}")
     if not user or user.role != 'admin':
-        print("Admin access denied.")
         return jsonify({"msg": "Admin access required"}), 403
 
 @admin_bp.route('/exercises', methods=['GET'])
@@ -327,7 +325,13 @@ def update_user(id):
     data = request.get_json()
     
     if 'name' in data: user.name = data['name']
-    if 'email' in data: user.email = data['email'] # Should check uniqueness?
+    if 'email' in data:
+        email = str(data['email'] or '').strip().lower()
+        if '@' not in email:
+            return jsonify({"msg": "Email inválido"}), 400
+        if User.query.filter(db.func.lower(User.email) == email, User.id != user.id).first():
+            return jsonify({"msg": "Email já cadastrado"}), 409
+        user.email = email
     if 'subscription_status' in data: user.subscription_status = data['subscription_status']
     
     db.session.commit()
@@ -396,11 +400,11 @@ def delete_user(id):
     if str(user.id) == current_user_id:
         return jsonify({"msg": "Cannot delete yourself"}), 400
 
-    # LGPD: private progress photos must not outlive the account.
-    from app.modules.analytics.application.progress_photos import delete_all_for_user
-    delete_all_for_user(user.id)
-    db.session.delete(user)
-    db.session.commit()
+    from app.modules.identity.application.account_deletion import DeletionBlocked, delete_account
+    try:
+        delete_account(user)
+    except DeletionBlocked as exc:
+        return jsonify({"msg": str(exc)}), 502
     return jsonify({"msg": "User deleted"}), 200
 
 # --- Notification Management ---
@@ -566,7 +570,12 @@ def delete_workout(plan_id):
     # Store user info for response
     user_name = plan.user.name or plan.user.email
     
-    # Delete will cascade to days and exercises
+    # Sessions done with this plan (and their sets) point to its days: they go with it.
+    from app.modules.training.domain.models import WorkoutSession
+    day_ids = [day.id for day in plan.days]
+    for session in WorkoutSession.query.filter(WorkoutSession.workout_day_id.in_(day_ids)).all():
+        db.session.delete(session)
+    db.session.flush()
     db.session.delete(plan)
     db.session.commit()
     
@@ -578,7 +587,7 @@ def regenerate_workout(plan_id):
     Regenerate workout for a user (deactivate old, create new)
     """
     from app.modules.training.domain.models import WorkoutPlan
-    from app.modules.training.application.workout_generator import WorkoutGenerator
+    from app.modules.training.application.workout_generator import WorkoutGeneratorService
     
     plan = WorkoutPlan.query.get_or_404(plan_id)
     user = plan.user
@@ -586,13 +595,10 @@ def regenerate_workout(plan_id):
     if not user.profile:
         return jsonify({"msg": "User has no profile for workout generation"}), 400
     
-    # Deactivate current plan
-    plan.is_active = False
-    
     # Generate new plan
     try:
-        generator = WorkoutGenerator(user.id)
-        new_plan = generator.generate()
+        # Saving the new plan deactivates the current one.
+        new_plan = WorkoutGeneratorService().generate_workout_plan(user, user.profile)
         
         db.session.commit()
         
@@ -602,7 +608,8 @@ def regenerate_workout(plan_id):
         }), 200
     except Exception as e:
         db.session.rollback()
-        return jsonify({"msg": f"Failed to regenerate: {str(e)}"}), 500
+        current_app.logger.exception("Admin workout regeneration failed: %s", e)
+        return jsonify({"msg": "Não foi possível gerar a ficha agora. Tente de novo."}), 502
 
 # ========================================
 # AUDIT LOGS ENDPOINTS

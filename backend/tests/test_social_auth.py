@@ -5,6 +5,7 @@ os.environ.setdefault('JWT_SECRET_KEY', 'isolated-social-jwt-secret-32-character
 os.environ.setdefault('DATABASE_URL', 'sqlite://')
 import time
 import unittest
+from datetime import datetime
 from types import SimpleNamespace
 from unittest import mock
 
@@ -55,7 +56,6 @@ class SocialAuthTests(unittest.TestCase):
                                JWT_SECRET_KEY=os.environ['JWT_SECRET_KEY'])
         db.init_app(self.app)
         limiter.init_app(self.app)
-        self.app.limiter = limiter  # the password login route reads current_app.limiter
         JWTManager(self.app)
         self.app.register_blueprint(auth_bp, url_prefix='/api/auth')
         self.ctx = self.app.app_context(); self.ctx.push()
@@ -85,13 +85,21 @@ class SocialAuthTests(unittest.TestCase):
         self.assertEqual(User.query.count(), 1)
 
     def test_apple_links_existing_email_account_and_keeps_password(self):
-        db.session.add(User(name='Ana', email='ana@test.invalid', password_hash='hash'))
+        db.session.add(User(name='Ana', email='ana@test.invalid', password_hash='hash', email_verified_at=datetime.utcnow()))
         db.session.commit()
         res = self.social('apple', make_token('apple'))
         self.assertEqual(res.status_code, 200)
         self.assertFalse(res.json['created'])
         user = User.query.one()
         self.assertEqual((user.apple_sub, user.password_hash), ('apple-sub-1', 'hash'))
+
+    def test_linking_drops_a_password_chosen_by_someone_who_never_proved_the_email(self):
+        db.session.add(User(name='Intruso', email='Ana@test.invalid', password_hash='hash'))
+        db.session.commit()
+        self.assertEqual(self.social('google', make_token('google')).status_code, 200)
+        user = User.query.one()
+        self.assertIsNone(user.password_hash)
+        self.assertIsNotNone(user.sessions_valid_from)
 
     def test_apple_uses_name_forwarded_by_app_on_first_sign_in(self):
         res = self.social('apple', make_token('apple', email='x@privaterelay.appleid.com'), name='Bia')

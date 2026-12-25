@@ -45,7 +45,7 @@ JWT_REFRESH_TOKEN_EXPIRES=2592000
 # REDIS_URL=redis://host:port
 
 # Obrigatório - Frontend (CORS)
-FRONTEND_URL=https://fitgen.suacozinha.site
+FRONTEND_URL=https://fitgen.pro
 
 # Obrigatório - IA via OpenRouter
 OPENROUTER_API_KEY=your_openrouter_api_key
@@ -65,19 +65,16 @@ REVENUECAT_WEBHOOK_AUTH=Bearer troque_por_um_segredo_longo
 # REVENUECAT_ACCEPT_SANDBOX=true
 # Trava de assinatura: o app so abre com assinatura/trial vigente (admins sao isentos). "false" desliga a trava.
 # SUBSCRIPTION_REQUIRED=true
-# Opcional - valor (R$) assumido quando o webhook do Kiwify/Herospark nao traz o preco
-# BILLING_DEFAULT_PRICE_BRL=19.90
 
 # Opcional - Firebase (push notifications)
 FIREBASE_CREDENTIALS_PATH=/app/firebase-credentials.json
 VAPID_PUBLIC_KEY=your_vapid_public_key
 VAPID_PRIVATE_KEY_FILE=/app/vapid-private-key.pem
-VAPID_SUBJECT=mailto:your@email.com
+VAPID_SUBJECT=mailto:suporte@fitgen.pro
 
-# Opcional - Evolution API (WhatsApp)
-EVOLUTION_API_URL=https://your-evolution-api-url
-EVOLUTION_API_KEY=your_evolution_api_key
-EVOLUTION_INSTANCE_NAME=FitGen
+# Segredo que a versao web (Worker `web.fitgen.pro`) manda junto com o IP da pessoa, para os limites de uso
+# valerem por pessoa. O MESMO valor vai no Railway e no Worker (`wrangler secret put PWA_PROXY_SECRET`).
+# PWA_PROXY_SECRET=um_valor_longo_e_aleatorio
 
 # Brevo (Email: reset de senha, boas-vindas). Sem a chave nenhum email sai.
 BREVO_API_KEY=your_brevo_api_key
@@ -141,7 +138,7 @@ npm run pages:build   # Gera export estático em out/
 
 Origens permitidas:
 - `localhost:3000` / `localhost:3001` (dev)
-- `fitgen.suacozinha.site` (produção)
+- `fitgen.pro` (produção)
 - `fitgen.pages.dev` (Cloudflare)
 
 ## Database

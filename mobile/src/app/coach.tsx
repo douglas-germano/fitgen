@@ -1,7 +1,7 @@
 import { AppAlert, AppActionSheet } from '@/lib/feedback';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
-import { ArrowUp, ArrowUpRight, Bot, Ellipsis, X } from 'lucide-react-native';
+import { ArrowUp, ArrowUpRight, Ellipsis, X } from 'lucide-react-native';
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, useReducedMotion } from 'react-native-reanimated';
@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CoachTools } from '@/components/coach-tools';
 import { CoachExerciseSwap } from '@/components/coach-exercise-swap';
 import { Markdown } from '@/components/markdown';
-import { OttoArrival, OTTO_GREETING_DELAY, OTTO_KEYBOARD_DELAY } from '@/components/otto';
+import { OTTO_KEYBOARD_DELAY } from '@/components/otto';
 import { OTTO_LANDED_MS, useOttoArrival } from '@/components/otto-arrival';
 import { OttoBadge } from '@/components/otto-live';
 import { PremiumLocked } from '@/components/premium-locked';
@@ -46,18 +46,26 @@ const SUGGESTIONS = [
   'Troque um exercício do treino de hoje',
 ];
 
-/** IA Coach is Premium (freemium): free users see what it does and how to unlock it. */
+/** What each thing Otto recorded changes on the other screens. */
+const ACTION_QUERIES: Record<string, string[]> = {
+  log_meal: ['nutrition-daily', 'nutrition-history', 'nutrition-recent', 'dashboard', 'streaks'],
+  log_water: ['hydration', 'hydration-history', 'dashboard', 'streaks'],
+  log_body_metric: ['metric-history', 'metric-entries', 'profile', 'dashboard'],
+  start_workout_session: ['workout-active-session'],
+  log_exercise_set: ['workout-active-session', 'exercise-last-sets'],
+};
+
+/** Otto is Premium (freemium): free users see what he does and how to unlock it. */
 export default function CoachScreen() {
   const { locked } = usePremium();
   if (locked('coach')) {
     return (
       <PremiumLocked
         feature="coach"
-        title="IA Coach"
-        icon={Bot}
-        headline="Seu coach de IA, 24h"
-        description="Tire dúvidas sobre treino e dieta, troque exercícios e ajuste seu plano conversando com o Otto."
-        perks={['Respostas com base nos seus treinos, refeições e medidas', 'Ajustes de dieta e de treino na hora', 'Também pelo WhatsApp']}
+        title="Otto"
+        headline="Alguém que conhece a sua rotina"
+        description="Tire dúvidas sobre treino e alimentação, troque exercícios e ajuste seu plano em uma conversa."
+        perks={['Respostas com base nos seus treinos, refeições e medidas', 'Ajustes de cardápio e de treino na hora', 'Registre água e refeições só contando para ele']}
       />
     );
   }
@@ -129,9 +137,12 @@ function CoachChat() {
     setSending(true);
     queryClient.setQueryData<ChatMessage[]>(['chat'], (old = []) => [...old, user]);
     try {
-      const response = await api<{ answer: string }>('/chat', { method: 'POST', body: { message } });
+      const response = await api<{ answer: string; actions?: string[] }>('/chat', { method: 'POST', body: { message } });
       const answer = localChatMessage('model', response.answer, ++messageSequence.current);
       queryClient.setQueryData<ChatMessage[]>(['chat'], (old = []) => [...old, answer]);
+      for (const key of new Set((response.actions ?? []).flatMap((action) => ACTION_QUERIES[action] ?? []))) {
+        void queryClient.invalidateQueries({ queryKey: [key] });
+      }
     } catch (error) {
       queryClient.setQueryData<ChatMessage[]>(['chat'], (old = []) => old.filter((entry) => entry.id !== user.id));
       setInput((draft) => draft || message);
@@ -177,13 +188,14 @@ function CoachChat() {
           // Empty chat: the 3D Otto (he has just leapt here from the floating button), greeting and suggestions.
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ alignItems: 'center', gap: 16, paddingHorizontal: Spacing.five, paddingTop: 28, paddingBottom: Spacing.five }}>
             {ottoHero}
-            <Animated.View entering={enter(0)}><Eyebrow text="Seu coach com IA" /></Animated.View>
+            <Animated.View entering={enter(0)}><Eyebrow text="Seu coach" /></Animated.View>
             <Animated.View entering={enter(1)}>
               <Text font="display" style={{ fontSize: 28, lineHeight: 34, fontWeight: '700', textAlign: 'center' }}>
                 {profile?.name ? `Oi, ${profile.name.split(' ')[0]}! Eu sou o Otto.` : 'Oi! Eu sou o Otto.'}
               </Text>
             </Animated.View>
             <Animated.View entering={enter(2)}><Text muted style={{ fontSize: 14 }}>Como posso te ajudar hoje?</Text></Animated.View>
+            <Animated.View entering={enter(2)}><Text variant="caption" style={{ textAlign: 'center' }}>As respostas são criadas com inteligência artificial e podem ter erros.</Text></Animated.View>
             <View style={{ alignSelf: 'stretch', gap: 10, paddingTop: 12 }}>
               {SUGGESTIONS.map((suggestion, index) => (
                 <Animated.View key={suggestion} entering={enter(3 + index)}>
@@ -232,15 +244,6 @@ function CoachChat() {
             }}
           />
         )}
-        {false && showGreeting && !isLoading && (
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.two, paddingHorizontal: Spacing.five, paddingBottom: Spacing.two, zIndex: 2 }}>
-            <OttoArrival size={38} variant="chat" />
-            <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(360).delay(OTTO_GREETING_DELAY)}
-              style={{ flexShrink: 1, backgroundColor: Colors.surfaceSunken, borderRadius: 20, borderBottomLeftRadius: 6, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three }}>
-              <Text>Como posso te ajudar hoje?</Text>
-            </Animated.View>
-          </View>
-        )}
         <View style={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.three, paddingBottom: Spacing.three + bottomInset, gap: Spacing.three, flexShrink: 0, borderTopWidth: 1, borderTopColor: Colors.line, backgroundColor: Colors.surface }}>
           {Platform.OS === 'web' && <Row style={{ gap: Spacing.two }}>
             {QUICK_PROMPTS.map((prompt) => (
@@ -275,7 +278,7 @@ function CoachChat() {
           )}
           <Row style={{ gap: Spacing.two, alignItems: 'flex-end' }}>
             <TextInput ref={inputRef} onFocus={() => { openedKeyboard.current = true; }} value={input} onChangeText={setInput} placeholder="Pergunte sobre treino ou dieta…" placeholderTextColor={Colors.inkMuted}
-              selectionColor={Colors.volt} cursorColor={Colors.volt} multiline accessibilityLabel="Mensagem para o Otto"
+              selectionColor={Colors.volt} cursorColor={Colors.volt} multiline maxLength={2000} accessibilityLabel="Mensagem para o Otto"
               style={{ flex: 1, minHeight: 44, maxHeight: 120, backgroundColor: Colors.surfaceSunken, borderWidth: 1, borderColor: Colors.lineStrong, color: Colors.ink, borderRadius: 22, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11, fontSize: 15, fontFamily: fontFor(400) }} />
             <Pressable onPress={() => void send()} disabled={!canSend} accessibilityRole="button" accessibilityLabel="Enviar mensagem"
               style={{ width: 40, height: 40, marginBottom: 2, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: canSend ? Colors.volt : Colors.surfaceSunken, borderWidth: canSend ? 0 : 1, borderColor: Colors.lineStrong }}>

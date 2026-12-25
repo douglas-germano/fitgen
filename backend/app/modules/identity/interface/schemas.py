@@ -1,11 +1,21 @@
 """
 Marshmallow schemas for request validation
 """
-from marshmallow import Schema, fields, validate, ValidationError
+from marshmallow import Schema, fields, post_load, validate, ValidationError
+
+
+class _LowercaseEmail(Schema):
+    """Ana@x.com and ana@x.com are the same person."""
+
+    @post_load
+    def _normalize_email(self, data, **_kwargs):
+        if data.get('email'):
+            data['email'] = data['email'].strip().lower()
+        return data
 
 # ============ AUTH SCHEMAS ============
 
-class RegisterSchema(Schema):
+class RegisterSchema(_LowercaseEmail):
     name = fields.Str(
         required=True,
         validate=validate.Length(min=2, max=100),
@@ -23,10 +33,10 @@ class RegisterSchema(Schema):
     phone = fields.Str(
         required=False,
         validate=validate.Length(min=10, max=15),
-        metadata={"description": "WhatsApp number (optional but recommended)"}
+        metadata={"description": "Phone number (optional)"}
     )
 
-class LoginSchema(Schema):
+class LoginSchema(_LowercaseEmail):
     email = fields.Email(
         required=True,
         error_messages={'required': 'Email é obrigatório'}
@@ -38,7 +48,7 @@ class LoginSchema(Schema):
 
 # ============ USER SCHEMAS ============
 
-class UserUpdateSchema(Schema):
+class UserUpdateSchema(_LowercaseEmail):
     name = fields.Str(
         validate=validate.Length(min=2, max=100),
         required=False

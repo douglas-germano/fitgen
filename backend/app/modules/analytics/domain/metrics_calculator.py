@@ -26,3 +26,10 @@ def calculate_tdee(bmr, activity_level):
     
     multiplier = multipliers.get(activity_level, 1.2)
     return round(bmr * multiplier, 2)
+
+
+def refresh_energy(profile):
+    """Recomputes bmr/tdee after weight, height, age, gender or routine changed; keeps them when something is missing."""
+    if profile.current_weight_kg and profile.height_cm and profile.age and profile.gender:
+        profile.bmr = calculate_bmr(profile.current_weight_kg, profile.height_cm, profile.age, profile.gender)
+        profile.tdee = calculate_tdee(profile.bmr, profile.activity_level)

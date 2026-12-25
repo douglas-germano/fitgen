@@ -16,7 +16,7 @@ import {
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { BarChart3, Bolt, Camera, Dumbbell, Flame, Plus, Scale, Target, Trophy, User } from 'lucide-react-native';
+import { BarChart3, Bolt, Camera, Dumbbell, Flame, Plus, Scale, Target, TrendingUp, User } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -26,12 +26,13 @@ import { BodyMetricRow, METRIC_KEYS, orderedHistory, type Metric } from '@/compo
 import { Group, GroupRow, HeaderCard } from '@/components/grouped';
 import { useDayDashboard } from '@/components/dashboard-sections';
 import { MetricRow, Panel, TrendBadge, WeekChart } from '@/components/cinematic';
+import { PhotoStory } from '@/components/editorial';
 import { Radius, Spacing } from '@/constants/theme';
 import { useLogMetrics, useMetricHistory, useRecentRecords, useWorkoutHistory } from '@/hooks/queries';
 import { useDeleteMetric, useMetricEntries, useProgressPhotos, useUpdateMetric, type MetricEntryRow } from '@/hooks/progress';
 import { errorMessage } from '@/lib/api';
 import { decimal } from '@/lib/forms';
-import { formatDayMonth, formatDecimal, formatInt, isSameDay } from '@/lib/workout';
+import { countsAsWorkout, formatDayMonth, formatDecimal, formatInt, isSameDay } from '@/lib/workout';
 import { useColors } from '@/providers/theme';
 import type { HistoryPoint } from '@/types/api';
 
@@ -140,6 +141,9 @@ function PhotosGroup() {
   const list = photos.data ?? [];
   const latest = list.slice(0, 3);
   const open = () => router.push('/progress-photos');
+  if (!photos.isLoading && !latest.length) {
+    return <PhotoStory cover="progresso" over="Só você vê" title="Seu caminho em fotos" meta="Uma foto por mês já conta a história" titleSize={26} style={{ height: 300 }} onPress={open} />;
+  }
   return (
     <HeaderCard title="Fotos de progresso" value={list.length ? `${list.length} ${list.length === 1 ? 'foto' : 'fotos'}` : null} onPress={open}>
       <View style={{ paddingHorizontal: Spacing.four, paddingBottom: Spacing.four }}>
@@ -176,8 +180,8 @@ function TrainingGroup({ volume }: { volume?: { volume_kg: number; change_percen
           value={`${formatInt(volume.volume_kg)} kg`} />
       ) : null}
       {!records.isLoading && list.map((r) => (
-        <GroupRow key={r.exercise_library_id} icon={Trophy} title={r.name}
-          caption={r.previous_kg > 0 ? `Antes ${formatDecimal(r.previous_kg)} kg` : 'Novo recorde'} value={`${formatDecimal(r.weight_kg)} kg`} />
+        <GroupRow key={r.exercise_library_id} icon={TrendingUp} title={r.name}
+          caption={r.previous_kg > 0 ? `Antes ${formatDecimal(r.previous_kg)} kg` : 'Sua primeira marca'} value={`${formatDecimal(r.weight_kg)} kg`} />
       ))}
       {!records.isLoading && !(volume && volume.volume_kg > 0) && list.length === 0 ? (
         <GroupRow icon={Dumbbell} title="Nada por aqui ainda" caption="Seus treinos de força aparecem aqui depois do primeiro" />
@@ -241,8 +245,9 @@ function WeeklyReport({ day, currentWeight }: { day: ReturnType<typeof useDayDas
     .reduce((sum, s) => sum + s.duration_seconds, 0) / 60;
   const change = lastWeek > 0 ? ((total - lastWeek) / lastWeek) * 100 : undefined;
   const stats = day.dashboard.data;
-  const planned = day.plan?.days?.length ?? 0;
-  const done = stats?.consistency?.workouts_last_7_days ?? 0;
+  // Workouts and guided sessions count the same here: it is the week that was planned.
+  const planned = (day.plan?.days?.length ?? 0) + Object.keys(day.plan?.practices ?? {}).length;
+  const done = sessions.filter((s) => !s.outdoor_type && countsAsWorkout(s) && new Date(s.started_at) >= start).length;
   const streak = stats?.consistency?.current_streak ?? day.streaks.data?.workout_streak ?? 0;
 
   return (
@@ -265,7 +270,7 @@ function WeeklyReport({ day, currentWeight }: { day: ReturnType<typeof useDayDas
         </View>
       </Panel>
       <MetricRow items={[
-        { value: String(done), unit: planned ? `de ${planned}` : undefined, label: 'Treinos' },
+        { value: String(done), unit: planned ? `de ${planned}` : undefined, label: 'Nesta semana' },
         { value: String(streak), unit: streak === 1 ? 'dia' : 'dias', label: 'Seguidos' },
         { value: currentWeight !== undefined ? formatDecimal(currentWeight) : '—', unit: 'kg', label: 'Peso atual' },
       ]} />
@@ -303,7 +308,8 @@ function MetricsSheet({ sheet: mode, latestWeight, onClose }: { sheet: Sheet; la
       return;
     }
     try {
-      if (editing) await update.mutateAsync({ id: editing.id, entry });
+      // An emptied field is erased, not ignored.
+      if (editing) await update.mutateAsync({ id: editing.id, entry: { ...entry, body_fat_percentage: entry.body_fat_percentage ?? null, muscle_mass_kg: entry.muscle_mass_kg ?? null, waist_cm: entry.waist_cm ?? null } });
       else await logMetrics.mutateAsync(entry);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       ref.current?.dismiss();

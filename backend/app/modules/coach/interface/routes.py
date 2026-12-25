@@ -1,12 +1,15 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, current_app, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from app.modules.coach.domain.chat_message import ChatMessage
 from app.modules.coach.application.coach_ai_service import CoachAIService
 from app.modules.coach.application.coach_context_service import CoachContextService
 from app.shared.extensions import ai_limit, db, release_db_connection
 from app.shared.utils.timezone import iso_app_clock, now_cuiaba
+from app.shared.validation import text
 
 chat_bp = Blueprint('chat', __name__)
+
+MAX_MESSAGE = 2000
 
 @chat_bp.route('', methods=['POST'])
 @jwt_required()
@@ -16,14 +19,14 @@ def send_message():
     Envia mensagem para o coach virtual
     
     Body: { message: string }
-    Response: { answer: string, tokens_used: int, response_time_ms: int }
+    Response: { answer: string, actions: string[], tokens_used: int, response_time_ms: int }
     """
     user_id = get_jwt_identity()
-    data = request.get_json()
-    
-    message = data.get('message', '').strip()
-    if not message:
-        return jsonify({"msg": "Message is required"}), 400
+    data = request.get_json(silent=True)
+    try:
+        message = text(data.get('message') if isinstance(data, dict) else None, MAX_MESSAGE, 'sua mensagem')
+    except ValueError as error:
+        return jsonify({"msg": str(error)}), 400
     
     try:
         # 1. Coleta contexto do usuário
@@ -46,8 +49,9 @@ def send_message():
         release_db_connection()
         result = CoachAIService.chat(context, history_list, message)
         
-        if "error" in result and not result.get("response"):
-            return jsonify({"msg": "AI service error", "error": result["error"]}), 500
+        if "error" in result:
+            # Not saved: an apology in the history would be read back to the model as something it said.
+            return jsonify({"msg": result["response"], "actions": result.get("actions", [])}), 503
         
         # 4. Salva mensagens no banco
         user_msg = ChatMessage(
@@ -71,21 +75,22 @@ def send_message():
         
         return jsonify({
             "answer": result['response'],
+            "actions": result.get('actions', []),
             "tokens_used": result.get('tokens_used'),
             "response_time_ms": result.get('response_time_ms')
         }), 200
         
-    except Exception as e:
-        print(f"Chat error: {e}")
+    except Exception:  # noqa: BLE001
         db.session.rollback()
-        return jsonify({"msg": "Error processing message", "error": str(e)}), 500
+        current_app.logger.exception('chat failed')
+        return jsonify({"msg": "Não consegui responder agora. Tente de novo em instantes."}), 500
 
 @chat_bp.route('/history', methods=['GET'])
 @jwt_required()
 def get_history():
     """Retorna histórico de chat do usuário"""
     user_id = get_jwt_identity()
-    limit = request.args.get('limit', 50, type=int)
+    limit = max(1, min(request.args.get('limit', 50, type=int), 200))
     
     messages = ChatMessage.query.filter_by(
         user_id=user_id

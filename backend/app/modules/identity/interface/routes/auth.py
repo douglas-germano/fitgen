@@ -5,7 +5,8 @@ from flask_jwt_extended import (
     get_jwt_identity, get_jwt
 )
 from marshmallow import ValidationError
-from app.shared.extensions import db, limiter
+from app.shared.extensions import client_ip, db, limiter
+from app.shared.sessions import end_sessions
 from app.modules.identity.domain.models import User
 from app.modules.identity.interface.schemas import RegisterSchema, LoginSchema
 from app.modules.identity.application.referrals import attribute_signup, lookup_code
@@ -15,6 +16,20 @@ from datetime import datetime, timedelta
 import secrets
 
 auth_bp = Blueprint('auth', __name__)
+
+
+def _find_by_email(email):
+    """Emails are the same whatever the capitals. Two old accounts may differ only by them: exact match wins."""
+    email = str(email).strip().lower()
+    matches = User.query.filter(db.func.lower(User.email) == email).all()
+    return next((user for user in matches if user.email == email), matches[0] if matches else None)
+
+
+def _email_and_ip_key():
+    data = request.get_json(silent=True)
+    email = data.get('email') if isinstance(data, dict) else None
+    return f"{str(email or '').strip().lower()[:255]}|{client_ip()}"
+
 
 @auth_bp.route('/register', methods=['POST'])
 @limiter.limit("10 per minute")
@@ -67,12 +82,10 @@ def register():
     # Check password strength
     valid, msg = validate_password_strength(validated_data['password'])
     if not valid:
-        current_app.logger.warning(f'Weak password attempt for {validated_data["email"]}')
         return jsonify({"msg": msg}), 400
     
     # Check if email already exists
-    if User.query.filter_by(email=validated_data['email']).first():
-        current_app.logger.warning(f'Registration attempt with existing email: {validated_data["email"]}')
+    if _find_by_email(validated_data['email']):
         return jsonify({"msg": "Email já cadastrado"}), 409
     
     # Sanitize and validate phone
@@ -83,8 +96,7 @@ def register():
         phone = re.sub(r'\D', '', phone)
         # Check if phone already exists
         if User.query.filter_by(phone=phone).first():
-            current_app.logger.warning(f'Registration attempt with existing phone: {phone}')
-            return jsonify({"msg": "WhatsApp já cadastrado"}), 409
+            return jsonify({"msg": "Telefone já cadastrado"}), 409
 
     # Hash password
     hashed_password = generate_password_hash(validated_data['password'])
@@ -102,7 +114,7 @@ def register():
     attribute_signup(new_user, code)
     db.session.commit()
     
-    current_app.logger.info(f'New user registered: {new_user.email}')
+    current_app.logger.info(f'New user registered: {new_user.id}')
     
     return jsonify({
         "msg": "Usuário registrado com sucesso",
@@ -110,6 +122,8 @@ def register():
     }), 201
 
 @auth_bp.route('/login', methods=['POST'])
+@limiter.limit("30 per minute", key_func=client_ip)
+@limiter.limit("5 per minute", key_func=_email_and_ip_key)
 def login():
     """
     Login with rate limiting
@@ -137,10 +151,6 @@ def login():
       403:
         description: Account suspended or inactive
     """
-    # Rate limit: 5 login attempts per minute per IP
-    limiter = current_app.limiter
-    limiter.limit("5 per minute")(lambda: None)()
-    
     data = request.get_json()
     
     # Validate request data
@@ -151,18 +161,17 @@ def login():
         current_app.logger.warning(f'Login validation failed: {err.messages}')
         return jsonify({"msg": "Validation error", "errors": err.messages}), 400
     
-    user = User.query.filter_by(email=validated_data['email']).first()
+    user = _find_by_email(validated_data['email'])
     
     if not user or not user.password_hash or not check_password_hash(user.password_hash, validated_data['password']):
-        current_app.logger.warning(f'Failed login attempt for: {validated_data["email"]}')
         return jsonify({"msg": "Credenciais inválidas"}), 401
 
     blocked = _blocked_response(user)
     if blocked:
-        current_app.logger.warning(f'Blocked login attempt for: {validated_data["email"]}')
+        current_app.logger.warning(f'Blocked login attempt for: {user.id}')
         return blocked
 
-    current_app.logger.info(f'User logged in: {user.email}')
+    current_app.logger.info(f'User logged in: {user.id}')
     return jsonify(_session_payload(user)), 200
 
 
@@ -172,7 +181,7 @@ def _blocked_response(user):
         return jsonify({"msg": "Conta desativada"}), 403
     if user.subscription_status == 'suspended':
         return jsonify({
-            "msg": "Acesso suspenso. Sua assinatura expirou.",
+            "msg": "Conta suspensa. Fale com suporte@fitgen.pro.",
             "status": "suspended"
         }), 403
     return None
@@ -255,11 +264,18 @@ def social_login():
         email = identity['email']
         if not email:
             return jsonify({"msg": "Não recebemos seu email. Tente outro método de login."}), 400
-        user = User.query.filter_by(email=email).first()
+        user = _find_by_email(email)
         if user:
             # Only link to an existing account when the provider vouches for the email.
             if not identity['email_verified']:
                 return jsonify({"msg": "Email não verificado pelo provedor"}), 409
+            if user.password_hash and not user.email_verified_at:
+                # Nobody ever proved to own this inbox, so whoever chose the password may be someone else
+                # who signed up with this address first. The provider vouches for this person: the old
+                # password and sessions stop working ("esqueci a senha" creates a new one).
+                user.password_hash = None
+                end_sessions(user)
+            user.email_verified_at = user.email_verified_at or datetime.utcnow()
             setattr(user, sub_attr, identity['sub'])
         else:
             name = (data.get('name') or identity['name'] or '').strip() or email.split('@')[0]
@@ -268,6 +284,7 @@ def social_login():
                 password_hash=None,
                 name=name[:100],
                 subscription_status='free',
+                email_verified_at=datetime.utcnow() if identity['email_verified'] else None,
             )
             setattr(user, sub_attr, identity['sub'])
             db.session.add(user)
@@ -283,7 +300,7 @@ def social_login():
     if blocked:
         return blocked
 
-    current_app.logger.info(f'User logged in via {provider}: {user.email} (created={created})')
+    current_app.logger.info(f'User logged in via {provider}: {user.id} (created={created})')
     return jsonify(_session_payload(user, created=created)), 200
 
 @auth_bp.route('/refresh', methods=['POST'])
@@ -304,13 +321,15 @@ def refresh():
           properties:
             access_token:
               type: string
+            refresh_token:
+              type: string
     """
     current_user_id = get_jwt_identity()
-    new_access_token = create_access_token(identity=current_user_id)
-    
-    current_app.logger.info(f'Token refreshed for user: {current_user_id}')
-    
-    return jsonify({"access_token": new_access_token}), 200
+    # A new refresh token each time: whoever keeps using the app never has to sign in again.
+    return jsonify({
+        "access_token": create_access_token(identity=current_user_id),
+        "refresh_token": create_refresh_token(identity=current_user_id),
+    }), 200
 
 @auth_bp.route('/me', methods=['GET'])
 @jwt_required()
@@ -344,6 +363,8 @@ def me():
     }), 200
 
 @auth_bp.route('/forgot-password', methods=['POST'])
+@limiter.limit("20 per hour", key_func=client_ip)
+@limiter.limit("5 per hour", key_func=_email_and_ip_key)
 def forgot_password():
     """
     Request password reset
@@ -362,17 +383,17 @@ def forgot_password():
               type: string
     responses:
       200:
-        description: Password reset email sent (simulated)
+        description: Password reset email sent
       400:
         description: Validation error
     """
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     email = data.get('email')
     
     if not email:
         return jsonify({"msg": "Email é obrigatório"}), 400
         
-    user = User.query.filter_by(email=email).first()
+    user = _find_by_email(email)
     
     # Even if user not found, return 200 to prevent email enumeration
     if not user:
@@ -395,23 +416,14 @@ def forgot_password():
     frontend_url = os.getenv('FRONTEND_URL', 'https://admin.fitgen.pro').rstrip('/')
     reset_link = f"{frontend_url}/reset-password?token={token}"
     
-    # Try to send email, log result
-    email_sent = email_service.send_password_reset_email(email, reset_link)
-    
-    if email_sent:
-        current_app.logger.info(f"Password reset email sent to {email}")
-    else:
-        current_app.logger.error(f"Failed to send password reset email to {email}")
-    
-    # Return 200 regardless of email success to avoid leaking info, 
-    # but in dev/debug we might want to know.
-    
-    return jsonify({
-        "msg": "Se o email existir, as instruções foram enviadas.",
-        "debug_link": reset_link if current_app.debug else None
-    }), 200
+    # The link only ever travels by email: it must never be in this answer nor in the logs.
+    if not email_service.send_password_reset_email(user.email, reset_link):
+        current_app.logger.error(f"Failed to send password reset email to user {user.id}")
+
+    return jsonify({"msg": "Se o email existir, as instruções foram enviadas."}), 200
 
 @auth_bp.route('/reset-password', methods=['POST'])
+@limiter.limit("10 per minute", key_func=client_ip)
 def reset_password():
     """
     Reset password with token
@@ -437,7 +449,7 @@ def reset_password():
       400:
         description: Invalid or expired token
     """
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     token = data.get('token')
     new_password = data.get('new_password')
     
@@ -458,6 +470,8 @@ def reset_password():
     user.password_hash = generate_password_hash(new_password)
     user.reset_token = None
     user.reset_token_expires = None
+    user.email_verified_at = datetime.utcnow()  # the link arrived in their inbox
+    end_sessions(user)
     
     db.session.commit()
     
@@ -513,8 +527,14 @@ def change_password():
         return jsonify({"msg": msg}), 400
         
     user.password_hash = generate_password_hash(new_password)
+    end_sessions(user)
     db.session.commit()
     
-    return jsonify({"msg": "Senha alterada com sucesso"}), 200
+    # Every other device is signed out; this one goes on with the new tokens.
+    return jsonify({
+        "msg": "Senha alterada com sucesso",
+        "access_token": create_access_token(identity=current_user_id),
+        "refresh_token": create_refresh_token(identity=current_user_id),
+    }), 200
 
 

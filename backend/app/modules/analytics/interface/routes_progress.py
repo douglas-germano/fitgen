@@ -4,6 +4,7 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from app.shared import storage
 from app.shared.extensions import db
+from app.shared.images import ImageError, chat_photo
 from app.shared.user_timezone import timezone_for
 from app.shared.utils.timezone import iso_utc
 from app.modules.analytics.domain.progress_photo import ProgressPhoto
@@ -141,13 +142,16 @@ def upload_photo():
         return jsonify({"msg": "Nenhuma imagem enviada."}), 400
     if len(data) > MAX_PHOTO_BYTES:
         return jsonify({"msg": "A imagem é muito grande. Use uma de até 10 MB."}), 400
-    ext = _image_extension(data)
-    if not ext:
+    if not _image_extension(data):
         return jsonify({"msg": "Formato não suportado. Envie uma foto JPG, PNG, GIF ou WEBP."}), 400
+    try:
+        data, _, _ = chat_photo(data, max_side=2048)  # whole photo, without the place and device written inside it
+    except ImageError as error:
+        return jsonify({"msg": str(error)}), 400
 
     photo_id = str(uuid.uuid4())
     try:
-        stored = storage.save(PHOTO_KIND, f"{user_id}_{photo_id}.{ext}", data, ext)
+        stored = storage.save(PHOTO_KIND, f"{user_id}_{photo_id}.jpg", data, 'jpg')
     except storage.StorageError as exc:
         return jsonify({"msg": str(exc)}), 503
 

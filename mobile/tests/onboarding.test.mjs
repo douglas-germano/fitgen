@@ -18,15 +18,16 @@ test('all onboarding answers are validated, optional skips survive and review is
   assert.equal(answerError(steps.weight, '72,5'), '');
   assert.ok(answerError(steps.days, []));
   assert.ok(answerError(steps.days, ['monday', 'monday']));
-  assert.ok(answerError(steps.meals, ['breakfast']));
-  assert.ok(answerError(steps.muscles, ['back','chest','legs','arms']));
+  assert.ok(answerError(steps.practices, ['yoga', 'yoga']));
+  assert.equal(answerError(steps.practices, []), '');
+  assert.ok(answerError(steps.stress, 'extreme'));
+  assert.ok(onboardingSteps.length <= 16);
   assert.ok(answerError(steps.gender, 'unknown'));
   assert.ok(answerError(steps.name, ' '));
-  assert.equal(answerError(steps.training_time, '23:59'), '');
-  assert.ok(answerError(steps.training_time, '24:00'));
+  assert.match(answerError(steps.birth_date, '01/01/2020'), /maiores de 16/);
   assert.equal(displayAnswer(steps.days, ['monday','sunday']), 'Segunda · Domingo');
   assert.equal(firstUnanswered({ ...valid, days: [] }), onboardingSteps.findIndex(s => s.key === 'days'));
-  assert.deepEqual(cleanAnswers({ bogus: 'x', height: 'invalid', muscles: [], name: 12 }), { muscles: [] });
+  assert.deepEqual(cleanAnswers({ bogus: 'x', height: 'invalid', practices: [], name: 12 }), { practices: [] });
 });
 
 test('birth dates account for birthdays and reject impossible dates', () => {
@@ -57,12 +58,12 @@ function draftModule() {
 test('encrypted draft chunks round-trip unicode, isolate accounts, and keep the previous committed answer on interruption', async () => {
   const draft = draftModule();
   const long = '💚'.repeat(290);
-  await draft.writeOnboardingAnswer('user1','liked_foods',long);
-  assert.equal((await draft.readOnboardingDraft('user1')).liked_foods, long);
+  await draft.writeOnboardingAnswer('user1','allergies',long);
+  assert.equal((await draft.readOnboardingDraft('user1')).allergies, long);
   assert.deepEqual(await draft.readOnboardingDraft('user2'), {});
   draft.fail();
-  await assert.rejects(draft.writeOnboardingAnswer('user1','liked_foods','new'));
-  assert.equal((await draft.readOnboardingDraft('user1')).liked_foods, long);
+  await assert.rejects(draft.writeOnboardingAnswer('user1','allergies','new'));
+  assert.equal((await draft.readOnboardingDraft('user1')).allergies, long);
   await draft.clearOnboardingDraft('user1');
   assert.deepEqual(await draft.readOnboardingDraft('user1'), {});
 });

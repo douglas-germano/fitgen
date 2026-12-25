@@ -16,7 +16,7 @@ O **FitGen** é uma plataforma de fitness e nutrição impulsionada por IA (LLMs
   - `suspended`: Acesso bloqueado (ex: falta de pagamento ou violação de termos).
 - **Assinatura obrigatória** (desde 17/11/2026): o app só é utilizável com assinatura vigente.
   - **Acesso** = `admin`, ou `subscription_expires_at` no futuro com status `active`, `canceled` (não renova) ou `past_due` (nova tentativa de cobrança). Quem se cadastra no app nasce `free`, sem acesso.
-  - **Trial de 7 dias** = oferta introdutória da loja (App Store/Kiwify); o webhook grava o fim do trial como `subscription_expires_at`.
+  - **Trial de 7 dias** = oferta introdutória da loja (App Store / Google Play) ou da Stripe no site; o webhook grava o fim do trial como `subscription_expires_at`.
   - Sem acesso, a API responde `402` com `{"code": "subscription_required"}` em todas as rotas, exceto `/auth`, `/webhooks`, `/subscriptions`, `/admin` e `GET /profile/me` (que informa `has_access`). O app mostra a tela de assinatura.
   - O admin pode conceder ou encerrar acesso sem pagamento (conta de demonstração do revisor da Apple, testers). `SUBSCRIPTION_REQUIRED=false` desliga a trava.
 - **Soft Delete**: Usuários não são removidos fisicamente do banco de dados. O campo `deleted_at` é preenchido, desativando a conta e preservando histórico para auditoria.
@@ -136,11 +136,7 @@ O Coach detecta intenções do usuário e executa funções no backend automatic
 ### 8.2. Email
 - **Brevo (Sendinblue)**: Envio de emails transacionais (reset de senha, boas-vindas).
 
-### 8.3. WhatsApp
-- **Evolution API**: Integração para envio de lembretes e interação via WhatsApp.
-- Webhook para recebimento de mensagens.
-
-### 8.4. Pagamentos
+### 8.3. Pagamentos
 - **Stripe**: Checkout de assinaturas, webhook para atualização de status.
 - Status de assinatura: `active`, `suspended`, `canceled`, `past_due`.
 

@@ -171,9 +171,8 @@ export function saveWaterToHealth(ml: number) {
 
 export type HealthMeal = { name?: string; calories: number; protein: number; carbs: number; fats: number };
 
-export function saveMealToHealth(meal: HealthMeal) {
+export function saveMealToHealth(meal: HealthMeal, now = new Date()) {
   return whenEnabled(async (hk) => {
-    const now = new Date();
     const sample = (quantityType: QuantityTypeIdentifier, unit: string, quantity: number): SampleForSaving & { quantity: number } =>
       ({ quantityType, unit, quantity, startDate: now, endDate: now });
     const samples = [

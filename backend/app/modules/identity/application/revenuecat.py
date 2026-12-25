@@ -7,13 +7,14 @@ Contract with the app: the app calls `Purchases.logIn(<FitGen user id>)`, so
 ignored until the purchase is attached to a logged-in user (RevenueCat then sends
 a TRANSFER / the next event carries the real id).
 
-Access semantics (kept compatible with the Kiwify/Herospark flow):
+Access semantics:
 - paid / renewed        -> subscription_status 'active', expiry = RevenueCat expiration
 - cancelled (period left)-> 'canceled' (access until expiry)
 - expired / refunded    -> 'canceled' with expiry in the past. We never use 'suspended'
                            here because it blocks login and the user must be able to
                            log in to re-subscribe inside the app.
-- billing issue         -> 'past_due'
+- billing issue         -> 'past_due', with access until the store's grace period ends
+- time paid through another channel (card / Pix on the site) is never shortened
 """
 import os
 import uuid
@@ -22,6 +23,7 @@ from decimal import Decimal
 
 from flask import current_app
 
+from app.modules.identity.application.access_window import end_period, extend_to
 from app.modules.identity.application.referrals import preserve_bonus, record_referral_payment
 from app.modules.identity.application.billing_recorder import safe_record, to_decimal
 from app.modules.identity.domain.models import User
@@ -111,13 +113,13 @@ def apply_revenuecat_event(event: dict) -> str:
     )
 
     # `record` is a no-op for ignored sandbox events (the user's access fields are still updated).
-    if event_type in PAID_TYPES or event_type == "PRODUCT_CHANGE":
+    if event_type in PAID_TYPES or event_type in ("PRODUCT_CHANGE", "SUBSCRIPTION_EXTENDED"):
         is_trial = event.get("period_type") == "TRIAL"
-        # PRODUCT_CHANGE and free trials only move the subscription window; no money changed hands.
-        record_payment = event_type != "PRODUCT_CHANGE" and not is_trial
+        # PRODUCT_CHANGE, extensions given by the store and free trials only move the subscription window; no money changed hands.
+        record_payment = event_type in PAID_TYPES and not is_trial
         previous_expiry = user.subscription_expires_at
         user.subscription_status = "active"
-        user.subscription_expires_at = expires or user.subscription_expires_at
+        extend_to(user, expires)
         record(user, kind="paid", amount=amount, paid_at=purchased, next_billing=expires,
                     record_payment=record_payment, **common)
         preserve_bonus(user, previous_expiry)
@@ -129,25 +131,26 @@ def apply_revenuecat_event(event: dict) -> str:
     if event_type == "CANCELLATION":
         if event.get("cancel_reason") == "CUSTOMER_SUPPORT":  # refunded by Apple/Google
             user.subscription_status = "canceled"
-            user.subscription_expires_at = datetime.utcnow()
+            end_period(user, expires)
             record(user, kind="refunded", amount=amount, paid_at=_dt(event.get("event_timestamp_ms")), **common)
             preserve_bonus(user, previous_expiry)
             return "refunded"
         user.subscription_status = "canceled"  # keeps access until `expiration_at_ms`
-        user.subscription_expires_at = expires or user.subscription_expires_at
+        extend_to(user, expires)
         record(user, kind="canceled", amount=None, **common)
         preserve_bonus(user, previous_expiry)
         return "canceled"
 
     if event_type == "EXPIRATION":
         user.subscription_status = "canceled"
-        user.subscription_expires_at = expires or datetime.utcnow()
+        end_period(user, expires, expires)
         record(user, kind="expired", amount=None, **common)
         preserve_bonus(user, previous_expiry)
         return "expired"
 
     if event_type == "BILLING_ISSUE":
         user.subscription_status = "past_due"
+        extend_to(user, _dt(event.get("grace_period_expiration_at_ms")))
         record(user, kind="late", amount=None, **common)
         return "billing-issue"
 
@@ -168,7 +171,7 @@ def _parse_iso(value) -> datetime | None:
 def sync_user_access(user) -> dict:
     """Reads the subscriber from RevenueCat and extends the user's access if it grants more.
 
-    Never shortens access (the user may also be paid up through Kiwify). Money is not recorded
+    Never shortens access (the user may also be paid up on the site). Money is not recorded
     here: payments reach the ledger through the webhook.
     """
     import requests

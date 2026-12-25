@@ -11,15 +11,15 @@ import { GroupTitle, Tile, TileRow } from '@/components/grouped';
 import { Button, Chip, Dialog, Row, Text, type DialogHandle } from '@/components/ui';
 import { displayFontFor, fontFor, Radius, Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
-import { useDailyNutrition, useDeleteMeal, useEstimateMeal, useLogMeal, useUpdateMeal } from '@/hooks/queries';
+import { useDeleteMeal, useEstimateMeal, useLogMeal, useRecentMeals, useUpdateMeal } from '@/hooks/queries';
 import { errorMessage, isPremiumRequired } from '@/lib/api';
 import type { LoggedMeal, MealEstimate, MealType } from '@/types/api';
 import { usePremium } from '@/hooks/use-premium';
 import { openPremiumSheet } from '@/lib/premium-sheet';
-import { formatInt } from '@/lib/workout';
+import { formatInt, WEEKDAY_SHORT } from '@/lib/workout';
 
 export const MEAL_TYPES: { value: MealType; label: string; short: string }[] = [
-  { value: 'breakfast', label: 'Café da Manhã', short: 'Café' },
+  { value: 'breakfast', label: 'Café da manhã', short: 'Café' },
   { value: 'lunch', label: 'Almoço', short: 'Almoço' },
   { value: 'snack', label: 'Lanche', short: 'Lanche' },
   { value: 'dinner', label: 'Jantar', short: 'Jantar' },
@@ -70,7 +70,7 @@ export function MealLogger({ visible, onClose, meal, manual: startManual = false
 }) {
   const Colors = useColors();
   const sheet = useRef<DialogHandle>(null);
-  const daily = useDailyNutrition();
+  const history = useRecentMeals();
   const estimateMeal = useEstimateMeal();
   const logMeal = useLogMeal();
   const updateMeal = useUpdateMeal();
@@ -87,6 +87,8 @@ export function MealLogger({ visible, onClose, meal, manual: startManual = false
   const [base, setBase] = useState<MealEstimate>(meal ? { name: meal.name, calories: meal.calories, protein: meal.protein, carbs: meal.carbs, fats: meal.fats } : EMPTY);
   const [portion, setPortion] = useState(1);
   const [type, setType] = useState<MealType>((meal?.meal_type as MealType) ?? defaultMealType());
+  /** When it was eaten; null = now (or unchanged, when editing). */
+  const [when, setWhen] = useState<Date | null>(null);
   const upsell = useRef(false);
   /** Changes when the card closes, so an estimate still on its way does not reopen the review. */
   const session = useRef(0);
@@ -99,7 +101,7 @@ export function MealLogger({ visible, onClose, meal, manual: startManual = false
     session.current += 1;
     setStage(startManual ? 'review' : 'start');
     setText(''); setPhoto(null); setPremiumBlocked(false); setError('');
-    setBase(EMPTY); setPortion(1); setFromOtto(false); setType(defaultMealType());
+    setBase(EMPTY); setPortion(1); setFromOtto(false); setType(defaultMealType()); setWhen(null);
   };
   const back = () => {
     Keyboard.dismiss();
@@ -114,14 +116,7 @@ export function MealLogger({ visible, onClose, meal, manual: startManual = false
     openPremiumSheet('meal_estimate');
   };
 
-  // Today's distinct meals, newest first.
-  const seen = new Set<string>();
-  const recent = [...(daily.data?.meals ?? [])].reverse().filter((m) => {
-    const key = m.name.toLowerCase();
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  }).slice(0, 6);
+  const recent = (history.data ?? []).slice(0, 8);
 
   const pick = async (source: 'camera' | 'library') => {
     const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -174,6 +169,7 @@ export function MealLogger({ visible, onClose, meal, manual: startManual = false
     const entry = {
       name: base.name.trim(), calories: Math.round(scaled('calories')), protein: Math.round(scaled('protein')),
       carbs: Math.round(scaled('carbs')), fats: Math.round(scaled('fats')), meal_type: type,
+      ...(when ? { consumed_at: when.toISOString() } : {}),
     };
     try {
       if (meal) await updateMeal.mutateAsync({ id: meal.id, data: entry });
@@ -333,6 +329,7 @@ export function MealLogger({ visible, onClose, meal, manual: startManual = false
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.two }}>
             {MEAL_TYPES.map((t) => <Chip key={t.value} label={t.label} selected={type === t.value} onPress={() => setType(t.value)} />)}
           </ScrollView>
+          <WhenField value={when ?? (meal?.created_at ? new Date(meal.created_at) : null)} onChange={setWhen} />
           {fromOtto && (
             <Row style={{ gap: 6 }}><Info size={14} color={Colors.inkMuted} /><Text muted style={{ fontSize: 12 }}>Inclua óleo, manteiga e molhos</Text></Row>
           )}
@@ -373,6 +370,35 @@ function StepButton({ icon: Icon, label, enabled, onPress }: { icon: LucideIcon;
   );
 }
 
+const DAY_MS = 864e5;
+const TIME_STEP_MS = 15 * 60_000;
+
+/** Day (up to a week back) and time of the meal. Never in the future. */
+function WhenField({ value, onChange }: { value: Date | null; onChange: (when: Date) => void }) {
+  const [now] = useState(() => new Date());
+  const shown = value ?? now;
+  const days = Array.from({ length: 7 }, (_, i) => new Date(now.getTime() - i * DAY_MS));
+  const pick = (next: Date) => onChange(next > now ? now : next);
+  const onDay = (day: Date) => pick(new Date(day.getFullYear(), day.getMonth(), day.getDate(), shown.getHours(), shown.getMinutes()));
+  const later = new Date(shown.getTime() + TIME_STEP_MS);
+  return (
+    <View style={{ gap: Spacing.three }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.two }}>
+        {days.map((day, i) => (
+          <Chip key={day.toDateString()} label={i === 0 ? 'Hoje' : i === 1 ? 'Ontem' : `${WEEKDAY_SHORT[day.getDay()]} ${day.getDate()}`}
+            selected={day.toDateString() === shown.toDateString()} onPress={() => onDay(day)} />
+        ))}
+      </ScrollView>
+      <Row>
+        <Text font="display" style={{ flex: 1, fontSize: 18, fontWeight: '600' }}>Horário</Text>
+        <StepButton icon={Minus} label="15 minutos antes" enabled onPress={() => pick(new Date(shown.getTime() - TIME_STEP_MS))} />
+        <Text variant="metric" style={{ fontSize: 22, minWidth: 76, textAlign: 'center' }}>{shown.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</Text>
+        <StepButton icon={Plus} label="15 minutos depois" enabled={later <= now} onPress={() => pick(later)} />
+      </Row>
+    </View>
+  );
+}
+
 /** Big Oswald number that turns into a field on tap (the iPhone review's editable values). */
 function NumberField({ value, onChange, size, center }: { value: number; onChange: (v: number) => void; size: number; center?: boolean }) {
   const Colors = useColors();
@@ -381,8 +407,9 @@ function NumberField({ value, onChange, size, center }: { value: number; onChang
     <TextInput
       value={draft ?? String(Math.round(value))}
       onFocus={() => setDraft(String(Math.round(value)))}
-      onChangeText={setDraft}
-      onBlur={() => { const n = Number((draft ?? '').replace(',', '.')); if (draft !== null && Number.isFinite(n)) onChange(n); setDraft(null); }}
+      // Kept as it is typed: "Salvar" can be tapped with the keyboard still open.
+      onChangeText={(text) => { setDraft(text); const n = Number(text.replace(',', '.')); if (Number.isFinite(n)) onChange(n); }}
+      onBlur={() => setDraft(null)}
       keyboardType="number-pad"
       selectionColor={Colors.volt}
       cursorColor={Colors.volt}

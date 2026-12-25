@@ -8,7 +8,7 @@ function load(path, modules, globals = {}) {
   const exports = {};
   const code = ts.transpileModule(fs.readFileSync(new URL(path, import.meta.url), 'utf8'),
     { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  vm.runInNewContext(code, { require: (id) => modules[id], exports, process, Intl, ...globals });
+  vm.runInNewContext(code, { require: (id) => modules[id], exports, process, Intl, AbortController, setTimeout, clearTimeout, ...globals });
   return exports;
 }
 

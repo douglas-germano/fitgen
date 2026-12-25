@@ -207,7 +207,7 @@ classDiagram
 | **Analytics** | Métricas corporais, metas, fotos de progresso |
 | **Gamification** | XP, níveis, conquistas, streaks |
 | **Coach** | Coach Virtual com IA (OpenRouter + function calling) |
-| **Communication** | Notificações (push, web), email (Brevo), WhatsApp (Evolution API), feedback |
+| **Communication** | Notificações (push, web), email (Brevo), feedback |
 
 ## Fluxo de Dependência
 
@@ -228,7 +228,6 @@ flowchart LR
     API --> Stripe[Stripe Payments]
     API --> FCM[Firebase FCM]
     API --> Brevo[Brevo Email]
-    API --> Evolution[Evolution API WhatsApp]
     API --> PostgreSQL[(PostgreSQL)]
     API --> Redis[(Redis Cache)]
 

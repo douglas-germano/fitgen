@@ -20,7 +20,7 @@ export async function syncOutdoor(owner: string, record: OutdoorRecord) {
 export async function outdoorHistory(owner: string) {
   const pending = readPending(owner);
   const uploads = await Promise.allSettled(pending.map((record) => syncOutdoor(owner, record)));
-  const saved = await api<Omit<OutdoorRecord, 'route'>[]>('/exercises/outdoor').catch(() => []);
+  const saved = await api<Omit<OutdoorRecord, 'route'>[]>('/exercises/outdoor?days=366').catch(() => []);
   const recorded = new Map([
     ...readPending(owner),
     ...uploads.flatMap((upload) => upload.status === 'fulfilled' ? [upload.value] : []),

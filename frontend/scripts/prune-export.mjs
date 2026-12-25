@@ -7,7 +7,7 @@ const site = process.argv[2];
 const output = process.argv[3] ?? "out";
 const keep = new Set([
   "_next", "404", "_not-found", "apple-icon", "favicon", "brand", "index", "landing",
-  "privacidade", "excluir-conta", "assinar", "assinatura-confirmada",
+  "privacidade", "termos", "excluir-conta", "assinar", "assinatura-confirmada",
 ]);
 
 if (site !== "lp" || !existsSync(output)) {

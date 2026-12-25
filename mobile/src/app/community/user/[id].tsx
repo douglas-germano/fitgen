@@ -62,7 +62,6 @@ export default function UserScreen() {
         <View style={{ alignItems: 'center', gap: Spacing.two }}>
           <TitleAnchor title={p.name}><Text variant="titleLg" accessibilityRole="header" style={{ textAlign: 'center' }}>{p.name}</Text></TitleAnchor>
           <Row style={{ gap: Spacing.two, flexWrap: 'wrap', justifyContent: 'center' }}>
-            <Badge label={`Nível ${p.level}`} tone="soft" />
             {p.follows_me && !isSelf && <Badge label="Segue você" tone="chip" />}
           </Row>
         </View>

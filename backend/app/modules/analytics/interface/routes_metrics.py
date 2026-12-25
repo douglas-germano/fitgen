@@ -4,12 +4,13 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from app.shared.extensions import db
 from app.modules.analytics.domain.body_metrics import BodyMetric
 from app.modules.nutrition.domain.models import Meal
-from app.modules.nutrition.domain.hydration import HydrationLog, HydrationGoal
-from app.modules.nutrition.domain.diet import DietPreference
+from app.modules.nutrition.application.goals import calorie_goal, water_goal
+from app.modules.nutrition.domain.hydration import HydrationLog
 from app.modules.identity.domain.models import UserProfile
 from app.modules.training.domain.models import WorkoutSession
 from app.modules.gamification.domain.achievements import UserAchievement
 from app.modules.gamification.application.service import GamificationService
+from app.modules.gamification.interface.routes import live_streak
 from app.modules.analytics.application.metrics_service import MetricsService
 from app.shared.user_timezone import timezone_for
 from app.shared.utils.timezone import day_bounds, local_date, today_in
@@ -45,13 +46,15 @@ def log_metrics():
         description: Metrics logged
     """
     user_id = get_jwt_identity()
-    data = request.get_json()
-    
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"msg": "Informe ao menos uma medida."}), 400
     try:
         metric = MetricsService.log_metric(user_id, data)
-        return jsonify({"msg": "Metrics logged", "id": metric.id}), 201
-    except Exception as e:
-        return jsonify({"msg": "Error logging metrics", "error": str(e)}), 500
+    except ValueError as error:
+        db.session.rollback()
+        return jsonify({"msg": str(error)}), 400
+    return jsonify({"msg": "Metrics logged", "id": metric.id}), 201
 
 @metrics_bp.route('/history', methods=['GET'])
 @jwt_required()
@@ -77,7 +80,7 @@ def get_history():
     """
     user_id = get_jwt_identity()
     metric_type = request.args.get('type', 'weight') # weight, fat, muscle
-    limit = int(request.args.get('limit', 30))
+    limit = max(1, min(request.args.get('limit', 30, type=int), 1000))
     
     data = MetricsService.get_history(user_id, metric_type, limit)
              
@@ -124,14 +127,14 @@ def update_metric(metric_id):
     """
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
-        return jsonify({"msg": "Invalid body"}), 400
+        return jsonify({"msg": "Informe o que mudar no registro."}), 400
     try:
         metric = MetricsService.update_metric(get_jwt_identity(), metric_id, data)
     except ValueError as exc:
         db.session.rollback()
         return jsonify({"msg": str(exc)}), 400
     if not metric:
-        return jsonify({"msg": "Metric not found"}), 404
+        return jsonify({"msg": "Registro não encontrado."}), 404
     return jsonify(MetricsService.serialize_entry(metric)), 200
 
 
@@ -150,7 +153,7 @@ def delete_metric(metric_id):
         description: Not found
     """
     if not MetricsService.delete_metric(get_jwt_identity(), metric_id):
-        return jsonify({"msg": "Metric not found"}), 404
+        return jsonify({"msg": "Registro não encontrado."}), 404
     return '', 204
 
 
@@ -179,7 +182,7 @@ def get_dashboard_summary():
     }
     
     # 2. Workout Consistency (Last 7 days)
-    week_ago, _ = day_bounds(today - timedelta(days=7), today, tz)
+    week_ago, _ = day_bounds(today - timedelta(days=6), today, tz)
     
     workouts_last_week = WorkoutSession.query.filter(
         WorkoutSession.user_id == user_id,
@@ -187,12 +190,11 @@ def get_dashboard_summary():
         WorkoutSession.status == 'completed' # Only count finished
     ).count()
     
-    # 3. Centralized Streak Logic
-    # No more manual calculation! Using the robust UserStreak model.
+    # 3. Streak
     from app.modules.gamification.domain.user_streak import UserStreak
     streak_record = UserStreak.query.filter_by(user_id=user_id).first()
     
-    current_streak = streak_record.current_workout_streak if streak_record else 0
+    current_streak = live_streak(streak_record.current_workout_streak, streak_record.last_workout_date, today) if streak_record else 0
 
     # 4. Recent Achievements
     recent_achievements = UserAchievement.query.filter_by(user_id=user_id)\
@@ -208,9 +210,7 @@ def get_dashboard_summary():
     level = GamificationService.calculate_level(current_xp)
     
     # 6. Nutrition (Calories Today)
-    # Get calorie goal from DietPreference or default
-    diet_pref = DietPreference.query.filter_by(user_id=user_id).first()
-    calorie_goal = diet_pref.calorie_goal if diet_pref and diet_pref.calorie_goal else 2000
+    calorie_target = calorie_goal(user_id)
     
     # Sum calories from meals today
     today_calories = db.session.query(func.sum(Meal.calories)).filter(
@@ -219,9 +219,7 @@ def get_dashboard_summary():
     ).scalar() or 0
     
     # 7. Hydration (Water Today)
-    # Get hydration goal
-    hyd_goal_obj = HydrationGoal.query.filter_by(user_id=user_id).first()
-    hydration_goal = hyd_goal_obj.daily_goal_ml if hyd_goal_obj else 2500
+    hydration_goal = water_goal(user_id)
     
     # Sum hydration logs today
     today_hydration = db.session.query(func.sum(HydrationLog.amount_ml)).filter(
@@ -282,7 +280,7 @@ def get_dashboard_summary():
         "xp": current_xp,
         "nutrition": {
             "calories": int(today_calories),
-            "goal": calorie_goal
+            "goal": calorie_target
         },
         "hydration": {
             "consumed_ml": int(today_hydration),

@@ -6,9 +6,11 @@ import { StyleSheet, View } from 'react-native';
 import { coverForText, MetricRow, PlanRow } from '@/components/cinematic';
 import { Group, GroupRow, SCREEN_COLUMN } from '@/components/grouped';
 import { Spacing } from '@/constants/theme';
+import { openSession } from '@/components/checkin';
 import { useWorkoutHistory } from '@/hooks/queries';
+import { SESSIONS } from '@/lib/sessions';
 import { distanceLabel } from '@/lib/outdoor';
-import { formatDayMonth, isSameDay, WEEKDAY_LONG } from '@/lib/workout';
+import { formatDayMonth, isSameDay, shortTitle, WEEKDAY_LONG } from '@/lib/workout';
 import { useColors } from '@/providers/theme';
 import type { ExerciseSessionSummary } from '@/types/api';
 
@@ -56,11 +58,11 @@ export default function WorkoutHistoryScreen() {
       <LargeTitle title="Histórico" />
       {sessions.length === 0 ? (
         <Group>
-          <GroupRow icon={CalendarDays} title="Nenhum treino registrado ainda" caption="Os treinos que você concluir aparecem aqui." />
+          <GroupRow icon={CalendarDays} title="Nada por aqui ainda" caption="Treinos, yoga, pilates e meditação aparecem aqui quando você concluir." />
         </Group>
       ) : (
         <MetricRow items={[
-          { value: String(month.length), label: 'Treinos no mês' },
+          { value: String(month.length), label: 'No mês' },
           { value: String(Math.round(month.reduce((sum, s) => sum + s.duration_seconds, 0) / 60)), unit: 'min', label: 'Tempo no mês' },
           { value: String(sessions.length), label: 'No total' },
         ]} />
@@ -72,7 +74,7 @@ export default function WorkoutHistoryScreen() {
           <View key={start} style={{ gap: Spacing.three }}>
             <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
               <Text font="display" accessibilityRole="header" style={{ flex: 1, fontSize: 24, lineHeight: 30 }}>{weekTitle(new Date(start))}</Text>
-              <Text muted style={{ fontSize: 12, fontWeight: '500' }}>{list.length} {list.length === 1 ? 'treino' : 'treinos'} · {minutes} min</Text>
+              <Text muted style={{ fontSize: 12, fontWeight: '500' }}>{list.length} {list.length === 1 ? 'vez' : 'vezes'} · {minutes} min</Text>
             </View>
             {list.map((s) => {
               const d = new Date(s.started_at);
@@ -85,8 +87,8 @@ export default function WorkoutHistoryScreen() {
               ].filter(Boolean).join(' · ');
               return (
                 <View key={s.id} style={{ paddingVertical: Spacing.two, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.line }}>
-                  <PlanRow title={s.workout_name} subtitle={details} cover={s.outdoor_type ? 'cardio' : coverForText(s.workout_name)}
-                    onPress={s.outdoor_type ? () => router.push({ pathname: '/outdoor/[id]', params: { id: s.id } }) : s.from_health ? undefined : () => router.push({ pathname: '/workout/session/[id]', params: { id: s.id } })} />
+                  <PlanRow title={shortTitle(s.workout_name)} subtitle={details} cover={s.practice_key ? SESSIONS[s.practice_key]?.cover : s.outdoor_type ? 'arlivre' : coverForText(s.workout_name)}
+                    onPress={s.outdoor_type ? () => router.push({ pathname: '/outdoor/[id]', params: { id: s.id } }) : s.practice_key && SESSIONS[s.practice_key] ? () => openSession(s.practice_key!) : s.from_health || s.practice_key ? undefined : () => router.push({ pathname: '/workout/session/[id]', params: { id: s.id } })} />
                 </View>
               );
             })}

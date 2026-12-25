@@ -7,31 +7,31 @@
  * 1. The visitor signs in or creates a FitGen account (same API as the app).
  * 2. The backend creates a Stripe Checkout session for that user (`/subscriptions/stripe/checkout`)
  *    and we redirect to it. The session survives the round trip in sessionStorage.
- * 3. Stripe sends the visitor back with `?checkout=sucesso`; the Stripe webhook updates the
- *    backend and we poll `profile/me` until `has_access` flips, then point to the app.
+ * 3. Stripe sends the visitor to /assinatura-confirmada; the Stripe webhook updates the backend.
  *
  * The app itself never links here (App Store rule 3.1.1); this page is reached from the site.
  */
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Check, Loader2, ShieldCheck, Smartphone } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 import site from "../landing.module.css";
+import { SiteFooter, SiteHeader } from "../site-kit";
 import styles from "./assinar.module.css";
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "https://dev-api.fitgen.pro/api").replace(/\/$/, "");
 const ENABLED = process.env.NEXT_PUBLIC_WEB_CHECKOUT === "1";
 type Plan = "monthly" | "yearly";
 const PLANS: Record<Plan, { label: string; price: string; per: string; note: string; pix: string }> = {
-  monthly: { label: "Mensal", price: "R$ 29,90", per: "/mês", note: "", pix: "Pagar 30 dias com Pix · R$ 29,90" },
-  yearly: { label: "Anual", price: "R$ 299,00", per: "/ano", note: "Equivale a R$ 24,92/mês: 2 meses grátis.", pix: "Pagar 1 ano com Pix · R$ 299,00" },
+  monthly: { label: "Mensal", price: "R$ 29,90", per: " por mês", note: "", pix: "Pagar 30 dias com Pix · R$ 29,90" },
+  yearly: { label: "Anual", price: "R$ 299,00", per: " por ano", note: "Equivale a R$ 24,92 por mês: 2 meses grátis.", pix: "Pagar 1 ano com Pix · R$ 299,00" },
 };
 const TRIAL = "7 dias";
-const SUPPORT = "mailto:suporte@fitgen.com?subject=Assinatura%20FitGen";
+const SUPPORT = "mailto:suporte@fitgen.pro?subject=Assinatura%20FitGen";
 const SESSION_KEY = "fitgen.assinar.session";
 
 type Session = { token: string; email: string };
-type Step = "account" | "offer" | "confirming" | "done";
+type Step = "account" | "offer" | "done";
 
 class ApiError extends Error {
   constructor(message: string, readonly status = 0) {
@@ -82,16 +82,12 @@ function readSession(): Session | null {
   }
 }
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 export default function SubscribeFlow() {
   const [step, setStep] = useState<Step>("account");
   const [plan, setPlan] = useState<Plan>("yearly");
   const [mode, setMode] = useState<"register" | "login">("register");
   const [form, setForm] = useState({ name: "", email: "", password: "", referral: "" });
   const [session, setSession] = useState<Session | null>(null);
-  const [alreadySubscribed, setAlreadySubscribed] = useState(false);
-  const [paid, setPaid] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -99,25 +95,10 @@ export default function SubscribeFlow() {
   const change = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));
 
-  async function waitForAccess(s: Session) {
-    setStep("confirming");
-    for (let i = 0; i < 30; i++) {
-      try {
-        const me = await call<{ has_access?: boolean }>("/profile/me", { token: s.token });
-        if (me.has_access) break;
-      } catch {
-        /* keep waiting: the webhook usually lands within seconds */
-      }
-      await sleep(3000);
-    }
-    setPaid(true);
-    setStep("done");
-  }
-
   async function loadOffer(s: Session) {
-    const me = await call<{ has_access?: boolean }>("/profile/me", { token: s.token });
-    if (me.has_access) {
-      setAlreadySubscribed(true);
+    // `has_access` is always true since logging became free: only `is_premium` says who already pays.
+    const me = await call<{ is_premium?: boolean }>("/profile/me", { token: s.token });
+    if (me.is_premium) {
       setStep("done");
     } else {
       setStep("offer");
@@ -139,16 +120,12 @@ export default function SubscribeFlow() {
     if (!result || !saved) return;
     window.history.replaceState(null, "", window.location.pathname);
     setSession(saved);
-    if (result === "sucesso") {
-      void waitForAccess(saved);
-    } else {
-      setNotice("Pagamento não concluído. Você pode tentar de novo quando quiser.");
-      loadOffer(saved).catch(() => {
-        storeSession(null);
-        setSession(null);
-        setStep("account");
-      });
-    }
+    setNotice("Pagamento não concluído. Você pode tentar de novo quando quiser.");
+    loadOffer(saved).catch(() => {
+      storeSession(null);
+      setSession(null);
+      setStep("account");
+    });
   }, []);
 
   async function submitAccount(e: React.FormEvent) {
@@ -170,9 +147,25 @@ export default function SubscribeFlow() {
         body: JSON.stringify({ email, password: form.password }),
       });
       const s = { token: login.access_token, email: login.user.email };
+      setNotice("");
       setSession(s);
       storeSession(s);
       await loadOffer(s);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Algo deu errado. Tente de novo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function forgotPassword() {
+    const email = form.email.trim().toLowerCase();
+    setError("");
+    if (!email) return setError("Escreva seu email acima para receber o link.");
+    setBusy(true);
+    try {
+      await call("/auth/forgot-password", { method: "POST", body: JSON.stringify({ email }) });
+      setNotice("Se houver uma conta com esse email, enviamos um link para criar uma nova senha.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Algo deu errado. Tente de novo.");
     } finally {
@@ -191,7 +184,6 @@ export default function SubscribeFlow() {
     } catch (err) {
       setBusy(false);
       if (err instanceof ApiError && err.status === 409) {
-        setAlreadySubscribed(true);
         setStep("done");
         return;
       }
@@ -222,18 +214,13 @@ export default function SubscribeFlow() {
   const current = { account: 0, offer: 1, confirming: 1, done: 2 }[step];
 
   return (
-    <div className={`${site.site} ${styles.page}`}>
-      <header className={site.dark}>
-        <div className={site.header}>
-          <Link href="/" className={site.darkLogo} aria-label="FitGen, página inicial">
-            <Image src="/brand/fitgen-logo.png" alt="FitGen" width={104} height={30} unoptimized />
-            <Image src="/brand/fitgen-logo.png" alt="" width={104} height={30} unoptimized className={site.logoSymbol} />
-          </Link>
-          <Link href="/" className={styles.back}><ArrowLeft size={16} aria-hidden="true" /> Voltar</Link>
-        </div>
-      </header>
+    <div className={site.site}>
+      <div className={styles.layout}>
+      <div className={styles.photo}><Image src="/landing/assinar.webp" alt="" fill priority sizes="50vw" unoptimized /></div>
+      <div className={styles.side}>
+      <SiteHeader><Link href="/" className={styles.back}>Voltar</Link></SiteHeader>
 
-      <main className={`${site.wrap} ${styles.main}`}>
+      <main className={styles.main}>
         <ol className={styles.steps} aria-label="Etapas">
           {["Conta", "Pagamento", "Pronto"].map((label, i) => (
             <li key={label} data-state={i < current ? "done" : i === current ? "current" : "todo"}>{label}</li>
@@ -269,65 +256,66 @@ export default function SubscribeFlow() {
                 {mode === "register" ? "Criar conta e continuar" : "Entrar e continuar"}
               </button>
             </form>
-            <button type="button" className={styles.switch} onClick={() => { setMode(mode === "register" ? "login" : "register"); setError(""); }}>
+            {notice && <p className={styles.notice} role="status">{notice}</p>}
+            {mode === "login" && (
+              <button type="button" className={styles.switch} onClick={forgotPassword} disabled={busy}>Esqueci a senha</button>
+            )}
+            <button type="button" className={styles.switch} onClick={() => { setNotice(""); setMode(mode === "register" ? "login" : "register"); setError(""); }}>
               {mode === "register" ? "Já tenho conta" : "Ainda não tenho conta"}
             </button>
           </section>
         )}
 
-        {ENABLED && (step === "offer" || step === "confirming") && (
+        {ENABLED && step === "offer" && (
           <section className={`${styles.card} ${styles.offer}`}>
-            <div className={styles.planHead}><h1>FitGen Completo</h1></div>
+            <h1>FitGen Premium</h1>
             <div className={styles.toggle} role="radiogroup" aria-label="Plano">
               {(Object.keys(PLANS) as Plan[]).map((key) => (
                 <button key={key} type="button" role="radio" aria-checked={plan === key} data-active={plan === key}
-                  onClick={() => setPlan(key)} disabled={step === "confirming"}>
-                  {PLANS[key].label}{key === "yearly" && <small>2 meses grátis</small>}
+                  onClick={() => setPlan(key)}>
+                  {PLANS[key].label}
                 </button>
               ))}
             </div>
             <p className={styles.price}>{PLANS[plan].price}<span>{PLANS[plan].per}</span></p>
             {PLANS[plan].note && <p className={styles.save}>{PLANS[plan].note}</p>}
-            <p className={styles.trial}><strong>{TRIAL} grátis</strong> para novos assinantes. A primeira cobrança só acontece depois do teste, e você pode cancelar antes.</p>
+            <p className={styles.trial}><strong>{TRIAL} grátis</strong> para quem assina pela primeira vez. A primeira cobrança só acontece depois do teste, e você pode cancelar antes.</p>
             <ul className={styles.benefits}>
-              {["Treinos e dieta gerados por IA", "IA Coach 24h", "Medidas, progresso e hidratação", "Sem fidelidade: cancele quando quiser"].map((b) => (
-                <li key={b}><Check size={18} aria-hidden="true" />{b}</li>
+              {["O Otto sempre por perto para ajustar o plano", "Cardápio da semana, receitas e lista de compras", "Refeição registrada pela foto", "Planos de treino novos a cada fase"].map((b) => (
+                <li key={b}><Check size={18} strokeWidth={1.4} aria-hidden="true" />{b}</li>
               ))}
             </ul>
             <p className={styles.account}>Conta: <strong>{session?.email}</strong></p>
             {notice && <p className={styles.notice} role="status">{notice}</p>}
             {error && <p className={styles.error} role="alert">{error}</p>}
-            <button className={site.button} type="button" onClick={() => subscribe("card")} disabled={busy || step === "confirming"}>
-              {(busy || step === "confirming") && <Loader2 size={16} className={styles.spin} aria-hidden="true" />}
-              {step === "confirming" ? "Confirmando pagamento…" : `Começar ${TRIAL} grátis no cartão`}
+            <button className={site.button} type="button" onClick={() => subscribe("card")} disabled={busy}>
+              {busy && <Loader2 size={16} className={styles.spin} aria-hidden="true" />}
+              {`Começar ${TRIAL} grátis no cartão`}
             </button>
-            {step !== "confirming" && (
-              <>
-                <div className={styles.or}><span>ou</span></div>
-                <button className={styles.pix} type="button" onClick={() => subscribe("pix")} disabled={busy}>
-                  {PLANS[plan].pix}
-                </button>
-                <p className={styles.fine}>O Pix libera {plan === "yearly" ? "1 ano" : "30 dias"} de acesso, sem renovação automática.</p>
-              </>
-            )}
-            <p className={styles.fine}><ShieldCheck size={14} aria-hidden="true" /> Pagamento seguro processado pela Stripe.</p>
+            <div className={styles.or}><span>ou</span></div>
+            <button className={`${site.button} ${site.buttonLine}`} type="button" onClick={() => subscribe("pix")} disabled={busy}>
+              {PLANS[plan].pix}
+            </button>
+            <p className={styles.fine}>O Pix libera {plan === "yearly" ? "1 ano" : "30 dias"} de acesso, sem renovação automática.</p>
+            <p className={styles.fine}>Pagamento seguro processado pela Stripe.</p>
           </section>
         )}
 
         {step === "done" && (
           <section className={`${styles.card} ${styles.done}`}>
-            <span className={styles.doneIcon}><Smartphone size={26} aria-hidden="true" /></span>
-            <h1>{alreadySubscribed ? "Você já tem acesso" : "Assinatura ativa"}</h1>
+            <h1>Você já é Premium</h1>
             <p>
-              Abra o app FitGen no iPhone e entre com <strong>{session?.email}</strong>. Tudo já está liberado.
+              Abra o app FitGen no celular, ou web.fitgen.pro no navegador, e entre com <strong>{session?.email}</strong>. Tudo já está liberado.
             </p>
-            {paid && <p className={styles.fine}>A Stripe envia o recibo para o seu email.</p>}
             {error && <p className={styles.error} role="alert">{error}</p>}
             <button type="button" className={styles.switch} onClick={manage} disabled={busy}>Gerenciar assinatura</button>
             <a className={styles.switch} href={SUPPORT}>Precisa de ajuda? Fale com o suporte</a>
           </section>
         )}
       </main>
+      </div>
+      </div>
+      <SiteFooter />
     </div>
   );
 }

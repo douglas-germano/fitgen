@@ -1,3 +1,4 @@
+import math
 import uuid
 
 from flask import Blueprint, request, jsonify, redirect
@@ -6,8 +7,9 @@ from app.shared import storage
 from app.shared.extensions import db
 from app.shared.subscription_access import EXERCISE_HISTORY_FEATURE, access_payload, user_has_access
 from app.modules.identity.domain.models import User
+from app.modules.training.application.session_service import finish_session as finish_session_for, start_session as start_session_for
 from app.modules.training.application.exercise_animations import ANIMATION_STORAGE_KIND, exercise_animation_url
-from app.modules.training.domain.models import WorkoutSession, ExerciseLog, Exercise, WorkoutDay, WorkoutPlan
+from app.modules.training.domain.models import WorkoutSession, ExerciseLog, Exercise, WorkoutDay
 from app.modules.training.domain.exercise_library import ExerciseLibrary
 from datetime import datetime, timedelta
 from app.shared.utils.timezone import iso_app_clock, now_cuiaba
@@ -205,41 +207,18 @@ def start_session():
         description: Workout day not found
     """
     user_id = uuid.UUID(get_jwt_identity())
-    data = request.get_json()
-    
+    data = request.get_json(silent=True) or {}
     try:
         workout_day_id = uuid.UUID(str(data.get('workout_day_id')))
     except ValueError:
         return jsonify({"msg": "workout_day_id is required"}), 400
-        
-    # Serialize starts for the same user, including starts on different workout days.
-    User.query.filter_by(id=user_id).with_for_update().one()
-    day = WorkoutDay.query.filter_by(id=workout_day_id, user_id=user_id).with_for_update().first()
-    if not day:
-        return jsonify({"msg": "Workout day not found"}), 404
-        
-    # Check if there is already an active session
-    active_session = WorkoutSession.query.filter_by(
-        user_id=user_id, status='in_progress'
-    ).first()
-    
-    if active_session:
-        return jsonify({
-            "msg": "There is already an active session",
-            "session_id": active_session.id
-        }), 409
-        
-    new_session = WorkoutSession(
-        user_id=user_id,
-        workout_day_id=workout_day_id,
-        started_at=now_cuiaba(),
-        status='in_progress'
-    )
-    
-    db.session.add(new_session)
-    db.session.commit()
-    
-    return jsonify({"msg": "Session started", "session_id": new_session.id}), 201
+    session, created = start_session_for(user_id, workout_day_id)
+    if not session:
+        return jsonify({"msg": "Treino não encontrado."}), 404
+    if not created:
+        return jsonify({"msg": "Já existe um treino em andamento.", "session_id": session.id}), 409
+    return jsonify({"msg": "Session started", "session_id": session.id}), 201
+
 
 @exercises_bp.route('/sessions/<uuid:session_id>/log-set', methods=['POST'])
 @jwt_required()
@@ -278,11 +257,11 @@ def log_set(session_id):
         description: Active session not found
     """
     user_id = uuid.UUID(get_jwt_identity())
-    data = request.get_json()
-    
+    data = request.get_json(silent=True) or {}
+
     session = WorkoutSession.query.filter_by(id=session_id, user_id=user_id).first()
     if not session or session.status != 'in_progress':
-        return jsonify({"msg": "Active session not found"}), 404
+        return jsonify({"msg": "Este treino não está mais em andamento."}), 404
         
     try:
         exercise_id = uuid.UUID(str(data.get('exercise_id')))
@@ -294,9 +273,8 @@ def log_set(session_id):
     reps = data.get('reps_done')
     weight = data.get('weight_used_kg')
     set_number = data.get('set_number', 1)
-    import math
-    if (isinstance(reps, bool) or not isinstance(reps, int) or reps <= 0 or
-            isinstance(weight, bool) or not isinstance(weight, (int, float)) or not math.isfinite(weight) or weight < 0 or
+    if (isinstance(reps, bool) or not isinstance(reps, int) or not 0 < reps <= 1000 or
+            isinstance(weight, bool) or not isinstance(weight, (int, float)) or not math.isfinite(weight) or not 0 <= weight <= 2000 or
             isinstance(set_number, bool) or not isinstance(set_number, int) or not 1 <= set_number <= (exercise.sets or 0)):
         return jsonify({'msg': 'Informe série, repetições e peso válidos.'}), 400
     existing = ExerciseLog.query.filter_by(workout_session_id=session.id, exercise_id=exercise.id, set_number=set_number).first()
@@ -412,60 +390,30 @@ def finish_session(session_id):
       404:
         description: Session not found
     """
-    user_id = get_jwt_identity()
-    data = request.get_json()
-    
-    session = WorkoutSession.query.filter_by(id=session_id, user_id=user_id).first()
+    user_id = uuid.UUID(get_jwt_identity())
+    data = request.get_json(silent=True) or {}
+    # The lock makes a double tap (or a retry on a bad connection) count once.
+    session = WorkoutSession.query.filter_by(id=session_id, user_id=user_id).with_for_update().first()
     if not session:
-        return jsonify({"msg": "Session not found"}), 404
+        return jsonify({"msg": "Treino não encontrado."}), 404
     if session.status == 'completed':
-        return jsonify({'msg': 'Session finished', 'duration': session.total_duration_seconds, 'calories': session.calories_burned}), 200
+        return jsonify({'msg': 'Session finished', 'saved': True, 'duration': session.total_duration_seconds, 'calories': session.calories_burned}), 200
+    if session.status == 'cancelled':
+        return jsonify({'msg': 'Nenhuma série registrada.', 'saved': False, 'duration': 0, 'calories': 0}), 200
     if session.status != 'in_progress':
-        return jsonify({'msg': 'A sessão não está em andamento.'}), 409
-        
-    session.status = 'completed'
-    session.completed_at = now_cuiaba()
-    session.notes = data.get('notes')
-    
-    # Calculate duration
-    duration = (session.completed_at - session.started_at).total_seconds()
-    session.total_duration_seconds = int(duration)
-    
-    # Calculate calories burned using MET formula
-    # MET (Metabolic Equivalent of Task) * weight_kg * hours = calories
-    from app.modules.identity.domain.models import User
-    user = User.query.get(user_id)
-    
-    if user and user.profile and user.profile.current_weight_kg:
-        weight_kg = user.profile.current_weight_kg
-        hours = duration / 3600
-        met_value = 6.0  # Moderate-intensity weight training
-        calories = met_value * weight_kg * hours
-        session.calories_burned = round(calories, 1)
-    else:
-        # Fallback: 5 calories per minute estimate
-        minutes = duration / 60
-        session.calories_burned = round(minutes * 5, 1)
-    
-    db.session.commit()
-    
-    # Gamification: Update Workout Streak
-    try:
-        from app.modules.gamification.application.service import GamificationService
-        GamificationService.handle_activity(user_id, 'workout_finish')
-    except Exception as e:
-        print(f"Gamification error: {e}")
+        return jsonify({'msg': 'O treino não está em andamento.'}), 409
 
-    # Community: share the workout (respects the user's privacy settings) and update challenges.
-    from app.modules.community.application import publisher
-    publisher.on_workout_finished(user_id, session)
-    publisher.after_activity(user_id)
-
+    notes = data.get('notes')
+    saved = finish_session_for(user_id, session, notes.strip()[:2000] if isinstance(notes, str) else None)
+    if not saved:
+        return jsonify({'msg': 'Nenhuma série registrada.', 'saved': False, 'duration': 0, 'calories': 0}), 200
     return jsonify({
-        "msg": "Session finished", 
+        "msg": "Session finished",
+        "saved": True,
         "duration": session.total_duration_seconds,
         "calories": session.calories_burned
     }), 200
+
 
 @exercises_bp.route('/history', methods=['GET'])
 @jwt_required()
@@ -479,38 +427,23 @@ def get_history():
       200:
         description: List of completed sessions
     """
-    user_id = get_jwt_identity()
-    
-    # Filters
+    user_id = uuid.UUID(get_jwt_identity())
     days = request.args.get('days', type=int)
-    limit = request.args.get('limit', default=50, type=int)
-    
-    query = WorkoutSession.query.filter_by(user_id=user_id, status='completed')
-    
-    if days:
-        cutoff_date = now_cuiaba() - timedelta(days=days)
-        query = query.filter(WorkoutSession.completed_at >= cutoff_date)
-        
-    sessions = query.order_by(WorkoutSession.completed_at.desc())\
-        .limit(limit).all()
-        
-    result = []
-    for s in sessions:
-        # Get workout day name if available
-        day_name = "Unknown Workout"
-        day = WorkoutDay.query.get(s.workout_day_id)
-        if day:
-            day_name = day.name
-            
-        result.append({
-            "id": s.id,
-            "started_at": iso_app_clock(s.started_at),
-            "completed_at": iso_app_clock(s.completed_at),
-            "duration_seconds": s.total_duration_seconds,
-            "workout_name": day_name,
-            # Lets the app tell which planned day a session did, even after the day is renamed.
-            "workout_day_id": str(s.workout_day_id) if s.workout_day_id else None,
-            "calories": s.calories_burned
-        })
-        
-    return jsonify(result), 200
+    limit = max(1, min(request.args.get('limit', default=50, type=int), 1000))
+
+    query = db.session.query(WorkoutSession, WorkoutDay.name).outerjoin(
+        WorkoutDay, WorkoutDay.id == WorkoutSession.workout_day_id,
+    ).filter(WorkoutSession.user_id == user_id, WorkoutSession.status == 'completed')
+    if days and 0 < days <= 36500:
+        query = query.filter(WorkoutSession.completed_at >= now_cuiaba() - timedelta(days=days))
+    rows = query.order_by(WorkoutSession.completed_at.desc()).limit(limit).all()
+    return jsonify([{
+        "id": session.id,
+        "started_at": iso_app_clock(session.started_at),
+        "completed_at": iso_app_clock(session.completed_at),
+        "duration_seconds": session.total_duration_seconds,
+        "workout_name": name or 'Treino',
+        # Lets the app tell which planned day a session did, even after the day is renamed.
+        "workout_day_id": str(session.workout_day_id) if session.workout_day_id else None,
+        "calories": session.calories_burned
+    } for session, name in rows]), 200

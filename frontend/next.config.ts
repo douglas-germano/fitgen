@@ -14,7 +14,7 @@ const nextConfig: NextConfig = {
   async rewrites() {
     const backendUrl = process.env.NODE_ENV === "development"
       ? "http://localhost:5001"
-      : "https://fitgen.suacozinha.site";
+      : "https://dev-api.fitgen.pro";
 
     return [
       {

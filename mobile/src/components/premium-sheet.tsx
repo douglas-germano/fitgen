@@ -1,9 +1,9 @@
-import { BadgeCheck, CheckCircle2 } from 'lucide-react-native';
+import { Check } from 'lucide-react-native';
 import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 
-import { BENEFITS, PlanOptions, PurchaseFinePrint, subscribeTitle, usePurchaseFlow } from '@/components/paywall-view';
-import { BadgeIcon, Button, Dialog, type DialogHandle, Row, Text } from '@/components/ui';
+import { BENEFITS, openSiteCheckout, PlanOptions, PurchaseFinePrint, SITE_CHECKOUT, subscribeTitle, usePurchaseFlow } from '@/components/paywall-view';
+import { Button, Dialog, type DialogHandle, Row, Text } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import { AppAlert } from '@/lib/feedback';
@@ -71,7 +71,9 @@ function PremiumSheet({ feature }: { feature: PremiumFeature | null }) {
   useEffect(() => { track('paywall_viewed', { gate: false, sheet: true, feature }); }, [feature]);
 
   const canBuy = purchasesEnabled && !!flow.packages?.length && !flow.active;
-  const footer = canBuy ? (
+  const footer = SITE_CHECKOUT && !flow.active ? (
+    <Button size="lg" title="Começar 7 dias grátis" onPress={openSiteCheckout} />
+  ) : canBuy ? (
     <Button
       size="lg"
       title={subscribeTitle(flow)}
@@ -87,7 +89,6 @@ function PremiumSheet({ feature }: { feature: PremiumFeature | null }) {
     <Dialog ref={sheet} sheetSize="registration" visible onClose={onClose} title={copy.title} footer={footer}>
       <View style={{ gap: Spacing.four }}>
         <View style={{ gap: Spacing.two }}>
-          <BadgeIcon icon={BadgeCheck} size={44} />
           <Text variant="titleLg">{copy.headline}</Text>
           <Text muted>{copy.description}</Text>
         </View>
@@ -95,13 +96,15 @@ function PremiumSheet({ feature }: { feature: PremiumFeature | null }) {
         <View style={{ gap: Spacing.two }}>
           {BENEFITS.map((benefit) => (
             <Row key={benefit} style={{ alignItems: 'flex-start' }}>
-              <CheckCircle2 size={18} color={Colors.voltInk} />
+              <Check size={18} strokeWidth={1.4} color={Colors.voltInk} />
               <Text style={{ flex: 1 }}>{benefit}</Text>
             </Row>
           ))}
         </View>
 
-        {!purchasesEnabled ? (
+        {SITE_CHECKOUT ? (
+          <Text muted>A assinatura abre no site do FitGen e vale para esta mesma conta.</Text>
+        ) : !purchasesEnabled ? (
           <Text muted>As assinaturas ainda não estão disponíveis neste aplicativo.</Text>
         ) : flow.active ? (
           <Text muted>Sua assinatura está ativa. Se algo ainda estiver bloqueado, toque em “Restaurar compras”.</Text>

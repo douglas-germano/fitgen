@@ -13,6 +13,7 @@ from app.modules.identity.domain.models import User
 from app.modules.community.application import challenges as service
 from app.modules.community.application import graph, moderation, serializers
 from app.modules.community.application.notify import notify
+from app.modules.community.application.official import ensure_month_challenges
 from app.modules.community.domain.models import CHALLENGE_METRICS, Challenge, ChallengeParticipant, CommunityGroup
 from app.modules.community.interface.common import body, clean_text, fail, me
 
@@ -42,6 +43,8 @@ def list_challenges():
     """scope: mine (joined), available (my groups' + public I haven't joined, not ended), public, group."""
     uid = me()
     scope = request.args.get('scope', 'mine')
+    if scope in ('available', 'public'):
+        ensure_month_challenges()
     today = today_for(uid)
     groups = graph.group_ids(uid)
     joined = db.session.query(ChallengeParticipant.challenge_id).filter(ChallengeParticipant.user_id == uid)

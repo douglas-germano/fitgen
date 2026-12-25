@@ -62,24 +62,33 @@ class NotificationService:
     @staticmethod
     def broadcast_notification(title, message, type='system'):
         """
-        Sends a notification to ALL users.
+        Sends a notification, in the app and as push, to every active account.
         """
         from app.modules.identity.domain.models import User
         from app.shared.utils.timezone import now_cuiaba
-        
-        users = User.query.all()
-        
-        count = 0
-        for user in users:
-            n = Notification(
-                user_id=user.id,
-                type=type,
-                title=title,
-                message=message,
-                created_at=now_cuiaba()
-            )
-            db.session.add(n)
-            count += 1
-            
+
+        ids = [uid for (uid,) in db.session.query(User.id).filter(User.is_active.is_(True), User.deleted_at.is_(None))]
+        now = now_cuiaba()
+        db.session.add_all([Notification(user_id=uid, type=type, title=title, message=message, created_at=now) for uid in ids])
         db.session.commit()
-        return count
+        NotificationService._push_in_background(ids, title, message, type)
+        return len(ids)
+
+    @staticmethod
+    def _push_in_background(ids, title, message, type):
+        """The admin's request ends right away; the phones get theirs one by one."""
+        import logging
+        import threading
+        from flask import current_app
+        from app.modules.communication.application import push_service
+        app = current_app._get_current_object()
+
+        def run():
+            with app.app_context():
+                for uid in ids:
+                    try:
+                        push_service.send_to_user(uid, title, message, {"type": type})
+                    except Exception as exc:  # noqa: BLE001 - one phone must not stop the others
+                        db.session.rollback()
+                        logging.getLogger(__name__).warning("broadcast push failed: %s", exc)
+        threading.Thread(target=run, name='broadcast-push', daemon=True).start()

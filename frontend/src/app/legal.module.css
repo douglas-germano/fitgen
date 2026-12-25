@@ -1,0 +1,10 @@
+/* Legal pages: one calm reading column. */
+.page { width: 100%; max-width: 760px; margin: clamp(32px, 6vw, 72px) auto 0; padding-inline: clamp(20px, 5vw, 48px); }
+.page h1 { font-size: clamp(38px, 6vw, 60px); }
+.page .updated { margin-top: 16px; font-size: 15px; color: var(--quiet); }
+.page section { margin-top: clamp(36px, 5vw, 56px); }
+.page h2 { font-size: 25px; line-height: 1.25; letter-spacing: -.015em; }
+.page section p { margin-top: 14px; }
+.page ol { margin-top: 18px; border-bottom: 1px solid var(--line); }
+.page li { padding-block: 18px; border-top: 1px solid var(--line); color: var(--body); }
+.page a { text-decoration: underline; text-underline-offset: 4px; }

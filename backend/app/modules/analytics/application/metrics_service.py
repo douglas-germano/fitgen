@@ -1,7 +1,10 @@
 from app.shared.extensions import db
 from app.modules.analytics.domain.body_metrics import BodyMetric
 from app.modules.identity.domain.models import UserProfile
+from app.modules.analytics.domain.health_import import HealthImport
+from app.modules.analytics.domain.metrics_calculator import refresh_energy
 from app.shared.utils.timezone import iso_app_clock, now_cuiaba
+from app.shared.validation import number, text
 
 class MetricsService:
     @staticmethod
@@ -32,8 +35,7 @@ class MetricsService:
             
             body_fat = (1.20 * bmi) + (0.23 * age) - (10.8 * gender_factor) - 5.4
             return round(max(body_fat, 0), 1)
-        except Exception as e:
-            print(f"Error calculating body fat: {e}")
+        except (TypeError, ValueError, ZeroDivisionError):
             return None
 
     @staticmethod
@@ -73,67 +75,63 @@ class MetricsService:
             muscle_mass = ffm * 0.5
             return round(max(muscle_mass, 0), 1)
             
-        except Exception as e:
-            print(f"Error calculating muscle mass: {e}")
+        except (TypeError, ValueError, ZeroDivisionError):
             return None
+
+    # field -> (lowest, highest, how the app calls it)
+    LIMITS = {
+        'weight_kg': (30, 350, 'o peso'),
+        'body_fat_percentage': (1, 75, 'o percentual de gordura'),
+        'muscle_mass_kg': (5, 150, 'a massa muscular'),
+        'waist_cm': (30, 250, 'a cintura'),
+        'chest_cm': (30, 250, 'o peito'),
+        'arm_cm': (10, 100, 'o braço'),
+        'thigh_cm': (20, 150, 'a coxa'),
+    }
+
+    @staticmethod
+    def check(data):
+        """The measures present in `data`, checked. An empty value clears the measure."""
+        return {field: number(data[field], low, high, label, optional=True)
+                for field, (low, high, label) in MetricsService.LIMITS.items() if field in data}
+
+    @staticmethod
+    def sync_profile(user_id):
+        """The profile's weight is the latest one measured; calorie estimates follow it. The caller commits."""
+        latest = MetricsService._latest(user_id, weight_only=True)
+        profile = UserProfile.query.filter_by(user_id=user_id).first()
+        if latest and profile and profile.current_weight_kg != latest.weight_kg:
+            profile.current_weight_kg = latest.weight_kg
+            refresh_energy(profile)
 
     @staticmethod
     def log_metric(user_id, data):
-        """
-        Logs a new body metric record.
-        Auto-calculates body fat if not provided.
-        Updates UserProfile current weight.
-        """
-        weight = data.get('weight_kg')
-        fat = data.get('body_fat_percentage')
-        muscle = data.get('muscle_mass_kg')
-        
-        # Create metric record
-        metric = BodyMetric(
-            user_id=user_id,
-            weight_kg=weight if weight else 0,
-            body_fat_percentage=fat,
-            muscle_mass_kg=muscle,
-            waist_cm=data.get('waist_cm'),
-            chest_cm=data.get('chest_cm'),
-            arm_cm=data.get('arm_cm'),
-            thigh_cm=data.get('thigh_cm'),
-            notes=data.get('notes'),
-            recorded_at=now_cuiaba()
-        )
-        
+        """Records a measurement and updates the profile. ValueError (message for the person) when invalid."""
+        user_id = MetricsService._uid(user_id)
+        values = {field: value for field, value in MetricsService.check(data).items() if value is not None}
+        if not values:
+            raise ValueError('Informe ao menos uma medida.')
+        notes = text(data.get('notes'), 1000, 'as observações', optional=True) or None
+        profile = UserProfile.query.filter_by(user_id=user_id).first()
+        weight = values.get('weight_kg')
+        if weight is not None and profile:
+            # Estimates from the body's proportions, when the person has no scale that measures them.
+            if 'body_fat_percentage' not in values:
+                values['body_fat_percentage'] = MetricsService.calculate_body_fat(
+                    weight, profile.height_cm, profile.age, profile.gender)
+            if 'muscle_mass_kg' not in values:
+                values['muscle_mass_kg'] = MetricsService.calculate_muscle_mass(
+                    weight, profile.height_cm, profile.gender, body_fat_percentage=values['body_fat_percentage'])
+        # The column does not take empty: 0 is "not measured this time", and no screen counts it as a weight.
+        metric = BodyMetric(user_id=user_id, notes=notes, recorded_at=now_cuiaba(), **{**values, 'weight_kg': weight or 0})
         db.session.add(metric)
-        
-        # Update current weight in profile if provided
-        if weight:
-            profile = UserProfile.query.filter_by(user_id=user_id).first()
-            if profile:
-                profile.current_weight_kg = weight
-                
-                # Auto-calculate Body Fat if not provided
-                if not fat and profile.height_cm and profile.age:
-                    calculated_fat = MetricsService.calculate_body_fat(
-                        weight, 
-                        profile.height_cm, 
-                        profile.age, 
-                        profile.gender
-                    )
-                    if calculated_fat is not None:
-                        metric.body_fat_percentage = calculated_fat
-                        fat = calculated_fat  # Use for muscle calculation
-                
-                # Auto-calculate Muscle Mass if not provided
-                if not muscle and profile.height_cm:
-                    calculated_muscle = MetricsService.calculate_muscle_mass(
-                        weight,
-                        profile.height_cm,
-                        profile.gender,
-                        body_fat_percentage=fat  # Use provided or calculated fat
-                    )
-                    if calculated_muscle is not None:
-                        metric.muscle_mass_kg = calculated_muscle
-        
+        db.session.flush()
+        if weight is not None:
+            MetricsService.sync_profile(user_id)
         db.session.commit()
+        if weight is not None:
+            from app.modules.gamification.application.service import GamificationService
+            GamificationService.check_achievements(user_id)
         return metric
 
     @staticmethod
@@ -143,43 +141,15 @@ class MetricsService:
 
     @staticmethod
     def get_history(user_id, metric_type='weight', limit=30):
-        """
-        Retrieves historical data for a specific metric type.
-        Optimized to filter at database level if possible, 
-        but BodyMetric structure stores all in one row.
-        We select only relevant columns to optimize.
-        """
-        query = BodyMetric.query.filter_by(user_id=MetricsService._uid(user_id)).order_by(BodyMetric.recorded_at.asc())
-        
-        # We could optimize by selecting only specific columns using with_entities
-        # query = query.with_entities(BodyMetric.recorded_at, getattr(BodyMetric, field_name))
-        
-        metrics = query.all()
-        data = []
-        
-        for m in metrics:
-            val = None
-            if metric_type == 'weight':
-                val = m.weight_kg
-            elif metric_type == 'fat':
-                val = m.body_fat_percentage
-            elif metric_type == 'muscle':
-                val = m.muscle_mass_kg
-            elif metric_type == 'waist':
-                val = m.waist_cm
-                
-            if val is not None:
-                 data.append({
-                     "id": str(m.id),
-                     "date": iso_app_clock(m.recorded_at),
-                     "value": val
-                 })
-        
-        # Limit result size after potentially filtering empty values
-        # (Though with SQL limit we might miss recent non-nulls if we limit query)
-        # Better to return last N valid entries.
-        return data[-limit:] if limit else data
-
+        """The last `limit` values of one measure, oldest first."""
+        column = {'weight': BodyMetric.weight_kg, 'fat': BodyMetric.body_fat_percentage,
+                  'muscle': BodyMetric.muscle_mass_kg, 'waist': BodyMetric.waist_cm}.get(metric_type)
+        if column is None:
+            return []
+        query = db.session.query(BodyMetric.id, BodyMetric.recorded_at, column).filter(
+            BodyMetric.user_id == MetricsService._uid(user_id), column > 0).order_by(BodyMetric.recorded_at.desc())
+        rows = query.limit(limit).all() if limit else query.all()
+        return [{"id": str(metric_id), "date": iso_app_clock(at), "value": value} for metric_id, at, value in reversed(rows)]
 
     EDITABLE_FIELDS = ('weight_kg', 'body_fat_percentage', 'muscle_mass_kg', 'waist_cm')
 
@@ -207,7 +177,7 @@ class MetricsService:
         return {
             "id": str(m.id),
             "recorded_at": iso_app_clock(m.recorded_at),
-            "weight_kg": m.weight_kg,
+            "weight_kg": m.weight_kg or None,
             "body_fat_percentage": m.body_fat_percentage,
             "muscle_mass_kg": m.muscle_mass_kg,
             "waist_cm": m.waist_cm,
@@ -227,39 +197,18 @@ class MetricsService:
         metric = MetricsService._find(user_id, metric_id)
         if not metric:
             return None
-        changes = {}
-        for field in MetricsService.EDITABLE_FIELDS:
-            if field not in data:
-                continue
-            value = data[field]
-            if value is None:
-                if field == 'weight_kg':
-                    raise ValueError('weight_kg cannot be empty')
-                changes[field] = None
-                continue
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
-                try:
-                    value = float(value)
-                except (TypeError, ValueError):
-                    raise ValueError(f'{field} must be a number')
-            value = float(value)
-            if value != value or value <= 0 or value > 1000:
-                raise ValueError(f'{field} out of range')
-            changes[field] = value
+        changes = MetricsService.check({k: v for k, v in data.items() if k in MetricsService.EDITABLE_FIELDS})
         if 'notes' in data:
-            notes = data['notes']
-            if notes is not None and not isinstance(notes, str):
-                raise ValueError('notes must be a string')
-            changes['notes'] = notes
+            changes['notes'] = text(data['notes'], 1000, 'as observações', optional=True) or None
+        if 'weight_kg' in changes and changes['weight_kg'] is None:
+            changes['weight_kg'] = 0
         for field, value in changes.items():
             setattr(metric, field, value)
-
+        if not any(getattr(metric, field) for field in MetricsService.LIMITS):
+            raise ValueError('Deixe ao menos uma medida ou exclua o registro.')
+        db.session.flush()
         if 'weight_kg' in changes:
-            latest = MetricsService._latest(user_id)
-            if latest and latest.id == metric.id:
-                profile = UserProfile.query.filter_by(user_id=metric.user_id).first()
-                if profile:
-                    profile.current_weight_kg = changes['weight_kg']
+            MetricsService.sync_profile(metric.user_id)
         db.session.commit()
         return metric
 
@@ -269,16 +218,11 @@ class MetricsService:
         metric = MetricsService._find(user_id, metric_id)
         if not metric:
             return False
-        was_latest = (MetricsService._latest(user_id, weight_only=True) or metric).id == metric.id
         owner_id = metric.user_id
-        mid = metric.id
+        # An imported weight stays known as "already seen", so the next sync does not bring it back.
+        HealthImport.query.filter_by(metric_id=metric.id).update({'metric_id': None}, synchronize_session=False)
         db.session.delete(metric)
         db.session.flush()
-        if was_latest:
-            new_latest = MetricsService._latest(owner_id, exclude_id=mid, weight_only=True)
-            if new_latest:
-                profile = UserProfile.query.filter_by(user_id=owner_id).first()
-                if profile:
-                    profile.current_weight_kg = new_latest.weight_kg
+        MetricsService.sync_profile(owner_id)
         db.session.commit()
         return True

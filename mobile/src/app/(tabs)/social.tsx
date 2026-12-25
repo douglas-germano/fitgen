@@ -1,6 +1,6 @@
 import { useCommunityRefresh } from '@/hooks/use-community-refresh';
 import { router } from 'expo-router';
-import { ChevronDown, Crown, MessageCircle, Plus, Search, ShieldCheck, Sparkles, SquarePen, Trophy, UserPlus, UserRound, Users, type LucideIcon } from 'lucide-react-native';
+import { ChevronDown, Flag, MessageCircle, Plus, Search, ShieldCheck, Sparkles, SquarePen, UserPlus, Users, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { GroupAvatar } from '@/components/group-photo';
 import { CommunityFeed } from '@/components/community-feed';
 import { ClubPresenceCard, SuggestedPeople } from '@/components/community-discovery';
 import { ChallengeSection, openProfile } from '@/components/community';
+import { PhotoStory } from '@/components/editorial';
 import { Group, GroupRow, MediaRow, SCREEN_COLUMN } from '@/components/grouped';
 import { Avatar, Button, HeaderButton, Page, Row, Segmented, Text, TopBar } from '@/components/ui';
 import { tabBarClearance, Spacing } from '@/constants/theme';
@@ -64,11 +65,7 @@ export default function SocialScreen() {
         {groups.isLoading && <View style={{ paddingVertical: 40 }}><Text muted style={{ textAlign: 'center' }}>Carregando seus clubes…</Text></View>}
         {groups.error && <View style={{ paddingVertical: 40, gap: 16 }}><Text muted>{errorMessage(groups.error)}</Text><Button title="Tentar novamente" onPress={() => groups.refetch()} /></View>}
         {!groups.isLoading && !groups.error && !groups.data?.length && !publicGroups.isLoading && !publicGroups.data?.length && <View style={{ minHeight: Math.max(420, height - insets.top - bottom - 200), justifyContent: 'center', alignItems: 'center', paddingVertical: 36, gap: 24 }}>
-          <RankingIllustration />
-          <View style={{ gap: 12, alignItems: 'center', maxWidth: 340 }}>
-            <Text font="display" style={{ fontSize: 30, lineHeight: 38, fontWeight: '700', textAlign: 'center' }}>Seu treino tem turma.</Text>
-            <Text muted style={{ textAlign: 'center', fontSize: 15, lineHeight: 24, paddingHorizontal: 8 }}>Entre em um clube para compartilhar os treinos, incentivar outras pessoas e acompanhar o ranking da semana.</Text>
-          </View>
+          <PhotoStory cover="juntos" over="Clubes" title="Melhor em boa companhia" meta="Entre em um clube para dividir a semana e incentivar outras pessoas." style={{ width: '100%', height: 380 }} />
           <Row style={{ gap: 10, width: '100%', maxWidth: 370, flexWrap: 'wrap', justifyContent: 'center' }}>
             <Button title="Entrar com código" size="lg" variant="soft" style={{ flexGrow: 1 }} onPress={() => router.push('/community/join')} />
             <Button title="Criar clube" size="lg" style={{ flexGrow: 1 }} onPress={() => router.push('/community/create-group')} />
@@ -92,7 +89,7 @@ export default function SocialScreen() {
       { key: 'search', icon: Search, tone: 'volt', title: 'Buscar pessoas', caption: 'Encontre amigos pelo nome e siga', onPress: () => router.push('/community/people') },
       { key: 'create', icon: Users, title: 'Criar clube', caption: 'Reúna sua turma para treinar', onPress: () => router.push('/community/create-group') },
       { key: 'join', icon: UserPlus, title: 'Entrar com código', caption: 'Use o convite de um clube', onPress: () => router.push('/community/join') },
-      { key: 'challenge', icon: Trophy, title: 'Novo desafio', caption: 'Defina uma meta para seu clube', onPress: () => router.push('/community/create-challenge') },
+      { key: 'challenge', icon: Flag, title: 'Novo desafio', caption: 'Defina uma meta para seu clube', onPress: () => router.push('/community/create-challenge') },
       { key: 'settings', icon: ShieldCheck, title: 'Privacidade da comunidade', caption: 'Quem vê seus treinos e publicações', onPress: () => router.push('/community/settings') },
     ]} />
   </View>;
@@ -118,28 +115,6 @@ function FeedPicker({ value, onChange }: { value: FeedKind; onChange: (v: FeedKi
       key: k.value, icon: k.icon, title: k.label, caption: k.caption, selected: k.value === value, onPress: () => onChange(k.value),
     }))} />
   </>;
-}
-
-/** Decorative podium: no fabricated members or standings. */
-function RankingIllustration() {
-  const Colors = useColors();
-  return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: '100%', maxWidth: 270, height: 206, overflow: 'hidden' }}>
-    <View style={{ marginHorizontal: 8, borderRadius: 28, backgroundColor: Colors.surfaceSunken, padding: 18, paddingBottom: 0, height: 206 }}>
-      <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-        <Text style={{ fontSize: 13, fontWeight: '700' }}>Ranking semanal</Text>
-        <View style={{ padding: 7, borderRadius: 20, backgroundColor: Colors.voltSoft }}><Trophy size={15} color={Colors.voltInk} /></View>
-      </Row>
-      <Row style={{ flex: 1, gap: 10, alignItems: 'flex-end', justifyContent: 'center', paddingTop: 16 }}>
-        {[{ place: 2, height: 42 }, { place: 1, height: 66 }, { place: 3, height: 32 }].map(p => <View key={p.place} style={{ flex: 1, alignItems: 'center', gap: 8 }}>
-          {p.place === 1 && <Crown size={20} color={Colors.voltInk} />}
-          <View style={{ width: p.place === 1 ? 48 : 38, height: p.place === 1 ? 48 : 38, borderRadius: 30, backgroundColor: p.place === 1 ? Colors.volt : Colors.surfaceChip, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: p.place === 1 ? Colors.volt : Colors.line }}>
-            <UserRound size={p.place === 1 ? 24 : 19} color={p.place === 1 ? Colors.onVolt : Colors.inkMuted} />
-          </View>
-          <View style={{ width: '100%', height: p.height, borderTopLeftRadius: 12, borderTopRightRadius: 12, backgroundColor: p.place === 1 ? Colors.voltSoft : Colors.surfaceChip, alignItems: 'center', paddingTop: 10 }}><Text style={{ fontSize: 14, fontWeight: '700' }} color={p.place === 1 ? Colors.voltInk : Colors.inkMuted}>{p.place}</Text></View>
-        </View>)}
-      </Row>
-    </View>
-  </View>;
 }
 
 /** The subscribers' club: Premium joins in one tap, everyone else sees what it is and can subscribe. */
@@ -181,12 +156,9 @@ function PublicClubs({ query }: { query: ReturnType<typeof usePublicGroups> }) {
           onPress={() => router.push(`/community/group/${g.id}`)} />;
       })}
     </Group>
-    <Group title="Mais populares" action={popular.length > 5 ? (showAll ? 'Ver menos' : 'Ver todos') : undefined} onAction={() => setShowAll(v => !v)}>
-      {(showAll ? popular : popular.slice(0, 5)).map((g, i) => <MediaRow key={g.id}
-        leading={<View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
-          <Text muted style={{ width: 18, textAlign: 'right', fontVariant: ['tabular-nums'], fontWeight: '600' }}>{i + 1}</Text>
-          <GroupAvatar group={g} size={44} />
-        </View>}
+    <Group title="Mais clubes" action={popular.length > 5 ? (showAll ? 'Ver menos' : 'Ver todos') : undefined} onAction={() => setShowAll(v => !v)}>
+      {(showAll ? popular : popular.slice(0, 5)).map((g) => <MediaRow key={g.id}
+        leading={<GroupAvatar group={g} size={44} />}
         title={g.name} caption={`${g.official ? 'Oficial · ' : ''}${people(g.member_count)}${g.my_role ? ' · Você participa' : ''}`}
         onPress={() => router.push(`/community/group/${g.id}`)} />)}
     </Group>
@@ -197,6 +169,7 @@ function ChallengesList() {
   const mine = useChallenges('mine');
   const available = useChallenges('available');
   return <>
+    <PhotoStory cover="arlivre" over="Desafios" title="Um motivo a mais para se mover" meta="Uma meta por vez, no seu ritmo." style={{ height: 300 }} />
     <ChallengeSection title="Seus desafios" query={mine} empty="Participe de um desafio abaixo para começar." />
     <ChallengeSection title="Para participar" query={available} empty="Novos desafios aparecerão por aqui. Você também pode criar um para seu clube." />
   </>;

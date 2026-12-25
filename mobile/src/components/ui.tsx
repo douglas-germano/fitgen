@@ -56,7 +56,7 @@ import { GestureDetector, type useCompetingGestures } from 'react-native-gesture
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { tabBarClearance, Control, DarkColors, displayFontFor, fontFor, LightColors, Radius, Spacing } from '@/constants/theme';
+import { tabBarClearance, Control, DarkColors, displayFontFor, fontFor, Fonts, LightColors, Radius, Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
 import { Motion } from '@/constants/motion';
 import { MEDIA_URL, errorMessage } from '@/lib/api';
@@ -114,6 +114,12 @@ export function Text({
   if (!display) return <RNText style={[restStyle, { fontFamily: fontFor(fontWeight) }]} {...rest} />;
   const size = flat.fontSize ?? 14;
   return <RNText style={[restStyle, { fontFamily: displayFontFor(size), letterSpacing: size >= 20 ? -size * 0.025 : 0 }]} {...rest} />;
+}
+
+/** One short line in the brand's serif italic (a greeting, the line over a photo's title). It reads small, so it is set larger than Inter. */
+export function Accent({ size = 20, color, muted, style, ...rest }: TextProps & { size?: number; color?: string; muted?: boolean }) {
+  const Colors = useColors();
+  return <RNText style={[{ fontFamily: Fonts.serif, fontSize: size, lineHeight: Math.round(size * 1.3), color: color ?? (muted ? Colors.inkMuted : Colors.ink) }, style]} {...rest} />;
 }
 
 // ---------- Layout ----------
@@ -439,6 +445,8 @@ export function HeaderActions({ children }: { children: ReactNode }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.five }}>{children}</View>;
 }
 
+const WORDMARK = require('../../assets/images/logo-wordmark.png');
+
 /** Glyph size in the bar, and how much of the 44 pt touch area hangs out of the layout on each side. */
 const HEADER_GLYPH = 24;
 
@@ -486,6 +494,14 @@ export function BellButton({ unread = 0 }: { unread?: number; size?: 'md' | 'lg'
     <HeaderButton icon={Bell} label={unread ? `Notificações, ${unread} não lidas` : 'Notificações'} hint="Abre a tela de notificações"
       dot={unread > 0} onPress={() => router.push('/notifications')} />
   );
+}
+
+/** The FitGen name in the middle of Início's bar: always there, white over the photo and ink once the bar is solid. */
+export function HeaderBrand() {
+  const Colors = useColors();
+  const { onPhoto, lightPhoto } = use(PageHeaderContext);
+  const tint = onPhoto ? (lightPhoto ? LightColors.ink : DarkColors.ink) : Colors.ink;
+  return <Image source={WORDMARK} tintColor={tint} style={{ width: 82, height: 23 }} contentFit="contain" accessibilityRole="header" accessibilityLabel="FitGen" />;
 }
 
 /** Section title ("Esta Semana:") with an optional underlined link on the right. */

@@ -12,8 +12,8 @@ export type Mood = 'energia' | 'bem' | 'cansado' | 'estressado' | 'dor';
 export const MOODS: { value: Mood; label: string }[] = [
   { value: 'energia', label: 'Com energia' },
   { value: 'bem', label: 'Bem' },
-  { value: 'cansado', label: 'Cansado' },
-  { value: 'estressado', label: 'Estressado' },
+  { value: 'cansado', label: 'Com cansaço' },
+  { value: 'estressado', label: 'Com estresse' },
   { value: 'dor', label: 'Com dor' },
 ];
 

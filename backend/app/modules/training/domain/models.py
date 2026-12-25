@@ -43,7 +43,13 @@ class WorkoutDay(db.Model):
     order = db.Column(db.Integer)
 
     # Relationships
-    exercises = db.relationship('Exercise', backref='workout_day', cascade='all, delete-orphan', order_by='Exercise.order')
+    exercises = db.relationship(
+        'Exercise', backref='workout_day', cascade='all, delete-orphan', order_by='Exercise.order',
+        primaryjoin='and_(WorkoutDay.id == foreign(Exercise.workout_day_id), Exercise.removed_at.is_(None))')
+    # Out of the plan but kept for the history; loaded only so that deleting the day takes them along.
+    removed_exercises = db.relationship(
+        'Exercise', cascade='all, delete-orphan', overlaps='exercises,workout_day',
+        primaryjoin='and_(WorkoutDay.id == foreign(Exercise.workout_day_id), Exercise.removed_at.isnot(None))')
 
 class Exercise(db.Model):
     __tablename__ = 'exercises'
@@ -61,6 +67,7 @@ class Exercise(db.Model):
     weight_kg = db.Column(db.Float, nullable=True)
     order = db.Column(db.Integer)
     notes = db.Column(db.Text)
+    removed_at = db.Column(db.DateTime, nullable=True)
     # Relationships
     exercise_library = db.relationship('ExerciseLibrary', back_populates='exercises')
 
@@ -115,3 +122,16 @@ class OutdoorSession(db.Model):
     distance_meters = db.Column(db.Float, nullable=False)
     calories = db.Column(db.Integer)
     route = db.Column(JSON, nullable=False)
+
+
+class PracticeSession(db.Model):
+    """A guided session (yoga, pilates, meditation, mobility…) finished in the app. The id comes from the phone."""
+    __tablename__ = 'practice_sessions'
+    __table_args__ = (db.Index('ix_practice_sessions_user_started', 'user_id', 'started_at'),)
+
+    user_id = db.Column(UUID(as_uuid=True), db.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    id = db.Column(UUID(as_uuid=True), primary_key=True)
+    session_key = db.Column(db.String(20), nullable=False)
+    started_at = db.Column(db.DateTime, nullable=False)  # UTC
+    completed_at = db.Column(db.DateTime, nullable=False)  # UTC
+    duration_seconds = db.Column(db.Integer, nullable=False)

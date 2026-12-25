@@ -64,6 +64,14 @@ def on_workout_finished(user_id, session):
 
 
 @best_effort
+def on_outdoor_finished(user_id, session, name):
+    # Time and energy only: the route and the place stay with the person.
+    publish(user_id, 'workout_completed', {
+        'workout_name': name, 'duration_seconds': session.duration_seconds, 'calories': round(session.calories or 0),
+    }, source_id=session.id)
+
+
+@best_effort
 def on_streak(user_id, category, days, today):
     if days not in STREAK_MILESTONES:
         return

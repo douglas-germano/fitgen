@@ -162,20 +162,3 @@ def get_leaderboard():
         })
     
     return jsonify(leaderboard), 200
-
-# Dev-only endpoint to test XP
-@gamification_bp.route('/debug/award-xp', methods=['POST'])
-@jwt_required()
-def debug_award_xp():
-    """
-    Debug: Award XP manually
-    ---
-    tags:
-      - Gamification
-    responses:
-      200:
-        description: XP awarded
-    """
-    user_id = get_jwt_identity()
-    result = GamificationService.award_xp(user_id, 50, "Debug Award")
-    return jsonify(result), 200

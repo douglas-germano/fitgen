@@ -3,6 +3,8 @@ from app.modules.analytics.domain.body_metrics import BodyMetric
 from app.modules.training.domain.models import WorkoutPlan, WorkoutDay
 from app.modules.nutrition.domain.models import Meal
 from app.modules.nutrition.domain.hydration import HydrationLog
+from app.modules.nutrition.application.goals import calorie_goal, water_goal
+from app.modules.training.application.schedule import next_workout
 from app.shared.user_timezone import day_window, today_for
 
 class CoachContextService:
@@ -24,7 +26,6 @@ class CoachContextService:
         # 1. Dados básicos
         user_info = {
             "name": user.name,
-            "email": user.email,
             "age": profile.age,
             "gender": profile.gender,
             "height": profile.height_cm,
@@ -45,7 +46,7 @@ class CoachContextService:
         goals = {
             "fitness_goal": profile.fitness_goal,
             "target_weight": profile.target_weight_kg,
-            "hydration_goal": 2500  # Default goal in ml
+            "hydration_goal": water_goal(user_id)
         }
         
         return {
@@ -62,17 +63,13 @@ class CoachContextService:
     def _get_recent_metrics(user_id):
         """Pega métricas dos últimos 7 dias"""
         end_of_week_ago, _ = day_window(user_id, 7)
+        weighed = BodyMetric.query.filter(BodyMetric.user_id == user_id, BodyMetric.weight_kg > 0)
         
         # Última métrica
-        latest = BodyMetric.query.filter_by(
-            user_id=user_id
-        ).order_by(BodyMetric.recorded_at.desc()).first()
+        latest = weighed.order_by(BodyMetric.recorded_at.desc()).first()
         
         # Métrica de 7 dias atrás
-        old = BodyMetric.query.filter(
-            BodyMetric.user_id == user_id,
-            BodyMetric.recorded_at < end_of_week_ago
-        ).order_by(BodyMetric.recorded_at.desc()).first()
+        old = weighed.filter(BodyMetric.recorded_at < end_of_week_ago).order_by(BodyMetric.recorded_at.desc()).first()
         
         if not latest:
             return {}
@@ -112,7 +109,7 @@ class CoachContextService:
         days = WorkoutDay.query.filter_by(workout_plan_id=plan.id).all()
         
         # Contar sessões completadas nos últimos 7 dias
-        since, _ = day_window(user_id, 8)
+        since, _ = day_window(user_id, 7)
         
         completed_sessions = WorkoutSession.query.filter(
             WorkoutSession.user_id == user_id,
@@ -120,13 +117,12 @@ class CoachContextService:
             WorkoutSession.completed_at >= since
         ).count()
         
-        # Primeiro dia como sugestão de próximo treino
-        next_workout = days[0].name if days else None
-        
+        day, when = next_workout(user_id)
+
         return {
             "planned": len(days),
             "completed": completed_sessions,
-            "next_workout": next_workout
+            "next_workout": f"{day.name} ({when})" if day else None
         }
     
     @staticmethod
@@ -155,15 +151,11 @@ class CoachContextService:
         
         today_water = sum(log.amount_ml for log in water_logs)
         
-        # Meta (pode vir do perfil ou ser calculado)
-        profile = UserProfile.query.filter_by(user_id=user_id).first()
-        target_calories = 2000  # Default, pode calcular TDEE depois
-        
         return {
             "today_calories": int(today_calories),
             "today_protein": int(today_protein),
             "today_carbs": int(today_carbs),
             "today_fats": int(today_fats),
             "today_water": today_water,
-            "target_calories": target_calories
+            "target_calories": calorie_goal(user_id)
         }

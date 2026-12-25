@@ -5,16 +5,44 @@ from flasgger import Swagger
 from flask_caching import Cache
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+import hmac
 import os
+
+from flask import request
 
 db = SQLAlchemy()
 migrate = Migrate()
 jwt = JWTManager()
 swagger = Swagger()
 cache = Cache()
+
+
+def client_ip():
+    """The person's address. Web app requests arrive through its Cloudflare Worker, which says who is
+    behind them; that header only counts together with the secret both sides share (PWA_PROXY_SECRET)."""
+    secret = os.environ.get('PWA_PROXY_SECRET')
+    forwarded = request.headers.get('X-Client-IP')
+    if secret and forwarded and hmac.compare_digest(request.headers.get('X-Proxy-Secret', ''), secret):
+        return forwarded[:64]
+    return get_remote_address()
+
+
+def user_or_ip_key():
+    """Rate-limit key: the signed-in person, else the address. Phones on the same carrier (and everyone on
+    the web app) share addresses, so an address must not decide for people who are signed in."""
+    from flask_jwt_extended import get_jwt_identity, verify_jwt_in_request
+    try:
+        verify_jwt_in_request(optional=True)
+        uid = get_jwt_identity()
+    except Exception:  # noqa: BLE001 - bad/expired token: the route answers 401
+        uid = None
+    return f"user:{uid}" if uid else client_ip()
+
+
 limiter = Limiter(
-    key_func=get_remote_address,
-    default_limits=["2000 per day", "500 per hour"]
+    key_func=user_or_ip_key,
+    # Per route. The app asks for notifications and open chats every few seconds.
+    default_limits=["10000 per day", "1500 per hour"]
 )
 
 
@@ -27,16 +55,6 @@ def release_db_connection():
     loaded stay usable; SQLAlchemy reloads them on next access.
     """
     db.session.commit()
-
-
-def user_or_ip_key():
-    """Rate-limit key: the logged-in user (JWT identity), falling back to the client IP."""
-    from flask_jwt_extended import get_jwt_identity
-    try:
-        uid = get_jwt_identity()
-    except Exception:
-        uid = None
-    return f"user:{uid}" if uid else get_remote_address()
 
 
 def ai_limit(name, default):

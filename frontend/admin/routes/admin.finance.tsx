@@ -183,8 +183,8 @@ function FinancePage() {
                 <div className="flex items-start gap-3 rounded-[var(--radius-md)] bg-volt-soft px-4 py-3 text-sm text-volt-ink">
                     <Info className="mt-0.5 size-4 shrink-0" />
                     <p>
-                        Ainda não há pagamentos registrados. Eles passam a aparecer aqui conforme os webhooks do Kiwify e do Herospark
-                        chegarem. Se o gateway não enviar o valor, defina <code className="font-mono">BILLING_DEFAULT_PRICE_BRL</code> no backend.
+                        Ainda não há pagamentos registrados. Eles aparecem aqui assim que a Stripe, a Google Play ou a App Store
+                        confirmarem o primeiro.
                     </p>
                 </div>
             ) : null}

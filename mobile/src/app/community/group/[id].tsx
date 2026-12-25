@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useState } from 'react';
-import { ChevronLeft, Info, MessageCircle, Settings, SquarePen, Trophy } from 'lucide-react-native';
+import { ChevronLeft, Info, MessageCircle, Settings, SquarePen, Flag } from 'lucide-react-native';
 import { ActionMenu, FAB_CLEARANCE, FloatingAddButton } from '@/components/action-menu';
 import { GroupAvatar } from '@/components/group-photo';
 import { CommunityFeed } from '@/components/community-feed';
@@ -28,13 +28,13 @@ export default function GroupScreen() {
   if (!g.my_role) return <Page topBar={<TopBar title={g.name} titleAccessory={<GroupAvatar group={g} size={30} />} back />} refreshing={refreshing} onRefresh={refresh}>
     <Text variant="titleSm">Clube público · {g.member_count} {g.member_count === 1 ? 'pessoa' : 'pessoas'}</Text>
     {g.description && <Text muted>{g.description}</Text>}
-    <Text muted>Entre para acompanhar o feed, o ranking e os desafios deste clube.</Text>
+    <Text muted>Entre para acompanhar o feed, a semana da turma e os desafios deste clube.</Text>
     <Button title="Entrar no clube" loading={join.isPending} onPress={() => join.mutate({ group_id: id }, { onError: error })} />
   </Page>;
-  // Header: back · club photo and name (opens members and ranking) · gear for admins (opens the club options).
+  // Header: back · club photo and name (opens members) · gear for admins (opens the club options).
   const header = <Row style={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: Spacing.two }}>
     <HeaderButton icon={ChevronLeft} label="Voltar" onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/social')} />
-    <Pressable onPress={() => router.push(`/community/group/${id}/members`)} accessibilityRole="button" accessibilityLabel={`${g.name}, ver membros e ranking`}
+    <Pressable onPress={() => router.push(`/community/group/${id}/members`)} accessibilityRole="button" accessibilityLabel={`${g.name}, ver membros`}
       style={({ pressed }) => ({ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.one, paddingHorizontal: Spacing.two, borderRadius: 24, backgroundColor: pressed ? Colors.surfaceSunken : 'transparent' })}>
       <GroupAvatar group={g} size={36} />
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -55,8 +55,8 @@ export default function GroupScreen() {
     <ActionMenu visible={createOpen} title="O que você quer fazer?" onClose={() => setCreateOpen(false)} items={[
       { key: 'post', icon: SquarePen, tone: 'volt', title: 'Nova publicação', caption: 'Compartilhe um momento com o clube', onPress: () => router.push({ pathname: '/community/post', params: { groupId: id } }) },
       { key: 'chat', icon: MessageCircle, title: 'Chat do clube', caption: 'Converse com todos os membros', onPress: openChat },
-      { key: 'challenge', icon: Trophy, title: 'Novo desafio', caption: 'Defina uma meta para a turma', onPress: () => router.push({ pathname: '/community/create-challenge', params: { groupId: id } }) },
-      { key: 'info', icon: Info, title: 'Informações do clube', caption: 'Membros, ranking e detalhes do clube', onPress: () => router.push(`/community/group/${id}/members`) },
+      { key: 'challenge', icon: Flag, title: 'Novo desafio', caption: 'Defina uma meta para a turma', onPress: () => router.push({ pathname: '/community/create-challenge', params: { groupId: id } }) },
+      { key: 'info', icon: Info, title: 'Informações do clube', caption: 'Membros, a semana e detalhes', onPress: () => router.push(`/community/group/${id}/members`) },
     ]} />
   </View>;
 }

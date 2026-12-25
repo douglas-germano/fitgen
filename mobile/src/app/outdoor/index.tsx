@@ -196,10 +196,18 @@ export default function OutdoorScreen() {
       void stopOutdoorLocation().catch(announceError);
       setDraft(null);
       void query.invalidateQueries({ queryKey: ['workout-history'] });
+      void query.invalidateQueries({ queryKey: ['streaks'] });
       router.replace({ pathname: '/outdoor/[id]', params: { id: record.id } });
     } catch (error) {
       announceError(error);
     }
+  }
+
+  function confirmFinish() {
+    AppAlert.alert('Finalizar atividade?', 'Ela vai para o seu histórico e não pode mais ser retomada.', [
+      { text: 'Continuar atividade', style: 'cancel' },
+      { text: 'Finalizar', onPress: finish },
+    ]);
   }
 
   function discard() {
@@ -290,7 +298,7 @@ export default function OutdoorScreen() {
                 ? <Button title="Pausar" icon={Pause} size="lg" variant="outline" style={stackActions ? undefined : { flex: 1 }} onPress={() => pause()} />
                 : <Button title="Retomar" icon={Play} size="lg" style={stackActions ? undefined : { flex: 1 }} onPress={() => void start()} loading={busy} disabled={seconds >= 86400} />}
               <Button title="Finalizar" icon={Square} accessibilityLabel="Finalizar atividade" size="lg" style={stackActions ? undefined : { flex: 1 }}
-                disabled={!seconds || busy} onPress={finish} />
+                disabled={!seconds || busy} onPress={confirmFinish} />
             </View>
             {paused && (
               <Pressable accessibilityRole="button" onPress={discard} disabled={busy} style={{ minHeight: 36, alignSelf: 'center', justifyContent: 'center' }}>

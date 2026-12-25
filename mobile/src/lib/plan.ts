@@ -8,7 +8,7 @@ export function planSummary(profile?: Profile | null) {
   const until = date(profile?.subscription_expires_at);
   const status = profile?.subscription_status;
   if (!premium) {
-    return { premium: false, title: 'Plano grátis', caption: 'Teste o Premium grátis por 7 dias', detail: 'Registrar treinos, refeições, água e medidas é grátis. O Premium libera a inteligência artificial do FitGen.' };
+    return { premium: false, title: 'Plano grátis', caption: 'Teste o Premium grátis por 7 dias', detail: 'Registrar treinos, sessões, refeições, água e medidas é grátis. O Premium traz o Otto, o cardápio da semana e a refeição pela foto.' };
   }
   if (profile?.role === 'admin' && !until) {
     return { premium: true, title: 'FitGen Premium', caption: 'Acesso de administrador', detail: 'Contas de administrador têm todos os recursos liberados.' };

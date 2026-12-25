@@ -17,6 +17,8 @@ import { api, loadTokens } from '@/lib/api';
 
 export const OTTO_CHANNEL = 'otto';
 const LOCAL_PREFIX = 'otto.';
+/** Asked for by the person ("Adiar 1h"): a new plan must not take it away. */
+const SNOOZE_PREFIX = 'otto.snooze.';
 
 export type OttoPreferences = {
   enabled: boolean;
@@ -94,7 +96,7 @@ export function refreshOttoSchedule(): Promise<OttoPlan | null> {
   refreshing ??= (async () => {
     try {
       const plan = await fetchOttoPlan();
-      await cancelLocalOtto();
+      await cancelLocalOtto(true);
       const { status } = await Notifications.getPermissionsAsync();
       if (status !== 'granted' || !plan.preferences.enabled || plan.delivery !== 'local') return plan;
       for (const nudge of plan.nudges) {
@@ -127,9 +129,9 @@ export function refreshOttoSchedule(): Promise<OttoPlan | null> {
 // workout reminders. Installing the Expo build over it keeps them pending, so they fire next to Otto's own.
 const LEGACY_SWIFT_PREFIX = 'fitgen.reminder.';
 
-export async function cancelLocalOtto() {
+export async function cancelLocalOtto(keepSnoozed = false) {
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
-  await Promise.all(scheduled.filter(n => n.identifier.startsWith(LOCAL_PREFIX) || n.identifier.startsWith(LEGACY_SWIFT_PREFIX))
+  await Promise.all(scheduled.filter(n => (n.identifier.startsWith(LOCAL_PREFIX) && !(keepSnoozed && n.identifier.startsWith(SNOOZE_PREFIX))) || n.identifier.startsWith(LEGACY_SWIFT_PREFIX))
     .map(n => Notifications.cancelScheduledNotificationAsync(n.identifier)));
 }
 
@@ -152,7 +154,7 @@ async function runQuietAction(response: Notifications.NotificationResponse, onWa
   const { content } = notification.request;
   if (action === 'SNOOZE_1H') {
     await Notifications.scheduleNotificationAsync({
-      identifier: `${LOCAL_PREFIX}snooze.${Date.now()}`,
+      identifier: `${SNOOZE_PREFIX}${Date.now()}`,
       content: {
         title: content.title ?? '', body: content.body ?? '', sound: true,
         categoryIdentifier: content.categoryIdentifier ?? undefined, data: content.data ?? {},

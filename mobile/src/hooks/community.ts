@@ -330,7 +330,7 @@ export function useDeleteChallenge() {
 
 // ---------- People ----------
 
-export const useFriends = () => useQuery({ queryKey: ['community', 'friends'], queryFn: () => api<FriendsList>(`${C}/friends`), staleTime: 0, refetchInterval: 15_000 });
+export const useFriends = () => useQuery({ queryKey: ['community', 'friends'], queryFn: () => api<FriendsList>(`${C}/friends`), staleTime: 0, refetchInterval: 60_000 });
 
 export const useCommunityProfile = (id: string | undefined) =>
   useQuery({ queryKey: ['community', 'user', id], queryFn: () => api<CommunityProfile>(`${C}/users/${id}`), enabled: !!id });

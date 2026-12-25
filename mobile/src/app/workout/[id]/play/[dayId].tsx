@@ -1,4 +1,4 @@
-import { PhotoStory } from '@/components/editorial';
+import { PhotoHero, PhotoStory } from '@/components/editorial';
 import { track } from '@/lib/analytics';
 import { AppAlert, AppActionSheet } from '@/lib/feedback';
 import { useQueryClient } from '@tanstack/react-query';
@@ -6,13 +6,12 @@ import * as Haptics from 'expo-haptics';
 import { useKeepAwake } from 'expo-keep-awake';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Camera, Check, ChevronDown, ChevronUp, Dumbbell, Flag, Play, Plus, Timer } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, Pressable, ScrollView, View } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Confetti } from '@/components/confetti';
-import { coverFor, Eyebrow, Hero, MetricRow } from '@/components/cinematic';
+import { coverFor, MetricRow } from '@/components/cinematic';
 import { ExerciseFormSheet } from '@/components/exercise-form-sheet';
 import { ExerciseThumbnailImage } from '@/components/exercise-thumbnail';
 import {
@@ -28,7 +27,7 @@ import {
   HeaderTextButton,
 } from '@/components/ui';
 import { clock, defaultSets, InlineSets, RestCard, usePreviousSets, volumeOf, type SetEntry } from '@/components/workout-session';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
 import { Motion } from '@/constants/motion';
 import { useActiveSession, useStreaks, useWorkoutPlan } from '@/hooks/queries';
@@ -36,7 +35,8 @@ import { useExercisePicker } from '@/hooks/use-exercise-picker';
 import { liveActivity } from '@/lib/live-activity';
 import { saveWorkoutToHealth } from '@/lib/health';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { exerciseLine, formatInt, workoutMinutes, workoutTitle } from '@/lib/workout';
+import { workoutSets } from '@/lib/workout-sets';
+import { exerciseLine, formatInt, shortTitle, workoutMinutes, workoutTitle } from '@/lib/workout';
 import type { Exercise, WorkoutDay } from '@/types/api';
 
 /** Rough strength-training burn used for the final estimate (kcal per minute). */
@@ -49,6 +49,13 @@ function KeepAwake() {
   return null;
 }
 
+/** "Começar treino" was already tapped on the screen before: opens the session without asking again. */
+function StartOnce({ onStart }: { onStart: () => void }) {
+  const begin = useEffectEvent(onStart);
+  useEffect(() => { begin(); }, []);
+  return null;
+}
+
 /**
  * The workout: the exercise list is the hub. Before "Iniciar" it is a preview (edit the list, see the
  * estimate); after it, tap any exercise — in any order — to log its sets in the card that rises.
@@ -57,7 +64,7 @@ export default function WorkoutScreen() {
   const Colors = useColors();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const { id, dayId } = useLocalSearchParams<{ id: string; dayId: string }>();
+  const { id, dayId, start: startNow } = useLocalSearchParams<{ id: string; dayId: string; start?: string }>();
   const { data: plan, isLoading, error, refetch } = useWorkoutPlan(id);
   const active = useActiveSession();
   const day = plan?.days?.find((d) => d.id === dayId);
@@ -65,7 +72,8 @@ export default function WorkoutScreen() {
   const addition = picker.addition?.dayId === dayId ? picker.addition : null;
 
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const [logs, setLogs] = useState<Record<string, SetEntry[]>>({});
+  /** Only the sets the person touched or finished; the others follow the plan and the last session. */
+  const [logs, setLogs] = useState<Record<string, Record<number, SetEntry>>>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
   /** Index of an already finished set being corrected (in the open exercise), or null. */
   const [editing, setEditing] = useState<number | null>(null);
@@ -75,7 +83,8 @@ export default function WorkoutScreen() {
   const [restTotal, setRestTotal] = useState(0);
   /** Wall-clock end of the rest, so the countdown survives the app being backgrounded. */
   const [restEnd, setRestEnd] = useState<number | null>(null);
-  const [saving, setSaving] = useState(false);
+  /** Finished sets still only on this phone. */
+  const [waiting, setWaiting] = useState(0);
   const [starting, setStarting] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [finished, setFinished] = useState<{ duration: number; calories: number } | null>(null);
@@ -95,13 +104,14 @@ export default function WorkoutScreen() {
       Object.fromEntries(
         day.exercises.map((ex) => [
           ex.id,
-          defaultSets(ex).map((entry, i) => {
-            const saved = open.logs.find((log) => log.exercise_id === ex.id && log.set_number === i + 1);
-            return saved ? { weight: String(saved.weight_used_kg ?? 0), reps: String(saved.reps_done ?? 0), done: true } : entry;
-          }),
+          Object.fromEntries([
+            ...open.logs.filter((log) => log.exercise_id === ex.id).map((log) => [log.set_number, log.weight_used_kg, log.reps_done]),
+            ...workoutSets.pending(open.session_id).filter((item) => item.exercise === ex.id).map((item) => [item.set, item.weight, item.reps]),
+          ].map(([set, weight, reps]) => [Number(set) - 1, { weight: String(weight ?? 0).replace('.', ','), reps: String(reps ?? 0), done: true }])),
         ]),
       ),
     );
+    setWaiting(workoutSets.pending(open.session_id).length);
   }, [active.data, day, finished]);
 
   // Session clock + rest countdown.
@@ -124,7 +134,9 @@ export default function WorkoutScreen() {
   const exercises = day?.exercises ?? NO_EXERCISES;
   const previous = usePreviousSets(exercises);
   // Untouched sets start from the last session's load and reps, like the iPhone.
-  const setsFor = (ex: Exercise) => logs[ex.id] ?? defaultSets(ex).map((set, i) => {
+  const setsFor = (ex: Exercise): SetEntry[] => defaultSets(ex).map((set, i) => {
+    const mine = logs[ex.id]?.[i];
+    if (mine) return mine;
     const last = previous[ex.id];
     if (!last) return set;
     const p = last[i + 1] ?? last[Math.max(...Object.keys(last).map(Number))];
@@ -146,6 +158,32 @@ export default function WorkoutScreen() {
   const liveSessionId = sessionId && !finished ? sessionId : null;
   const liveTitle = day ? workoutTitle(day) : null;
   const liveProgress = `${doneCount}/${allSets.length} séries registradas`;
+
+  // Sends what is waiting; a set the server refuses goes back to "to do".
+  const flushSets = useCallback(async (session: string) => {
+    const { left, rejected } = await workoutSets.flush(session);
+    setWaiting(left);
+    if (rejected.length) {
+      setLogs((prev) => {
+        const next = { ...prev };
+        for (const { item } of rejected) {
+          const entry = next[item.exercise]?.[item.set - 1];
+          if (entry) next[item.exercise] = { ...next[item.exercise], [item.set - 1]: { ...entry, done: false } };
+        }
+        return next;
+      });
+      AppAlert.alert('Uma série não foi aceita', errorMessage(rejected[0].error));
+    }
+    return left;
+  }, []);
+
+  useEffect(() => {
+    if (!liveSessionId || !waiting) return;
+    const retry = () => { void flushSets(liveSessionId); };
+    const timer = setInterval(retry, 10_000);
+    const listener = AppState.addEventListener('change', (state) => { if (state === 'active') retry(); });
+    return () => { clearInterval(timer); listener.remove(); };
+  }, [liveSessionId, waiting, flushSets]);
 
   useEffect(() => {
     if (!liveSessionId) return;
@@ -246,79 +284,98 @@ export default function WorkoutScreen() {
     }
   };
 
-  const updateSet = (ex: Exercise, i: number, patch: Partial<SetEntry>) =>
-    setLogs((prev) => ({ ...prev, [ex.id]: (prev[ex.id] ?? defaultSets(ex)).map((s, idx) => (idx === i ? { ...s, ...patch } : s)) }));
+  const patchSet = (ex: Exercise, i: number, patch: Partial<SetEntry>) => {
+    const base = setsFor(ex)[i];
+    setLogs((prev) => ({ ...prev, [ex.id]: { ...prev[ex.id], [i]: { ...(prev[ex.id]?.[i] ?? base), ...patch } } }));
+  };
 
-  /** Validates and sends one set. An empty weight counts as bodyweight (0 kg). */
-  const submitSet = async (ex: Exercise, setIndex: number): Promise<boolean> => {
-    if (saving || finishing) return false;
+  /** Validates one set and puts it in line to be sent. An empty weight counts as bodyweight (0 kg). */
+  const submitSet = (ex: Exercise, setIndex: number): boolean => {
+    if (finishing) return false;
     const entry = setsFor(ex)[setIndex];
     const reps = parseInt(entry.reps, 10);
     const weight = entry.weight.trim() === '' ? 0 : parseFloat(entry.weight.replace(',', '.'));
-    if (!Number.isInteger(reps) || reps <= 0 || !Number.isFinite(weight) || weight < 0) {
-      AppAlert.alert('Informe as repetições', 'Use o + e o − para ajustar o peso e as repetições da série.');
+    if (!Number.isInteger(reps) || reps <= 0 || reps > 1000) {
+      AppAlert.alert('Confira as repetições', 'Use um número de 1 a 1.000.');
+      return false;
+    }
+    if (!Number.isFinite(weight) || weight < 0 || weight > 2000) {
+      AppAlert.alert('Confira a carga', 'Use um peso de 0 a 2.000 kg.');
       return false;
     }
     if (!sessionId) {
-      AppAlert.alert('Sessão ainda não iniciada', 'Aguarde um instante e tente novamente.');
+      AppAlert.alert('Treino ainda não iniciado', 'Toque em “Começar treino” para registrar as séries.');
       return false;
     }
-    setSaving(true);
-    try {
-      await api(`/exercises/sessions/${sessionId}/log-set`, {
-        method: 'POST',
-        body: { exercise_id: ex.id, set_number: setIndex + 1, reps_done: reps, weight_used_kg: weight },
-      });
-      return true;
-    } catch (e) {
-      AppAlert.alert('Não foi possível salvar a série.', errorMessage(e));
-      return false;
-    } finally {
-      setSaving(false);
-    }
+    workoutSets.add({ session: sessionId, exercise: ex.id, set: setIndex + 1, reps, weight });
+    void flushSets(sessionId);
+    return true;
   };
 
-  const completeSet = async (ex: Exercise) => {
+  const completeSet = (ex: Exercise) => {
     const sets = setsFor(ex);
     const current = sets.findIndex((s) => !s.done);
-    if (current === -1) return;
+    if (current === -1 || !submitSet(ex, current)) return;
     const entry = sets[current];
-    if (!(await submitSet(ex, current))) return;
-    setLogs((prev) => ({
-      ...prev,
-      // The next untouched set inherits this set's weight AND reps — same load is the common case.
-      [ex.id]: (prev[ex.id] ?? defaultSets(ex)).map((s, i) =>
-        i === current ? { ...s, done: true } : i === current + 1 && !s.weight ? { ...s, weight: entry.weight, reps: entry.reps } : s,
-      ),
-    }));
+    patchSet(ex, current, { done: true });
+    // The next untouched set inherits this set's weight AND reps — same load is the common case.
+    const next = sets[current + 1];
+    if (next && !next.done && !next.weight) patchSet(ex, current + 1, { weight: entry.weight, reps: entry.reps });
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     // No rest after the very last set of the workout.
     const lastOfWorkout = doneCount + 1 === allSets.length;
     if (ex.rest_seconds && !lastOfWorkout) startRest(ex.rest_seconds);
   };
 
-  const saveEdit = async (ex: Exercise) => {
-    if (editing === null) return;
-    if (!(await submitSet(ex, editing))) return;
+  const saveEdit = (ex: Exercise) => {
+    if (editing === null || !submitSet(ex, editing)) return;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setEditing(null);
   };
 
-  const finish = async () => {
-    if (!sessionId || finishing || saving) return;
+  const discard = async () => {
+    if (!sessionId || finishing) return;
     setFinishing(true);
     try {
-      const res = await api<{ duration?: number; calories?: number }>(`/exercises/sessions/${sessionId}/finish`, {
+      await api(`/exercises/sessions/${sessionId}`, { method: 'DELETE' });
+      workoutSets.clear(sessionId);
+      queryClient.setQueryData(['workout-active-session'], null);
+      router.back();
+    } catch (e) {
+      AppAlert.alert('Não foi possível descartar o treino.', errorMessage(e));
+    } finally {
+      setFinishing(false);
+    }
+  };
+
+  const confirmDiscard = () =>
+    AppAlert.alert('Descartar este treino?', doneCount
+      ? `${doneCount === 1 ? 'A série registrada será apagada' : `As ${doneCount} séries registradas serão apagadas`}. Não dá para desfazer.`
+      : 'Nenhuma série foi registrada, então nada fica no histórico.', [
+      { text: 'Continuar treinando', style: 'cancel' },
+      { text: 'Descartar', style: 'destructive', onPress: discard },
+    ]);
+
+  const finish = async () => {
+    if (!sessionId || finishing) return;
+    setFinishing(true);
+    try {
+      if (await flushSets(sessionId)) {
+        AppAlert.alert('Sem conexão agora', 'Suas séries estão guardadas neste aparelho. Finalize quando a internet voltar.');
+        return;
+      }
+      const res = await api<{ duration?: number; calories?: number; saved?: boolean }>(`/exercises/sessions/${sessionId}/finish`, {
         method: 'PUT',
         body: { notes: 'Treino finalizado via App' },
       });
-      queryClient.invalidateQueries({ queryKey: ['workout-history'] });
-      queryClient.invalidateQueries({ queryKey: ['exercise-history'] });
-      queryClient.invalidateQueries({ queryKey: ['workout-active-session'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['streaks'] });
-      queryClient.invalidateQueries({ queryKey: ['achievements'] });
-      queryClient.invalidateQueries({ queryKey: ['gamification-progress'] });
+      for (const key of ['workout-history', 'exercise-history', 'exercise-last-sets', 'workout-active-session', 'dashboard', 'streaks', 'achievements', 'gamification-progress']) {
+        queryClient.invalidateQueries({ queryKey: [key] });
+      }
+      if (res.saved === false) {
+        AppAlert.alert('Treino encerrado', 'Nenhuma série foi registrada, então ele não entrou no histórico.');
+        router.back();
+        return;
+      }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       const stats = { duration: res.duration ?? elapsed, calories: Math.round(res.calories ?? (elapsed / 60) * KCAL_PER_MIN) };
       void saveWorkoutToHealth({ durationSeconds: stats.duration, calories: stats.calories, name: workoutTitle(day) });
@@ -334,7 +391,7 @@ export default function WorkoutScreen() {
 
   const confirmFinish = () =>
     AppAlert.alert(
-      'Finalizar Treino?',
+      'Finalizar treino?',
       doneCount < allSets.length
         ? `Você registrou ${doneCount} de ${allSets.length} séries. Deseja finalizar mesmo assim?`
         : 'Todas as séries foram registradas.',
@@ -345,14 +402,15 @@ export default function WorkoutScreen() {
     );
 
   const confirmLeave = () =>
-    AppAlert.alert('Sair do treino?', 'As séries já registradas ficam salvas. Você pode retomar o treino pela tela de Treinos.', [
+    AppAlert.alert('Sair do treino?', 'As séries já registradas ficam salvas. Você pode retomar o treino pela aba Movimento.', [
       { text: 'Continuar treinando', style: 'cancel' },
-      { text: 'Sair', style: 'destructive', onPress: () => router.back() },
+      { text: 'Sair e retomar depois', onPress: () => router.back() },
+      { text: 'Descartar treino', style: 'destructive', onPress: confirmDiscard },
     ]);
 
   // ---------- plan editing (before starting) ----------
   const remove = (ex: Exercise) =>
-    AppAlert.alert('Remover Exercício?', `"${ex.name}" será removido deste treino.`, [
+    AppAlert.alert('Remover exercício?', `"${ex.name}" será removido deste treino.`, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Remover',
@@ -389,6 +447,7 @@ export default function WorkoutScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: Colors.surface, paddingTop: insets.top + Spacing.three }}>
       {started && <KeepAwake />}
+      {startNow === '1' && !started && !other && active.isFetched && exercises.length > 0 && <StartOnce onStart={start} />}
       <View style={{ paddingHorizontal: Spacing.five }}>
         <TopBar
           title="Treino"
@@ -410,8 +469,7 @@ export default function WorkoutScreen() {
 
         {/* Cover photo with the day's name, then time · sets · exercises (iPhone "SessionHeader"). */}
         <View style={{ gap: Spacing.four }}>
-          <PhotoStory cover={coverFor(day)} over={started ? 'Em andamento' : 'Pronto para começar'} title={workoutTitle(day)}
-            meta={day.focus ? capitalize(day.focus) : undefined} style={{ height: 200 }} />
+          <PhotoStory cover={coverFor(day)} over={started ? 'Em andamento' : 'Pronto para começar'} title={shortTitle(workoutTitle(day))} style={{ height: 200 }} />
           <MetricRow items={[
             { value: started ? clock(elapsed) : `${workoutMinutes(day)}`, unit: started ? undefined : 'min', label: started ? 'Tempo' : 'Estimado' },
             { value: started ? String(doneCount) : String(allSets.length), unit: started ? `/${allSets.length}` : undefined, label: 'Séries' },
@@ -464,11 +522,9 @@ export default function WorkoutScreen() {
                   {!started && <MoreButton size="sm" onPress={() => exerciseMenu(ex)} />}
                 </View>
                 {selectedId === ex.id && (
-                  <InlineSets exercise={ex} sets={sets} previous={previous[ex.id]} started={started} editing={editing} saving={saving}
-                    onChange={(i, patch) => updateSet(ex, i, patch)} onEdit={setEditing}
-                    onCompleteSet={async () => {
-                      await completeSet(ex);
-                    }}
+                  <InlineSets exercise={ex} sets={sets} previous={previous[ex.id]} started={started} editing={editing} saving={finishing}
+                    onChange={(i, patch) => patchSet(ex, i, patch)} onEdit={setEditing}
+                    onCompleteSet={() => completeSet(ex)}
                     onSaveEdit={() => saveEdit(ex)} />
                 )}
               </View>
@@ -480,8 +536,13 @@ export default function WorkoutScreen() {
 
       <View style={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.three, paddingBottom: insets.bottom + Spacing.three, gap: 10 }}>
         {showRest && <RestCard restLeft={restLeft} restTotal={restTotal} onAdjust={adjustRest} onSkip={skipRest} />}
+        {waiting > 0 && (
+          <Text variant="caption" accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>
+            {waiting === 1 ? '1 série guardada no aparelho.' : `${waiting} séries guardadas no aparelho.`} O envio continua quando a internet voltar.
+          </Text>
+        )}
         {started ? (
-          <Button size="lg" icon={Flag} title="Finalizar treino" onPress={allDone ? finish : confirmFinish} loading={finishing} disabled={finishing} />
+          <Button size="lg" icon={Flag} title="Finalizar treino" onPress={allDone ? finish : doneCount ? confirmFinish : confirmDiscard} loading={finishing} disabled={finishing} />
         ) : (
           <Button size="lg" icon={Play} title="Começar treino" onPress={start} loading={starting} disabled={starting || !!other || !exercises.length} />
         )}
@@ -505,9 +566,7 @@ export default function WorkoutScreen() {
   );
 }
 
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
-/** "Treino concluído" — full-bleed cover, the numbers, then history and done (iPhone "FinishedView"). */
+/** "Treino concluído" — the day's photo, the numbers, then history and done (iPhone "FinishedView"). */
 function WorkoutDone({
   day,
   stats,
@@ -526,17 +585,10 @@ function WorkoutDone({
   return (
     <View style={{ flex: 1, backgroundColor: Colors.surface, paddingBottom: insets.bottom + Spacing.three }}>
       <ScrollView contentContainerStyle={{ paddingBottom: Spacing.six }}>
-        <Hero cover={coverFor(day)} badge="Concluído" live={false} height={340} />
+        <PhotoHero height={440} radius={Radius.lg} cover={coverFor(day)} over="Bom trabalho" title={shortTitle(workoutTitle(day))}
+          meta={streak && streak > 1 ? `Treino concluído. São ${streak} dias seguidos.` : 'Treino concluído'} />
         <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(Motion.message)}
           style={{ paddingHorizontal: Spacing.five, marginTop: Spacing.six, gap: Spacing.five }}>
-          <View style={{ gap: 4 }}>
-            <Eyebrow text="Bom trabalho" />
-            <Text font="display" accessibilityRole="header" style={{ fontSize: 42, lineHeight: 44, fontWeight: '700' }}>
-              {'Treino\nconcluído'}
-            </Text>
-            <Text font="display" color={Colors.volt} style={{ fontSize: 19, lineHeight: 24, fontWeight: '500' }}>{workoutTitle(day)}</Text>
-            {streak ? <Text muted style={{ fontSize: 13, marginTop: 4 }}>São {streak} {streak === 1 ? 'dia seguido' : 'dias seguidos'} de treino.</Text> : null}
-          </View>
           <MetricRow items={[
             { value: String(Math.max(1, Math.round(stats.duration / 60))), unit: 'min', label: 'Tempo' },
             { value: String(stats.calories), unit: 'kcal', label: 'Calorias' },
@@ -552,7 +604,6 @@ function WorkoutDone({
         <Button size="lg" variant="outline" title="Ver histórico" onPress={() => router.replace('/workout/history')} />
         <Button size="lg" variant="soft" title="Concluir" onPress={() => router.dismissTo('/')} />
       </View>
-      <Confetti />
     </View>
   );
 }

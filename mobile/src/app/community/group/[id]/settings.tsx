@@ -4,7 +4,7 @@ import { GroupPhotoPicker } from '@/components/group-photo';
 import { router, useLocalSearchParams } from 'expo-router';
 import { shareMessage } from '@/lib/share';
 import { openProfile } from '@/components/community';
-import { LogOut, MoreHorizontal, Pencil, RefreshCw, Share2, ShieldCheck, Trash2, Trophy, Users } from 'lucide-react-native';
+import { LogOut, MoreHorizontal, Pencil, RefreshCw, Share2, ShieldCheck, Trash2, Flag, Users } from 'lucide-react-native';
 import { BackBar, Group, GroupRow, MediaRow, SCREEN_COLUMN } from '@/components/grouped';
 import { Avatar, Button, Dialog, IconButton, Input, Page, PageSkeleton, QueryError, Row, type DialogHandle, LargeTitle } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -39,8 +39,8 @@ export default function GroupSettingsScreen() {
       <GroupRow icon={RefreshCw} title="Trocar código de convite" caption="O código antigo deixa de funcionar" onPress={rotate.isPending ? undefined : () => confirm('Invalidar o convite antigo?', () => rotate.mutate(undefined, { onError: error }))} />
     </Group>
     <Group title="Atalhos">
-      <GroupRow icon={Users} title="Membros e ranking" onPress={() => router.push(`/community/group/${id}/members`)} />
-      <GroupRow icon={Trophy} title="Desafios do clube" onPress={() => router.push(`/community/group/${id}/challenges`)} />
+      <GroupRow icon={Users} title="Membros" onPress={() => router.push(`/community/group/${id}/members`)} />
+      <GroupRow icon={Flag} title="Desafios do clube" onPress={() => router.push(`/community/group/${id}/challenges`)} />
     </Group>
     <Group title="Membros">
       {g.members.filter(m => !m.blocked).map(m => <MediaRow key={m.user.id}

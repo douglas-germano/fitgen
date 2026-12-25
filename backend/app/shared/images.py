@@ -33,10 +33,8 @@ def _crop_box(width, height, ratio):
     return 0, top, width, top + new_h
 
 
-def feed_photo(data, ratio):
-    """Return JPEG bytes for a feed photo in `ratio` ('4:5' or '9:16')."""
-    if ratio not in RATIOS:
-        raise ImageError('Formato de foto inválido.')
+def _load(data):
+    """The photo upright, in RGB, or ImageError with a message for the person."""
     try:
         image = Image.open(io.BytesIO(data))
         if image.width * image.height > MAX_PIXELS:
@@ -52,42 +50,38 @@ def feed_photo(data, ratio):
         rgba = image.convert('RGBA')
         flat = Image.new('RGB', rgba.size, (255, 255, 255))
         flat.paste(rgba, mask=rgba.getchannel('A'))
-        image = flat
-    else:
-        image = image.convert('RGB')
+        return flat
+    return image.convert('RGB')
 
-    image = image.crop(_crop_box(image.width, image.height, ratio))
-    if image.width > MAX_WIDTH:
-        rw, rh = RATIOS[ratio]
-        image = image.resize((MAX_WIDTH, round(MAX_WIDTH * rh / rw)), Image.LANCZOS)
 
+def _jpeg(image):
     out = io.BytesIO()
     # No exif/icc passed: the output carries no metadata.
     image.save(out, 'JPEG', quality=JPEG_QUALITY, optimize=True, progressive=True)
     return out.getvalue()
 
 
+def feed_photo(data, ratio):
+    """Return JPEG bytes for a feed photo in `ratio` ('4:5' or '9:16')."""
+    if ratio not in RATIOS:
+        raise ImageError('Formato de foto inválido.')
+    image = _load(data)
+    image = image.crop(_crop_box(image.width, image.height, ratio))
+    if image.width > MAX_WIDTH:
+        rw, rh = RATIOS[ratio]
+        image = image.resize((MAX_WIDTH, round(MAX_WIDTH * rh / rw)), Image.LANCZOS)
+    return _jpeg(image)
+
+
 def chat_photo(data, max_side=1280):
     """JPEG bytes for a chat photo: original aspect, longest side ≤ max_side, no metadata.
     Returns (bytes, width, height)."""
-    try:
-        image = Image.open(io.BytesIO(data))
-        if image.width * image.height > MAX_PIXELS:
-            raise ImageError('A foto tem resolução alta demais.')
-        image.load()
-    except ImageError:
-        raise
-    except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError) as exc:
-        raise ImageError('Não foi possível ler a foto. Tente outra imagem.') from exc
-    image = ImageOps.exif_transpose(image)
-    if image.mode in ('RGBA', 'LA') or (image.mode == 'P' and 'transparency' in image.info):
-        rgba = image.convert('RGBA')
-        flat = Image.new('RGB', rgba.size, (255, 255, 255))
-        flat.paste(rgba, mask=rgba.getchannel('A'))
-        image = flat
-    else:
-        image = image.convert('RGB')
+    image = _load(data)
     image.thumbnail((max_side, max_side), Image.LANCZOS)
-    out = io.BytesIO()
-    image.save(out, 'JPEG', quality=JPEG_QUALITY, optimize=True, progressive=True)
-    return out.getvalue(), image.width, image.height
+    return _jpeg(image), image.width, image.height
+
+
+def square_photo(data, side=640):
+    """JPEG bytes for a profile or club photo: centred square, at most `side` px, no metadata (GPS included)."""
+    image = _load(data)
+    return _jpeg(ImageOps.fit(image, (min(side, *image.size),) * 2, Image.LANCZOS))

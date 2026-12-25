@@ -1,23 +1,70 @@
-import { Shield } from 'lucide-react-native';
+import { View } from 'react-native';
 
-import { BadgeIcon, Card, Page, Text, TopBar, LargeTitle } from '@/components/ui';
+import { SCREEN_COLUMN } from '@/components/grouped';
+import { LargeTitle, Page, Text, TopBar } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 
-// Content carried over from frontend/src/app/privacidade/page.tsx.
-const SECTIONS = [
-  ['1. Introdução', 'Bem-vindo ao FitGen. Sua privacidade é nossa prioridade. Esta política descreve como coletamos, usamos e protegemos suas informações pessoais ao utilizar nosso aplicativo de fitness e nutrição.'],
-  ['2. Dados que coletamos', 'O FitGen pode coletar os seguintes tipos de dados para fornecer uma experiência personalizada:\n\nInformações de identificação: nome, email e foto de perfil (via login social).\n\nDados de saúde e físicos: idade, peso, altura, nível de atividade física e objetivos de fitness.\n\nDados de uso: registro de exercícios, consumo de água e refeições.'],
-  ['3. Como usamos seus dados', 'Utilizamos suas informações exclusivamente para:\n\nGerar planos de treino e dieta personalizados através de nossa IA.\n\nMonitorar seu progresso e fornecer insights detalhados.\n\nMelhorar a funcionalidade e segurança do aplicativo.\n\nO FitGen não vende seus dados pessoais para terceiros.'],
-  ['4. Segurança', 'Implementamos medidas de segurança técnicas e organizacionais robustas para proteger seus dados contra acesso não autorizado, alteração ou destruição.'],
-  ['Apple Saúde', 'Conectar o Saúde permite escolher os dados que o FitGen pode ler e gravar. Ao conectar o Saúde, treinos e pesos dos últimos 90 dias são enviados para sua conta FitGen com suas datas e origens. A atualização é automática ao abrir ou voltar ao app e a cada minuto enquanto ele estiver aberto. Os passos do resumo são consultados no aparelho. Você pode interromper novas importações desconectando o Saúde no Perfil; os registros já importados permanecem salvos. Excluir um registro no Saúde não exclui sua cópia no FitGen. A importação não publica dados no feed social nem faz chamadas à IA. O peso importado pode atualizar o peso atual do seu perfil.'],
-  ['Atividades ao ar livre', 'Ao iniciar uma corrida, caminhada ou pedal, o FitGen usa sua localização precisa para calcular a distância e registrar o trajeto. Com sua permissão, a coleta continua quando a tela está bloqueada. Sessões concluídas são armazenadas no seu histórico privado. O trajeto não é publicado no feed nem enviado à IA.'],
-  ['5. Contato', 'Se você tiver dúvidas sobre esta política ou sobre seus dados, entre em contato conosco através do email: suporte@fitgen.com.'],
+// Same text as frontend/src/app/privacidade/page.tsx: change both together.
+const SECTIONS: [title: string, paragraphs: string[]][] = [
+  ["Quem cuida dos seus dados", [
+    "O FitGen (fitgen.pro) é o responsável pelos dados tratados no app e no site. Para qualquer assunto de privacidade, escreva para suporte@fitgen.pro.",
+  ]],
+  ["O que guardamos", [
+    "Conta: nome, email, foto e, se você usar, a identificação do login com Google ou Apple. A senha fica guardada só em forma cifrada.",
+    "Corpo e saúde: idade ou data de nascimento, sexo, altura, peso, medidas, lesões e limitações, restrições alimentares, objetivo e o que você contar no cadastro sobre sono e estresse.",
+    "Rotina: treinos, séries e cargas, atividades ao ar livre, sessões de yoga, pilates e meditação, refeições, água, cardápios e fotos de progresso.",
+    "Conversas e comunidade: o que você escreve para o Otto, publicações, comentários, mensagens, clubes e amizades.",
+    "Pagamento: plano, datas e situação da assinatura. Os dados do cartão ficam com a loja ou com a Stripe e nunca passam por nós.",
+    "Aparelho e uso: modelo, versão do app, fuso horário, endereço de internet, telas abertas e erros.",
+  ]],
+  ["Para que usamos", [
+    "Para montar seus treinos e cardápios, responder no Otto, mostrar seu progresso, enviar os lembretes que você ligar, manter a comunidade segura, cuidar da assinatura e corrigir falhas.",
+    "Dados de saúde são usados apenas para fazer o app funcionar para você, com o seu consentimento ao informá-los. Não vendemos dados e não os usamos para anúncios.",
+  ]],
+  ["Inteligência artificial", [
+    "Treinos, cardápios, estimativas de refeição e respostas do Otto são criados com modelos de inteligência artificial de terceiros. Enviamos a eles o necessário para a resposta: por exemplo seu nome, objetivo, medidas, limitações, registros recentes, o que você escreveu e a foto da refeição. Seu email não é enviado.",
+    "Textos e fotos publicados na comunidade podem passar por uma verificação automática antes de aparecer.",
+  ]],
+  ["Localização", [
+    "Ao gravar uma corrida, caminhada ou pedal, o app usa sua localização precisa para medir a distância e desenhar o trajeto. Com sua permissão, isso continua com a tela bloqueada. O trajeto fica só no seu histórico: não vai para a comunidade nem para a inteligência artificial.",
+  ]],
+  ["Apple Saúde e Conexão Saúde", [
+    "A conexão é opcional. Você escolhe o que o FitGen pode ler e gravar. Treinos e pesos dos últimos 90 dias são copiados para a sua conta e atualizados enquanto o app estiver em uso. Desconectar interrompe novas cópias; o que já foi importado continua no FitGen até você apagar. Esses dados nunca são usados para publicidade.",
+  ]],
+  ["Com quem dividimos", [
+    "Só com empresas que fazem o serviço funcionar: hospedagem e armazenamento (Railway e Cloudflare), inteligência artificial (OpenRouter e os modelos usados por ela), pagamentos (Stripe, Google, Apple e RevenueCat), envio de email (Brevo), notificações (Google e Apple), registro de erros (Sentry) e medição de uso (PostHog).",
+    "Algumas ficam fora do Brasil. Também podemos entregar dados quando a lei obrigar.",
+  ]],
+  ["O que os outros veem", [
+    "Na comunidade, as pessoas veem seu nome, sua foto e o que você publicar. Em Privacidade da comunidade você decide quem vê seu perfil e o que é publicado sozinho. Suas medidas, refeições, fotos de progresso e conversas com o Otto não aparecem para ninguém.",
+  ]],
+  ["Por quanto tempo", [
+    "Guardamos os dados enquanto a conta existir. Quando você a exclui, eles são apagados na hora do sistema. Cópias de segurança e registros que a lei manda guardar, como os de pagamento, saem depois do prazo de cada um.",
+  ]],
+  ["Seus direitos", [
+    "Pela Lei Geral de Proteção de Dados, você pode pedir acesso, correção, cópia ou exclusão dos seus dados, retirar o consentimento e saber com quem foram divididos. Boa parte disso está no próprio app, em Conta. Para o restante, escreva para suporte@fitgen.pro.",
+  ]],
+  ["Segurança e idade mínima", [
+    "Usamos conexão cifrada, acesso restrito e sessões que podem ser encerradas. Nenhum sistema é infalível: se algo afetar seus dados, avisaremos você. O FitGen é para pessoas a partir de 16 anos.",
+  ]],
+  ["Mudanças", [
+    "Se esta política mudar de forma importante, avisaremos no app ou por email.",
+  ]],
 ];
 
 export default function PrivacyScreen() {
-  return <Page topBar={<TopBar title="Privacidade" back />}>
-    <BadgeIcon icon={Shield} size={48} />
-    <LargeTitle title="Política de Privacidade" />
-    <Text variant="caption">Última atualização da política: 09 de janeiro de 2025</Text>
-    {SECTIONS.map(([title, content]) => <Card key={title}><Text variant="titleMd">{title}</Text><Text muted selectable>{content}</Text></Card>)}
-  </Page>;
+  return (
+    <Page topBar={<TopBar back />} contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.six }}>
+      <View style={{ gap: Spacing.two }}>
+        <LargeTitle title="Política de privacidade" />
+        <Text variant="caption">Atualizado em 25 de dezembro de 2026</Text>
+      </View>
+      {SECTIONS.map(([title, paragraphs]) => (
+        <View key={title} style={{ gap: Spacing.three }}>
+          <Text font="display" accessibilityRole="header" style={{ fontSize: 20, lineHeight: 26 }}>{title}</Text>
+          {paragraphs.map((text) => <Text key={text} muted selectable style={{ fontSize: 15, lineHeight: 23 }}>{text}</Text>)}
+        </View>
+      ))}
+    </Page>
+  );
 }

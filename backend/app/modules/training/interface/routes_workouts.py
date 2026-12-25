@@ -4,8 +4,9 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from app.shared.extensions import db
 from app.shared.user_timezone import today_for
 from app.shared.utils.timezone import iso_utc, now_cuiaba
-from app.modules.identity.domain.models import User
+from app.modules.identity.domain.models import User, UserProfile
 from app.modules.training.application.exercise_animations import exercise_animation_url
+from app.modules.training.application.practices import WEEK, practices_for_week
 from app.modules.training.domain.exercise_library import ExerciseLibrary
 from app.modules.training.domain.models import WorkoutPlan, WorkoutDay, Exercise, ExerciseLog, WorkoutSession
 from sqlalchemy.orm import joinedload
@@ -114,14 +115,15 @@ def rename_plan(plan_id):
 @jwt_required()
 def edit_exercise(exercise_id):
     user_id = uuid.UUID(get_jwt_identity())
-    exercise = Exercise.query.filter_by(id=exercise_id, user_id=user_id).first()
+    exercise = Exercise.query.filter_by(id=exercise_id, user_id=user_id, removed_at=None).first()
     if not exercise:
         return jsonify({'msg': 'Exercício não encontrado.'}), 404
     if request.method == 'DELETE':
         # Keep completed session logs attached to their original exercise.
         if ExerciseLog.query.filter_by(exercise_id=exercise_id).first():
-            return jsonify({'msg': 'Este exercício já tem séries registradas. Edite-o ou gere um novo plano para preservar seu histórico.'}), 409
-        db.session.delete(exercise)
+            exercise.removed_at = now_cuiaba()
+        else:
+            db.session.delete(exercise)
     else:
         try:
             fields = exercise_fields(request.get_json(silent=True))
@@ -212,6 +214,7 @@ def get_workout_details(plan_id):
     if not plan:
         return jsonify({"msg": "Plan not found"}), 404
         
+    profile = UserProfile.query.filter_by(user_id=user_id).first()
     days_data = []
     for day in plan.days:
         exercises_data = []
@@ -245,7 +248,8 @@ def get_workout_details(plan_id):
         "description": plan.description,
         "is_active": plan.is_active,
         "created_at": iso_utc(plan.created_at),
-        "days": days_data
+        "days": days_data,
+        "practices": practices_for_week(profile.onboarding_answers if profile else None, [day.day_of_week for day in plan.days])
     }), 200
 
 @workouts_bp.route('', methods=['POST'])
@@ -268,6 +272,9 @@ def create_workout():
               type: string
             description:
               type: string
+            days:
+              type: array
+              description: "[{name, day_of_week}] - the week's workouts, still without exercises"
     responses:
       201:
         description: Plan created
@@ -275,23 +282,25 @@ def create_workout():
         description: Invalid data
     """
     user_id = uuid.UUID(get_jwt_identity())
-    data = request.get_json()
-    
-    if not data or not data.get('name'):
-        return jsonify({"msg": "Name is required"}), 400
-        
-    new_plan = WorkoutPlan(
-        user_id=user_id,
-        name=data['name'],
-        description=data.get('description', ''),
-        generated_by_ai=False,
-        is_active=False
-    )
-    
-    db.session.add(new_plan)
+    data = request.get_json(silent=True)
+    try:
+        name = workout_name(data)
+        days = data.get('days', [])
+        if not isinstance(days, list) or len(days) > 7:
+            raise ValueError('Use de 1 a 7 treinos por semana.')
+        days = [(workout_name(day), day.get('day_of_week')) for day in days]
+        if any(weekday is not None and weekday not in WEEK for _, weekday in days):
+            raise ValueError('Revise os dias da semana.')
+    except ValueError as error:
+        return jsonify({'msg': str(error)}), 400
+
+    plan = WorkoutPlan(user_id=user_id, name=name, description=str(data.get('description') or '')[:1000],
+                       generated_by_ai=False, is_active=False)
+    for order, (day_name, weekday) in enumerate(days, 1):
+        plan.days.append(WorkoutDay(user_id=user_id, name=day_name, day_of_week=weekday, order=order, muscle_groups=[]))
+    db.session.add(plan)
     db.session.commit()
-    
-    return jsonify({"msg": "Plan created", "id": new_plan.id}), 201
+    return jsonify({"msg": "Plan created", "id": plan.id, "days": [str(day.id) for day in plan.days]}), 201
 
 @workouts_bp.route('/<uuid:plan_id>/activate', methods=['PUT'])
 @jwt_required()

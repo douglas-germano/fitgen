@@ -3,14 +3,14 @@ import { QueryError, Button, Dialog, Input, Page, PageSkeleton, ProgressBar, Row
 import { Eyebrow, Panel, QuickCard, Ring, Section } from '@/components/cinematic';
 import { useColors } from '@/providers/theme';
 import * as Haptics from 'expo-haptics';
-import { CupSoda, Droplet, Droplets, GlassWater, Plus, Target } from 'lucide-react-native';
+import { CupSoda, Droplet, Droplets, GlassWater, Plus, Target, Undo2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { WeekChart } from '@/components/charts';
 import { Group, GroupRow, SCREEN_COLUMN } from '@/components/grouped';
 import { Spacing } from '@/constants/theme';
-import { useHydration, useHydrationHistory, useLogWater, useSetWaterGoal } from '@/hooks/queries';
+import { useHydration, useHydrationHistory, useLogWater, useSetWaterGoal, useUndoWater } from '@/hooks/queries';
 import { errorMessage } from '@/lib/api';
 import { decimal } from '@/lib/forms';
 import { formatLiters, WEEKDAY_SHORT } from '@/lib/workout';
@@ -20,6 +20,7 @@ export default function HydrationScreen() {
   const daily = useHydration();
   const history = useHydrationHistory();
   const logWater = useLogWater();
+  const undo = useUndoWater();
   const [goalOpen, setGoalOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
 
@@ -28,7 +29,7 @@ export default function HydrationScreen() {
   if (daily.error) return <QueryError title="Hidratação" back error={daily.error} onRetry={daily.refetch} />;
 
   const total = daily.data?.total_intake_ml ?? 0;
-  const goal = daily.data?.daily_goal_ml ?? 2000;
+  const goal = daily.data?.daily_goal_ml ?? 2500;
   const percentage = Math.min(Math.round(daily.data?.percentage ?? (total / goal) * 100), 100);
 
   /** Resolves to true when the amount was saved. */
@@ -101,6 +102,10 @@ export default function HydrationScreen() {
       </Section>
 
       <Group>
+        {total > 0 && (
+          <GroupRow icon={Undo2} title="Desfazer último registro" onPress={undo.isPending ? undefined
+            : () => undo.mutate(undefined, { onError: (e) => AppAlert.alert('Não foi possível desfazer.', errorMessage(e)) })} />
+        )}
         <GroupRow icon={Target} title="Meta diária" value={formatLiters(goal)} onPress={() => setGoalOpen(true)} />
       </Group>
 

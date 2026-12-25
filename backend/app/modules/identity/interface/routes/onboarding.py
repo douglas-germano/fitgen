@@ -124,8 +124,8 @@ def save_onboarding_data():
             notes="Initial onboarding measurement"
         )
         db.session.add(new_metric)
-    except Exception as e:
-        print(f"Error saving initial metric: {e}")
+    except Exception:  # noqa: BLE001
+        current_app.logger.exception('could not save the first weight')
 
     db.session.commit()
     
@@ -315,12 +315,13 @@ def get_status():
 @jwt_required()
 def complete_conversation():
     from sqlalchemy.exc import SQLAlchemyError
-    from app.modules.identity.application.onboarding import validate_answers
+    from app.modules.identity.application.onboarding import NUTRITION_SOURCES, keep_previous, validate_answers
     from app.modules.nutrition.domain.diet import DietPreference
     data = request.get_json(silent=True)
+    sent = data.get('answers') if isinstance(data, dict) else None
+    today = today_for(get_jwt_identity())
     try:
-        answers, fields, nutrition = validate_answers(
-            data.get('answers') if isinstance(data, dict) else None, today=today_for(get_jwt_identity()))
+        answers, fields, nutrition = validate_answers(sent, today=today)
     except ValueError as error:
         return jsonify({'msg': str(error)}), 400
     user_id = uuid.UUID(get_jwt_identity())
@@ -333,6 +334,13 @@ def complete_conversation():
         if not profile:
             profile = UserProfile(user_id=user_id)
             db.session.add(profile)
+        # Answering again never erases what this version of the sign-up did not ask.
+        kept = keep_previous(sent, getattr(profile, 'onboarding_answers', None))
+        if kept != sent:
+            try:
+                answers, fields, nutrition = validate_answers(kept, today=today)
+            except ValueError:
+                pass  # an old answer no longer accepted: go with what was sent now
         for key, value in fields.items():
             setattr(profile, key, value)
         profile.onboarding_answers = answers
@@ -340,7 +348,10 @@ def complete_conversation():
         profile.bmr = calculate_bmr(fields['current_weight_kg'], fields['height_cm'], fields['age'], fields['gender'])
         profile.tdee = calculate_tdee(profile.bmr, fields['activity_level'])
         pref = DietPreference.query.filter_by(user_id=user_id).first()
-        if not pref:
+        if pref:
+            # The food preferences have their own screen; only what was asked here replaces them.
+            nutrition = {key: value for key, value in nutrition.items() if any(k in sent for k in NUTRITION_SOURCES[key])}
+        else:
             pref = DietPreference(user_id=user_id)
             db.session.add(pref)
         for key, value in nutrition.items():

@@ -1,12 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { BadgeCheck, CheckCircle2, Lock } from 'lucide-react-native';
+import { Check } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, View } from 'react-native';
 import type { CustomerInfo, PurchasesPackage } from 'react-native-purchases';
 
-import { Badge, Button, LinkText, Page, Row, Text, LargeTitle } from '@/components/ui';
-import { Eyebrow, Hero, Panel, Section } from '@/components/cinematic';
+import { Badge, Button, LinkText, Page, Row, Text } from '@/components/ui';
+import { Panel, Section } from '@/components/cinematic';
+import { PhotoHero } from '@/components/editorial';
 import { BackBar } from '@/components/grouped';
 import { Radius, Spacing } from '@/constants/theme';
 import { captureError, track } from '@/lib/analytics';
@@ -28,7 +29,7 @@ import { useColors } from '@/providers/theme';
 import type { Profile } from '@/types/api';
 
 export const BENEFITS = [
-  'O Otto, a qualquer hora, para ajustar o seu plano',
+  'O Otto sempre por perto para ajustar o seu plano',
   'Cardápio da semana com receitas e lista de compras',
   'Refeição registrada pela foto ou pela descrição',
   'Um plano novo a cada fase sua',
@@ -41,7 +42,10 @@ export const MANAGE_URL = IS_ANDROID
 const APPLE_EULA = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
 const STORE_ACCOUNT = IS_ANDROID ? 'conta Google Play' : 'conta da Apple';
 const CANCEL_PATH = IS_ANDROID ? 'Play Store › Pagamentos e assinaturas › Assinaturas' : 'Ajustes › Apple ID › Assinaturas';
-const SUPPORT_MAIL = 'mailto:suporte@fitgen.com';
+/** The site sells to whoever uses the app in the browser; inside the store apps only the store may sell. */
+export const SITE_CHECKOUT = Platform.OS === 'web' ? `${WEB_URL}/assinar` : null;
+export const openSiteCheckout = () => { if (SITE_CHECKOUT) void Linking.openURL(SITE_CHECKOUT); };
+const SUPPORT_MAIL = 'mailto:suporte@fitgen.pro';
 
 /** Free-trial length in days, when the package has a free introductory offer. */
 export function trialDays(pkg: PurchasesPackage): number | null {
@@ -216,11 +220,17 @@ export function PurchaseFinePrint({ flow, external = false }: { flow: PurchaseFl
         </>
       )}
       <Row style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
-        <LinkText title="Política de Privacidade" onPress={() => (external ? Linking.openURL(`${WEB_URL}/privacidade`) : router.push('/privacy'))} />
-        {!IS_ANDROID && (
+        <LinkText title="Privacidade" onPress={() => (external ? Linking.openURL(`${WEB_URL}/privacidade`) : router.push('/privacy'))} />
+        {Platform.OS !== 'ios' && (
           <>
             <Text variant="caption">·</Text>
-            <LinkText title="Termos de Uso (Apple)" onPress={() => Linking.openURL(APPLE_EULA)} />
+            <LinkText title="Termos de uso" onPress={() => Linking.openURL(`${WEB_URL}/termos`)} />
+          </>
+        )}
+        {Platform.OS === 'ios' && (
+          <>
+            <Text variant="caption">·</Text>
+            <LinkText title="Termos de uso" onPress={() => Linking.openURL(APPLE_EULA)} />
           </>
         )}
       </Row>
@@ -250,21 +260,17 @@ export function PaywallView({ gate = false }: { gate?: boolean }) {
 
   return (
     <Page topBar={gate ? undefined : <BackBar />}
-      hero={<Hero cover="peito" icon={gate ? Lock : BadgeCheck} badge={plan.premium && !gate ? 'Ativo' : 'Premium'} live={plan.premium && !gate} height={300} />}>
-      <View style={{ gap: Spacing.two }}>
-        <Eyebrow text="Treino · Dieta · IA" />
-        <LargeTitle title={gate ? 'Assine para continuar' : 'FitGen Premium'} />
-        <Text style={{ fontSize: 14, lineHeight: 21 }} color={Colors.inkBody}>
-          {gate
-            ? 'Seu acesso ao FitGen precisa de uma assinatura ativa. Comece com 7 dias grátis e cancele quando quiser.'
-            : 'Registrar treinos, refeições, água e medidas é grátis. O Premium libera toda a inteligência artificial do FitGen.'}
-        </Text>
-      </View>
+      hero={<PhotoHero height={420} cover="yoga" radius={Radius.lg} over="Movimento, comida e calma" title={gate ? 'Assine para continuar' : 'FitGen Premium'} />}>
+      <Text color={Colors.inkBody} style={{ fontSize: 16, lineHeight: 24 }}>
+        {gate
+          ? 'Seu acesso ao FitGen precisa de uma assinatura ativa. Comece com 7 dias grátis e cancele quando quiser.'
+          : 'Registrar treinos, sessões, refeições, água e medidas é grátis. O Premium traz o Otto e os planos feitos para você.'}
+      </Text>
 
       <Panel>
         {BENEFITS.map((benefit) => (
           <Row key={benefit} style={{ alignItems: 'flex-start', gap: Spacing.three }}>
-            <CheckCircle2 size={20} color={Colors.volt} />
+            <Check size={20} strokeWidth={1.4} color={Colors.volt} />
             <Text style={{ flex: 1 }}>{benefit}</Text>
           </Row>
         ))}
@@ -286,7 +292,9 @@ export function PaywallView({ gate = false }: { gate?: boolean }) {
         </Section>
       )}
 
-      {serverPremium ? null : !purchasesEnabled ? (
+      {serverPremium ? null : SITE_CHECKOUT && !gate ? (
+        <Button size="lg" title="Começar 7 dias grátis" onPress={openSiteCheckout} />
+      ) : !purchasesEnabled ? (
         <Panel>
           <Text muted>
             {gate

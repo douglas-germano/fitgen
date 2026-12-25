@@ -7,9 +7,9 @@ import { errorMessage } from '@/lib/api';
 import { AppAlert } from '@/lib/feedback';
 import type { CommunitySettings } from '@/types/api';
 const fields: { key: keyof CommunitySettings; title: string; caption: string }[] = [
-  { key: 'share_workouts', title: 'Treinos concluídos', caption: 'Publicar treinos na sua turma e incluir no ranking.' },
+  { key: 'share_workouts', title: 'Treinos concluídos', caption: 'Publicar treinos na sua turma e somar na semana do clube.' },
   { key: 'share_achievements', title: 'Conquistas', caption: 'Publicar novas conquistas.' },
-  { key: 'share_streaks', title: 'Sequências', caption: 'Publicar marcos de dias seguidos e dias ativos no ranking.' },
+  { key: 'share_streaks', title: 'Sequências', caption: 'Publicar marcos de dias seguidos e mostrar seus dias ativos no clube.' },
   { key: 'share_challenges', title: 'Desafios concluídos', caption: 'Publicar quando você completar um desafio.' },
   { key: 'share_hydration', title: 'Meta de água', caption: 'Compartilhar quando bater sua meta de água.' },
   { key: 'discoverable', title: 'Aparecer na busca', caption: 'Permitir que outras pessoas encontrem seu perfil pelo nome.' },

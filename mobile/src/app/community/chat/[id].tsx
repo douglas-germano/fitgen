@@ -46,7 +46,7 @@ function MessagePhoto({ message, onOpen }: { message: DirectMessage; onOpen: (ur
   const uri = message.local_image ?? imageUri(remote.data);
   return <Pressable onPress={() => uri && onOpen(uri)} disabled={!uri} accessibilityRole="imagebutton" accessibilityLabel="Foto. Toque para ampliar">
     {uri
-      ? <Image source={{ uri }} contentFit="cover" style={{ width: 220, height: 260, borderRadius: Radius.md, backgroundColor: Colors.surfaceChip }} />
+      ? <Image source={message.local_image ? { uri } : { uri, cacheKey: `message-${message.id}` }} contentFit="cover" style={{ width: 220, height: 260, borderRadius: Radius.md, backgroundColor: Colors.surfaceChip }} />
       : <View style={{ width: 220, height: 260, borderRadius: Radius.md, backgroundColor: Colors.surfaceChip, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={Colors.inkMuted} /></View>}
   </Pressable>;
 }
@@ -151,7 +151,7 @@ export default function ChatScreen() {
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={{ fontSize: 16, fontWeight: '700' }} numberOfLines={1}>{title}</Text>
             {t && <Text muted style={{ fontSize: 12 }} numberOfLines={1}>
-              {isGroup ? `Chat do clube · ${t.group?.member_count ?? 0} ${t.group?.member_count === 1 ? 'pessoa' : 'pessoas'}` : `Nível ${other?.level ?? 1} · ver perfil`}
+              {isGroup ? `Chat do clube · ${t.group?.member_count ?? 0} ${t.group?.member_count === 1 ? 'pessoa' : 'pessoas'}` : 'Ver perfil'}
             </Text>}
           </View>
         </Pressable>
@@ -276,7 +276,7 @@ export default function ChatScreen() {
       </Modal>
 
       {t && <ActionMenu visible={menuOpen} title={title} onClose={() => setMenuOpen(false)} items={isGroup ? [
-        { key: 'club', icon: Users, title: 'Abrir clube', caption: 'Membros, ranking e desafios', onPress: () => t.group && router.push(`/community/group/${t.group.id}`) },
+        { key: 'club', icon: Users, title: 'Abrir clube', caption: 'Membros, semana e desafios', onPress: () => t.group && router.push(`/community/group/${t.group.id}`) },
       ] : [
         { key: 'profile', icon: UserRound, title: 'Ver perfil', onPress: () => other && openProfile(other.id) },
         { key: 'report', icon: Flag, title: 'Denunciar perfil', caption: 'Avise a equipe sobre assédio ou conteúdo impróprio', onPress: () => other && report.mutate({ target_type: 'user', target_id: other.id }, { onSuccess: () => AppAlert.alert('Denúncia enviada'), onError: error }) },

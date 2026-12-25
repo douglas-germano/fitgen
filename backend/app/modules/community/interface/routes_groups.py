@@ -7,14 +7,16 @@ from flask_jwt_extended import jwt_required
 from sqlalchemy.exc import IntegrityError
 
 from app.shared import storage
+from app.shared.images import ImageError, square_photo
 from app.shared.extensions import db, limiter
 from app.shared.user_timezone import today_for
 from app.shared.utils.timezone import now_cuiaba
 from app.modules.community.application import graph, metrics, moderation, official, serializers
+from app.modules.community.application.club_files import club_files
 from app.modules.community.application.group_summary import summary as group_summary
 from app.modules.community.application.notify import notify
 from app.modules.community.application.publisher import publish
-from app.modules.community.domain.models import Challenge, CommunityGroup, GroupMember, new_code
+from app.modules.community.domain.models import Challenge, ChallengeParticipant, CommunityGroup, GroupMember, new_code
 from app.modules.community.interface.common import body, clean_text, fail, me
 from app.modules.identity.domain.models import User
 from app.shared.subscription_access import is_premium
@@ -34,7 +36,12 @@ def _photo_data():
     if error:
         return None, None, error
     ok, reason = moderation.check_image(data, f'image/{"jpeg" if ext == "jpg" else ext}')
-    return (data, ext, None) if ok else (None, None, reason)
+    if not ok:
+        return None, None, reason
+    try:
+        return square_photo(data), 'jpg', None  # also drops the GPS position phones write inside photos
+    except ImageError as exc:
+        return None, None, str(exc)
 
 
 def _write_photo(group_id, data, ext):
@@ -43,6 +50,18 @@ def _write_photo(group_id, data, ext):
 
 def _remove_photo(path):
     storage.remove('groups', path)
+
+
+def _remove_files(files):
+    for kind, value in files:
+        storage.remove(kind, value)
+
+
+def _leave_challenges(group_id, user_id):
+    """Whoever leaves the club also leaves its challenges."""
+    ids = db.session.query(Challenge.id).filter(Challenge.group_id == group_id)
+    ChallengeParticipant.query.filter(ChallengeParticipant.user_id == user_id,
+                                      ChallengeParticipant.challenge_id.in_(ids)).delete(synchronize_session=False)
 
 
 def _public_group(group_id, uid):
@@ -300,10 +319,10 @@ def delete_group(group_id):
     group, error = _my_group(group_id, uid, admin=True)
     if error:
         return error
-    old_photo = group.profile_picture
+    files = club_files(group)
     db.session.delete(group)
     db.session.commit()
-    _remove_photo(old_photo)
+    _remove_files(files)
     return jsonify({'msg': 'Grupo excluído.'}), 200
 
 
@@ -330,7 +349,7 @@ def leave_group(group_id):
         return error
     mine = next(m for m in group.members if m.user_id == uid)
     others = sorted((m for m in group.members if m.user_id != uid), key=lambda m: m.joined_at)
-    old_photo = group.profile_picture if not others else None
+    files = club_files(group) if not others else []
     if not others:
         db.session.delete(group)
     else:
@@ -338,8 +357,9 @@ def leave_group(group_id):
             others[0].role = 'admin'
             group.owner_id = others[0].user_id
         group.members.remove(mine)
+        _leave_challenges(group.id, uid)
     db.session.commit()
-    _remove_photo(old_photo)
+    _remove_files(files)
     return jsonify({'msg': 'Você saiu do grupo.'}), 200
 
 
@@ -355,6 +375,7 @@ def remove_member(group_id, user_id):
     if not member or target == uid:
         return fail('Membro não encontrado.', 404)
     group.members.remove(member)
+    _leave_challenges(group.id, target)
     db.session.commit()
     return jsonify({'msg': 'Membro removido.'}), 200
 

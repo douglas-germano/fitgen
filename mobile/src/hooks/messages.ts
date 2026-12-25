@@ -17,11 +17,11 @@ export const threadKey = (id: string | undefined) => ['dm', 'thread', id] as con
 
 /** Inbox: direct and club conversations, newest first. */
 export const useThreads = () =>
-  useQuery({ queryKey: threadsKey, queryFn: () => api<DirectThread[]>(`${M}/threads`), staleTime: 0, refetchInterval: 15_000 });
+  useQuery({ queryKey: threadsKey, queryFn: () => api<DirectThread[]>(`${M}/threads`), staleTime: 0, refetchInterval: 30_000 });
 
 /** Conversations with unread messages (badge on the Comunidade button). */
 export const useUnreadMessages = () =>
-  useQuery({ queryKey: unreadKey, queryFn: () => api<{ threads: number }>(`${M}/unread`), refetchInterval: 20_000, select: (d) => d.threads });
+  useQuery({ queryKey: unreadKey, queryFn: () => api<{ threads: number }>(`${M}/unread`), refetchInterval: 60_000, select: (d) => d.threads });
 
 export const useThread = (id: string | undefined) =>
   useQuery({ queryKey: threadKey(id), queryFn: () => api<DirectThread>(`${M}/threads/${id}`), enabled: !!id });

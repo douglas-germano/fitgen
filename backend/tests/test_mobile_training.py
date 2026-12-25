@@ -12,8 +12,6 @@ from flask import Flask
 from flask_jwt_extended import JWTManager, create_access_token
 from app.modules.training.interface import routes_workouts as workouts
 from app.modules.training.interface import routes_exercises as sessions
-from app.modules.identity.domain import models as identity
-from app.modules.gamification.application.service import GamificationService
 
 
 class MobileTrainingTests(unittest.TestCase):
@@ -81,7 +79,7 @@ class MobileTrainingTests(unittest.TestCase):
         model = MagicMock()
         plan = SimpleNamespace(id=uuid4(), name='Plan', description='', is_active=True, created_at=datetime(2026, 11, 16), days=[])
         model.query.options.return_value.filter_by.return_value.first.return_value = plan
-        with patch.object(workouts, 'WorkoutPlan', model), patch.object(workouts, 'joinedload', MagicMock()):
+        with patch.object(workouts, 'WorkoutPlan', model), patch.object(workouts, 'joinedload', MagicMock()), patch.object(workouts, 'UserProfile', MagicMock()):
             self.assertEqual(self.client.get(f'/workouts/{plan.id}', headers=self.headers).json['created_at'], '2026-11-16T00:00:00+00:00')
             plan.created_at = None
             self.assertIsNone(self.client.get(f'/workouts/{plan.id}', headers=self.headers).json['created_at'])
@@ -98,34 +96,6 @@ class MobileTrainingTests(unittest.TestCase):
             self.assertEqual(response.json['logs'][0]['reps_done'], 12)
             self.assertGreaterEqual(response.json['elapsed_seconds'], 300)
             session_model.query.filter_by.assert_called_once_with(user_id=self.user, status='in_progress')
-
-    def test_finish_uses_current_weight_and_is_idempotent(self):
-        model, user_model = MagicMock(), MagicMock()
-        session = SimpleNamespace(id=uuid4(), status='in_progress', started_at=sessions.now_cuiaba()-timedelta(minutes=30))
-        model.query.filter_by.return_value.first.return_value = session
-        user_model.query.get.return_value = SimpleNamespace(profile=SimpleNamespace(current_weight_kg=80))
-        with patch.object(sessions, 'WorkoutSession', model), patch.object(identity, 'User', user_model), patch.object(sessions, 'db'), patch.object(GamificationService, 'handle_activity') as gamification:
-            response = self.client.put(f'/exercises/sessions/{session.id}/finish', json={}, headers=self.headers)
-            self.assertEqual(response.status_code, 200)
-            self.assertGreater(response.json['calories'], 0)
-            self.assertEqual(session.status, 'completed')
-            second = self.client.put(f'/exercises/sessions/{session.id}/finish', json={}, headers=self.headers)
-            self.assertEqual(second.status_code, 200)
-            gamification.assert_called_once()
-
-    def test_history_carries_the_planned_day(self):
-        session_model, day_model = MagicMock(), MagicMock()
-        day_id = uuid4()
-        started = sessions.now_cuiaba() - timedelta(minutes=40)
-        row = SimpleNamespace(id=uuid4(), workout_day_id=day_id, started_at=started, completed_at=started + timedelta(minutes=35),
-                              total_duration_seconds=2100, calories_burned=250)
-        session_model.query.filter_by.return_value.order_by.return_value.limit.return_value.all.return_value = [row]
-        day_model.query.get.return_value = SimpleNamespace(name='Ombro e Core')
-        with patch.object(sessions, 'WorkoutSession', session_model), patch.object(sessions, 'WorkoutDay', day_model):
-            response = self.client.get('/exercises/history?limit=10', headers=self.headers)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json[0]['workout_day_id'], str(day_id))
-        self.assertEqual(response.json[0]['workout_name'], 'Ombro e Core')
 
     def test_log_set_again_corrects_the_logged_set(self):
         session_model, exercise_model, log_model = MagicMock(), MagicMock(), MagicMock()

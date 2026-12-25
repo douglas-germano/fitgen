@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { LogOut, Sparkles, Trophy } from 'lucide-react-native';
+import { LogOut, Sparkles, Flag } from 'lucide-react-native';
 import { View } from 'react-native';
 import { openProfile } from '@/components/community';
 import { GroupAvatar } from '@/components/group-photo';
@@ -14,7 +14,7 @@ export default function GroupMembersScreen() {
   const { id } = useLocalSearchParams<{ id: string }>(); const query = useGroup(id); const leave = useLeaveGroup(); const summary = useGroupSummary(id);
   const { refreshing, refresh } = useCommunityRefresh();
   if (query.isLoading) return <PageSkeleton back />;
-  if (query.error || !query.data) return <QueryError title="Membros e ranking" back error={query.error} onRetry={query.refetch} />;
+  if (query.error || !query.data) return <QueryError title="Membros" back error={query.error} onRetry={query.refetch} />;
   const g = query.data;
   return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={refreshing} onRefresh={refresh}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three }}>
@@ -25,13 +25,10 @@ export default function GroupMembersScreen() {
       </View>
     </View>
     {g.description ? <Text muted>{g.description}</Text> : null}
-    <Group title="Ranking da semana">
-      {!g.my_role && <GroupRow icon={Trophy} title="Entre no clube para ver os membros e o ranking" />}
+    <Group title="A semana de cada um">
+      {!g.my_role && <GroupRow icon={Flag} title="Entre no clube para ver os membros" />}
       {g.members.filter(m => !m.blocked).map(m => <MediaRow key={m.user.id}
-        leading={<View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
-          <Text muted style={{ width: 20, textAlign: 'right', fontVariant: ['tabular-nums'] }}>{m.rank}</Text>
-          <Avatar name={m.user.name} uri={m.user.profile_picture} size={36} />
-        </View>}
+        leading={<Avatar name={m.user.name} uri={m.user.profile_picture} size={40} />}
         title={`${m.user.name}${m.is_me ? ' (você)' : ''}`}
         caption={`${m.workouts} treinos · ${m.active_days} dias ativos · ${m.minutes} min${m.role === 'admin' ? ' · Admin' : ''}`}
         onPress={() => openProfile(m.user.id)} />)}
@@ -43,7 +40,7 @@ export default function GroupMembersScreen() {
     ) : null)}
     {g.my_role && <Group>
       <GroupRow icon={Sparkles} title="Resumo da semana" caption={summary.isFetching ? 'Preparando…' : summary.error ? 'Resumo indisponível agora.' : 'O Otto resume como foi a semana do clube'} onPress={summary.isFetching ? undefined : () => summary.refetch()} />
-      <GroupRow icon={Trophy} title="Desafios do clube" onPress={() => router.push(`/community/group/${id}/challenges`)} />
+      <GroupRow icon={Flag} title="Desafios do clube" onPress={() => router.push(`/community/group/${id}/challenges`)} />
       <GroupRow icon={LogOut} title="Sair do clube" onPress={leave.isPending ? undefined : () => AppAlert.alert('Sair do clube?', undefined, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Sair', style: 'destructive', onPress: () => leave.mutate(id, { onSuccess: () => router.replace('/(tabs)/social'), onError: e => AppAlert.alert('Não foi possível sair', errorMessage(e)) }) }])} />
     </Group>}
   </Page>;

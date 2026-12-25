@@ -1,7 +1,6 @@
-import { AppAlert } from '@/lib/feedback';
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, ShoppingBasket } from 'lucide-react-native';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { Panel } from '@/components/cinematic';
@@ -9,8 +8,8 @@ import { Group, GroupRow, SCREEN_COLUMN } from '@/components/grouped';
 import { Button, Page, PageSkeleton, ProgressBar, QueryError, Row, Text, TopBar, LargeTitle } from '@/components/ui';
 import { useColors } from '@/providers/theme';
 import { useDietPlan } from '@/hooks/queries';
-import { api, errorMessage } from '@/lib/api';
-import type { ShoppingItem } from '@/types/api';
+import { api } from '@/lib/api';
+import type { DietPlan, ShoppingItem } from '@/types/api';
 
 const brl = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -18,29 +17,41 @@ export default function ShoppingListScreen() {
   const query = useDietPlan();
   if (query.isLoading) return <PageSkeleton title="Lista de compras" back tab={false} />;
   if (query.error) return <QueryError title="Lista de compras" back error={query.error} onRetry={query.refetch} />;
-  return <ShoppingList key={`${query.data?.id}-${query.dataUpdatedAt}`} items={query.data?.shopping_list ?? []} />;
+  return <ShoppingList key={query.data?.id} items={query.data?.shopping_list ?? []} />;
 }
 
 function ShoppingList({ items }: { items: ShoppingItem[] }) {
   const Colors = useColors();
   const qc = useQueryClient();
   const [list, setList] = useState(items);
-  const [busy, setBusy] = useState(false);
   const checked = list.filter((item) => item.checked).length;
   const total = list.reduce((sum, item) => sum + (Number(item.preco_aprox) || 0), 0);
+  // Each mark saves itself, one request at a time and always with the latest list.
+  const latest = useRef(list), saving = useRef(false);
+  const [failed, setFailed] = useState(false);
   const save = async () => {
-    if (busy) return;
-    setBusy(true);
+    if (saving.current) return;
+    saving.current = true;
+    let sent: ShoppingItem[] | undefined;
     try {
-      await api('/diet/shopping-list', { method: 'PUT', body: { shopping_list: list } });
-      await qc.invalidateQueries({ queryKey: ['diet-plan'] });
-      AppAlert.alert('Lista salva', 'Os itens marcados ficam guardados no seu plano.');
-    } catch (error) { AppAlert.alert('Não foi possível salvar a lista', errorMessage(error)); }
-    finally { setBusy(false); }
+      while (sent !== latest.current) {
+        sent = latest.current;
+        await api('/diet/shopping-list', { method: 'PUT', body: { shopping_list: sent } });
+      }
+      setFailed(false);
+      qc.setQueryData<DietPlan | null>(['diet-plan'], (plan) => plan ? { ...plan, shopping_list: sent } : plan);
+    } catch { setFailed(true); }
+    finally { saving.current = false; }
+  };
+  const toggle = (index: number) => {
+    const next = list.map((x, i) => i === index ? { ...x, checked: !x.checked } : x);
+    latest.current = next;
+    setList(next);
+    void save();
   };
   return (
     <Page topBar={<TopBar back />} contentStyle={SCREEN_COLUMN}
-      footer={list.length ? <Button size="lg" title="Salvar lista" onPress={save} loading={busy} /> : undefined}>
+      footer={failed ? <Button size="lg" title="Salvar de novo" onPress={save} /> : undefined}>
       <LargeTitle title="Lista de compras" />
       {list.length ? <>
         <Panel>
@@ -55,7 +66,7 @@ function ShoppingList({ items }: { items: ShoppingItem[] }) {
             )}
           </Row>
           <ProgressBar value={checked / list.length * 100} />
-          <Text muted style={{ fontSize: 11 }}>Marque o que você já comprou e salve a lista.</Text>
+          <Text muted style={{ fontSize: 11 }}>{failed ? 'As últimas marcas ainda não foram salvas.' : 'Marque o que você já comprou. A lista se guarda sozinha.'}</Text>
         </Panel>
         <Group title="Itens">
           {list.map((item, index) => (
@@ -69,7 +80,7 @@ function ShoppingList({ items }: { items: ShoppingItem[] }) {
               value={Number(item.preco_aprox) > 0 ? brl(Number(item.preco_aprox)) : null}
               chevron={false}
               accessibilityLabel={`${item.item}, ${item.quantidade}${item.checked ? ', comprado' : ''}`}
-              onPress={busy ? undefined : () => setList(list.map((x, i) => i === index ? { ...x, checked: !x.checked } : x))} />
+              onPress={() => toggle(index)} />
           ))}
         </Group>
       </> : (

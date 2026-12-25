@@ -1,9 +1,18 @@
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 import type { OutdoorRoute } from '@/lib/outdoor';
 import { useColors } from '@/providers/theme';
+
+const MAX_POINTS = 800;
+
+/** Same shape with at most ~MAX_POINTS, keeping both ends of every stretch. */
+function thinned(route: OutdoorRoute): OutdoorRoute {
+  const stretches = route.filter((s) => s.length > 0);
+  const step = Math.ceil(stretches.reduce((sum, s) => sum + s.length, 0) / MAX_POINTS);
+  return step <= 1 ? stretches : stretches.map((s) => s.filter((_, i) => i % step === 0 || i === s.length - 1));
+}
 
 /**
  * Free interactive map for Android (and iPhones without Apple Maps in expo-maps): MapLibre GL with
@@ -23,7 +32,8 @@ export function LiveMap({ route, user, follow = false, bottomInset = 0, style }:
   const colors = useColors();
   const web = useRef<ComponentRef<typeof WebView>>(null);
   const [ready, setReady] = useState(false);
-  const payload = JSON.stringify({ route: route.filter((s) => s.length > 0), user: user ?? null, follow });
+  // Only when the route moves, not on every tick of the clock; a long one goes with fewer points.
+  const payload = useMemo(() => JSON.stringify({ route: thinned(route), user: user ?? null, follow }), [route, user, follow]);
 
   useEffect(() => {
     if (ready) web.current?.injectJavaScript(`window.updateMap(${payload}); true;`);

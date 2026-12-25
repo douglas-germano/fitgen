@@ -1,184 +1,118 @@
 import Image from "next/image";
-import { Activity, ArrowUpRight, Bot, Check, ChevronDown, Droplets, Dumbbell, Flame, Salad, ShieldCheck, Target } from "lucide-react";
+import { Plus } from "lucide-react";
 import styles from "./landing.module.css";
+import { SiteFooter, SiteHeader, SUPPORT_EMAIL } from "./site-kit";
 
-const problems = [
-  ["Treino de influencer", "Feito para quem treina há anos e tem outra rotina."],
-  ["Dieta da moda", "Funciona por duas semanas e termina no efeito sanfona."],
-  ["Zero acompanhamento", "Sem medir progresso, você não sabe o que ajustar e desiste."],
+const pillars = [
+  { image: "movimento", alt: "Mulher treinando com halteres em um espaço claro", title: "Movimento", text: "Treino em casa ou na academia, com yoga, pilates e meditação nos dias mais leves." },
+  { image: "nutricao", alt: "Tigela com salmão, arroz integral, abacate e folhas", title: "Nutrição", text: "Um cardápio para a semana com o que você gosta, receitas simples e lista de compras." },
+  { image: "calma", alt: "Homem meditando em um jardim interno", title: "Calma", text: "Seu sono e seu estresse contam. Eles ajudam a dosar o esforço e o descanso do plano." },
 ];
 
 const steps = [
-  ["Conte quem você é", "Objetivo, nível, dias disponíveis, equipamentos e preferências alimentares."],
-  ["A IA monta seu plano", "Divisão de treino, séries, cargas e cardápio semanal com lista de compras."],
-  ["Treine, registre, evolua", "Registre treinos, refeições, água e medidas. O FitGen ajusta o plano."],
+  ["Conte como é a sua vida", "Objetivo, dias livres, onde você se move, o que gosta de comer, como anda o sono. Leva uns dois minutos."],
+  ["Receba a sua semana", "O Otto, coach do FitGen, monta os treinos e o cardápio a partir das suas respostas."],
+  ["Mude quando a vida mudar", "Uma viagem, uma dor no joelho, um equipamento ocupado: fale com o Otto e ajuste o plano."],
 ];
 
-const features = [
-  { icon: Dumbbell, title: "Treinos Gerados por IA", description: "Do iniciante ao avançado, com execução em vídeo." },
-  { icon: Salad, title: "Dieta e Receitas", description: "Cardápio semanal, meta calórica e lista de compras." },
-  { icon: Bot, title: "IA Coach 24h", description: "Respostas com base nos seus treinos, medidas e metas." },
-  { icon: Activity, title: "Medidas e Progresso", description: "Peso, medidas e volume de treino em gráficos semanais." },
-  { icon: Droplets, title: "Hidratação", description: "Meta diária de água e registro rápido." },
-  { icon: Flame, title: "Sequências e Conquistas", description: "Acompanhe quantos dias seguidos você cumpriu suas metas." },
-];
-
-const benefits = [
-  "Treinos ilimitados gerados por IA",
-  "Plano alimentar, receitas e lista de compras",
-  "IA Coach 24h",
-  "Medidas, progresso e hidratação",
-  "Sequências e conquistas",
-  "Sem anúncios e sem fidelidade",
-];
+const free = ["Seu primeiro plano de treino", "Sessões guiadas de yoga, pilates e meditação", "Registro de treinos, refeições, água e medidas", "Clubes e desafios"];
+const premium = ["Tudo o que é grátis", "O Otto sempre por perto", "Cardápio da semana, receitas e lista de compras", "Refeição registrada pela foto", "Planos de treino novos a cada fase"];
 
 const questions = [
-  ["Preciso ir à academia?", "Você informa os equipamentos que tem, de academia completa a só o peso do corpo, e a IA monta o treino com o que existe."],
-  ["Serve para quem nunca treinou?", "Sim. Os treinos vão do iniciante ao avançado e os exercícios têm instruções em vídeo."],
-  ["A dieta respeita minhas restrições?", "O cardápio é gerado a partir das preferências e restrições que você informa no cadastro."],
-  ["Substitui médico ou nutricionista?", "O FitGen oferece orientações gerais. Se você tem alguma condição de saúde, consulte um profissional antes."],
-  ["Posso cancelar quando quiser?", "Pode. O plano é mensal, sem fidelidade. Se cancelar durante os 7 dias grátis, você não paga nada."],
+  ["Preciso ir à academia?", "Não. Você diz onde se move e o que tem por perto, de uma academia completa a só o peso do corpo, e o plano parte daí."],
+  ["Serve para quem está começando?", "Sim. O plano considera a sua experiência, e cada exercício vem com instruções e imagens."],
+  ["O cardápio respeita minhas restrições?", "Ele é montado a partir das preferências, alergias e restrições que você informa. Se você tem uma alergia grave, confira sempre os ingredientes."],
+  ["Substitui médico ou nutricionista?", "Não. O FitGen oferece orientações gerais. Se você tem alguma condição de saúde, converse antes com quem cuida de você."],
+  ["Posso cancelar quando quiser?", "Pode. Assinando com cartão, os 7 primeiros dias são grátis e, se cancelar nesse período, você não paga nada. O Pix libera o período escolhido, sem renovação automática."],
 ];
-
-function Logo({ onDark = false }: { onDark?: boolean }) {
-  return (
-    <span className={onDark ? styles.darkLogo : styles.logo}>
-      <Image src="/brand/fitgen-logo.png" alt="FitGen" width={104} height={30} unoptimized />
-      {onDark && <Image src="/brand/fitgen-logo.png" alt="" width={104} height={30} unoptimized className={styles.logoSymbol} />}
-    </span>
-  );
-}
 
 export default function LandingPage() {
   // Web checkout (Stripe: card + Pix) lives at /assinar once NEXT_PUBLIC_WEB_CHECKOUT=1.
   const checkoutUrl = process.env.NEXT_PUBLIC_WEB_CHECKOUT === "1" ? "/assinar" : process.env.NEXT_PUBLIC_FITGEN_CHECKOUT_URL?.trim();
-  const supportUrl = "mailto:suporte@fitgen.com";
-  const subscriptionUrl = checkoutUrl || `${supportUrl}?subject=Assinatura%20FitGen`;
+  const subscriptionUrl = checkoutUrl || `mailto:${SUPPORT_EMAIL}?subject=Assinatura%20FitGen`;
 
   return (
     <div className={styles.site}>
-      <header className={styles.dark}>
-        <div className={styles.header}>
-          <Logo onDark />
-          <a className={styles.button} href="#plano">Assinar</a>
+      <section className={styles.hero}>
+        <Image src="/landing/hero.webp" alt="Uma mulher e um homem caminhando lado a lado ao sol" fill priority sizes="100vw" unoptimized className={styles.heroPhoto} />
+        <SiteHeader overPhoto><a className={styles.headerLink} href="#planos">Planos</a></SiteHeader>
+        <div className={styles.heroCopy}>
+          <p className={styles.accent}>No ritmo da sua semana</p>
+          <h1>Movimento, comida e calma</h1>
+          <a className={`${styles.button} ${styles.buttonLight}`} href="#planos">Começar</a>
         </div>
-      </header>
+      </section>
+
       <main>
-        <section className={`${styles.dark} ${styles.hero}`}>
-          <div className={`${styles.wrap} ${styles.heroGrid}`}>
-            <div>
-              <h1>Treino e dieta feitos <em>para o seu corpo,</em> não para o de outra pessoa.</h1>
-              <p>O FitGen monta seu plano de treino e alimentação a partir do seu objetivo, nível, rotina e equipamentos. E ajusta tudo conforme você evolui.</p>
-              <a className={styles.button} href="#plano">Testar 7 dias grátis <ArrowUpRight size={16} aria-hidden="true" /></a>
-              <ul className={styles.trust}>
-                <li><Check size={14} aria-hidden="true" /> Cancele quando quiser</li>
-                <li><Check size={14} aria-hidden="true" /> 7 dias grátis</li>
-              </ul>
-            </div>
-            <figure className={styles.dashboard}>
-              <figcaption>Exemplo de resumo no FitGen</figcaption>
-              <strong className={styles.greeting}>Pronto para o treino?</strong>
-              <div className={styles.summary}>
-                <div className={styles.iconRow}><span className={styles.icon}><Activity size={17} aria-hidden="true" /></span><div><strong>Resumo do Dia</strong><small>Hipertrofia · Semana 05</small></div></div>
-                <div className={styles.stats}>
-                  <div><strong>1.450 kcal</strong><small>Consumidas</small><span /></div>
-                  <div><strong>1,8 L</strong><small>Água</small><span /></div>
-                  <div><strong>48 min</strong><small>Treino</small><span /></div>
-                </div>
-              </div>
-              <div className={styles.dashboardBottom}>
-                <div><b><Target size={16} aria-hidden="true" /> Meta Calórica</b><strong>2.150 kcal</strong><small>Ajustada pela IA</small></div>
-                <div><b><Flame size={16} aria-hidden="true" /> Sequência</b><strong>12 dias</strong><small>Sem falhar</small></div>
-              </div>
-            </figure>
-          </div>
+        <section className={`${styles.wrap} ${styles.statement}`}>
+          <h2>Um plano feito a partir da sua rotina, não da rotina de outra pessoa.</h2>
+          <p>O FitGen reúne treino, yoga, pilates, meditação e alimentação em um só lugar, no ritmo que você consegue manter.</p>
         </section>
-        <section className={styles.section}>
-          <div className={styles.wrap}>
-            <h2>Você treina, faz dieta, se esforça. E o espelho não muda.</h2>
-            <p>Não é falta de disciplina. A maioria segue planos genéricos, montados para um corpo, uma rotina e um objetivo que não são os seus.</p>
-            <div className={styles.grid}>
-              {problems.map(([title, description]) => <article className={styles.card} key={title}><h3>{title}</h3><p>{description}</p></article>)}
-            </div>
-          </div>
+
+        <section className={`${styles.wide} ${styles.pillars}`} aria-label="O que há no FitGen">
+          {pillars.map(({ image, alt, title, text }) => (
+            <article key={title}>
+              <div className={styles.photo}><Image src={`/landing/${image}.webp`} alt={alt} fill sizes="(max-width: 800px) 85vw, 33vw" unoptimized /></div>
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </article>
+          ))}
         </section>
-        <section className={`${styles.section} ${styles.steps}`}>
-          <div className={styles.wrap}>
-            <h2>Seu plano completo em menos de 5 minutos.</h2>
-            <ol className={styles.grid}>
-              {steps.map(([title, description], index) => (
-                <li className={`${styles.card} ${styles.iconRow}`} key={title}>
-                  <span className={styles.icon} aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
-                  <div><h3>{title}</h3><p>{description}</p></div>
-                </li>
-              ))}
-            </ol>
-          </div>
+
+        <section className={`${styles.wrap} ${styles.split}`}>
+          <h2>Como funciona</h2>
+          <ol className={styles.steps}>
+            {steps.map(([title, text]) => <li key={title}><h3>{title}</h3><p>{text}</p></li>)}
+          </ol>
         </section>
-        <section className={`${styles.section} ${styles.muted}`}>
-          <div className={styles.wrap}>
-            <h2>Um personal e um nutricionista no seu bolso.</h2>
-            <div className={styles.grid}>
-              {features.map(({ icon: Icon, title, description }) => (
-                <article className={`${styles.card} ${styles.iconRow}`} key={title}>
-                  <span className={styles.icon}><Icon size={18} aria-hidden="true" /></span>
-                  <div><h3>{title}</h3><p>{description}</p></div>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-        <section className={`${styles.section} ${styles.dark}`}>
-          <div className={styles.wrap}>
-            <h2>Um coach que conhece seus números e responde na hora.</h2>
+
+        <section className={styles.otto}>
+          <div className={styles.ottoPhoto}><Image src="/landing/otto.webp" alt="Homem se alongando na sala de casa pela manhã" fill sizes="(max-width: 800px) 100vw, 50vw" unoptimized /></div>
+          <div className={styles.ottoCopy}>
+            <p className={styles.accent}>Conheça o Otto</p>
+            <h2>Alguém que conhece a sua rotina</h2>
             <figure className={styles.chat}>
+              <p className={styles.chatUser}>Dormi mal e tenho só 30 minutos hoje.</p>
+              <p className={styles.chatOtto}>Então vamos com calma. Faça só os três primeiros exercícios, com menos peso. Se preferir, a sessão de yoga leva 14 minutos.</p>
               <figcaption>Exemplo de conversa</figcaption>
-              <p className={styles.chatUser}>Estou há duas semanas no mesmo peso. O que faço?</p>
-              <p className={styles.chatCoach}>Pelos seus registros, você bateu a meta de proteína em 3 dos últimos 7 dias e reduziu o cardio na semana 4. Sugiro voltar aos 2 cardios semanais e revisar seu cardápio.</p>
             </figure>
           </div>
         </section>
-        <section className={`${styles.section} ${styles.muted}`} id="plano">
-          <div className={`${styles.wrap} ${styles.narrow}`}>
-            <h2>Tudo liberado. Um preço só.</h2>
-            <div className={styles.plan}>
-              <div className={styles.planHeading}><h3>FitGen Completo</h3><span>MENSAL</span></div>
-              <p className={styles.price}>R$ <strong>29,90</strong><span>/mês</span></p>
-              <p>R$ 1 por dia em um mês de 30 dias para ter treino e dieta personalizados.</p>
-              <p><strong>Ou R$ 299 no plano anual: 2 meses grátis.</strong> Pague com cartão ou Pix.</p>
-              <ul>{benefits.map((benefit) => <li key={benefit}><Check size={18} aria-hidden="true" />{benefit}</li>)}</ul>
-              <a className={`${styles.button} ${styles.planButton}`} href={subscriptionUrl}>{checkoutUrl ? "Começar 7 dias grátis" : "Pedir link de assinatura"}</a>
+
+        <section className={styles.wrap} id="planos">
+          <h2>Comece grátis. Fique com o que fizer sentido.</h2>
+          <div className={styles.plans}>
+            <div>
+              <h3>Grátis</h3>
+              <p className={styles.price}>R$ 0</p>
+              <p className={styles.per}>para sempre</p>
+              <ul>{free.map((item) => <li key={item}>{item}</li>)}</ul>
+              <a className={`${styles.button} ${styles.buttonLine}`} href="https://web.fitgen.pro">Criar conta grátis</a>
             </div>
-            <div className={`${styles.card} ${styles.iconRow} ${styles.guarantee}`}>
-              <span className={styles.icon}><ShieldCheck size={20} aria-hidden="true" /></span>
-              <div><h3>7 dias grátis</h3><p>Teste tudo por 7 dias. A primeira cobrança de R$ 29,90 só acontece no 8º dia, e você pode cancelar antes.</p></div>
+            <div>
+              <h3>FitGen Premium</h3>
+              <p className={styles.price}>R$ 29,90<span> por mês</span></p>
+              <p className={styles.per}>ou R$ 299 por ano, com 2 meses grátis</p>
+              <ul>{premium.map((item) => <li key={item}>{item}</li>)}</ul>
+              <a className={styles.button} href={subscriptionUrl}>{checkoutUrl ? "Começar 7 dias grátis" : "Pedir link de assinatura"}</a>
+              <p className={styles.fine}>7 dias grátis no cartão. Também aceitamos Pix, sem renovação automática.</p>
             </div>
           </div>
         </section>
-        <section className={styles.section}>
-          <div className={`${styles.wrap} ${styles.narrow}`}>
-            <h2>Perguntas frequentes</h2>
-            <div className={styles.faq}>
-              {questions.map(([question, answer]) => (
-                <details key={question}>
-                  <summary>{question}<ChevronDown size={18} aria-hidden="true" /></summary>
-                  <p>{answer}</p>
-                </details>
-              ))}
-            </div>
-            <div className={`${styles.dark} ${styles.final}`}>
-              <h2>Daqui a 90 dias você vai agradecer por ter começado <em>hoje.</em></h2>
-              <p>Assine, responda o questionário e receba seu plano em minutos.</p>
-              <a className={styles.button} href="#plano">Testar 7 dias grátis <ArrowUpRight size={16} aria-hidden="true" /></a>
-            </div>
+
+        <section className={`${styles.wrap} ${styles.split}`}>
+          <h2>Perguntas frequentes</h2>
+          <div className={styles.faq}>
+            {questions.map(([question, answer]) => (
+              <details key={question}>
+                <summary>{question}<Plus size={20} strokeWidth={1.4} aria-hidden="true" /></summary>
+                <p>{answer}</p>
+              </details>
+            ))}
           </div>
         </section>
       </main>
-      <footer className={styles.footer}>
-        <Logo />
-        <nav aria-label="Informações do FitGen"><a href="/privacidade">Privacidade</a><a href={supportUrl}>Contato</a></nav>
-        <small>© 2026 FitGen</small>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

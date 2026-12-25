@@ -7,7 +7,7 @@ from app.modules.identity.domain.subscription import Subscription
 from app.modules.identity.domain.referral import PartnerCommission, Referral, ReferralCode, ReferralReward
 
 # Training
-from app.modules.training.domain.models import WorkoutPlan, WorkoutDay, Exercise, WorkoutSession, ExerciseLog, OutdoorSession
+from app.modules.training.domain.models import WorkoutPlan, WorkoutDay, Exercise, WorkoutSession, ExerciseLog, OutdoorSession, PracticeSession
 from app.modules.training.domain.exercise_library import ExerciseLibrary
 
 # Nutrition

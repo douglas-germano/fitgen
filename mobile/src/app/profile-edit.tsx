@@ -29,7 +29,6 @@ export default function ProfileEditScreen() {
 function ProfileForm({ profile }: { profile: Profile }) {
   const Colors = useColors();
   const qc = useQueryClient();
-  const onboarding = !profile.onboarding_completed;
   const [form, setForm] = useState({ age: String(profile.age ?? ''), height: String(profile.height_cm ?? ''), weight: String(profile.current_weight_kg ?? ''), target: String(profile.target_weight_kg ?? ''), gender: profile.gender ?? 'male', activity: profile.activity_level ?? 'moderate', goal: profile.fitness_goal ?? 'improve_health', duration: String(profile.workout_duration_minutes ?? 60), injuries: profile.injuries_limitations ?? '', diet: profile.dietary_restrictions ?? '' });
   const [days, setDays] = useState(profile.available_days ?? []);
   const [equipment, setEquipment] = useState(profile.equipment_available ?? []);
@@ -40,14 +39,18 @@ function ProfileForm({ profile }: { profile: Profile }) {
   const save = async () => {
     if (busy) return;
     const age = decimal(form.age), height = decimal(form.height), weight = decimal(form.weight), target = decimal(form.target), duration = decimal(form.duration);
-    if (!age || !Number.isInteger(age) || !height || !weight || !target || !duration || !Number.isInteger(duration) || !days.length) {
-      setError('Preencha idade, altura, pesos e duração com valores positivos e escolha os dias de treino.'); return;
-    }
+    const between = (value: number | undefined | null, low: number, high: number) => value != null && value >= low && value <= high;
+    const problem = !between(age, 16, 100) || !Number.isInteger(age) ? 'Informe a idade, de 16 a 100 anos.'
+      : !between(height, 100, 250) ? 'Informe a altura em centímetros, de 100 a 250.'
+      : !between(weight, 30, 350) || !between(target, 30, 350) ? 'Informe os pesos em quilos, de 30 a 350.'
+      : !between(duration, 5, 300) || !Number.isInteger(duration) ? 'Informe o tempo de treino, de 5 a 300 minutos.'
+      : !days.length ? 'Escolha pelo menos um dia de treino.' : '';
+    if (problem) { setError(problem); return; }
     setBusy(true); setError('');
     try {
-      await api(onboarding ? '/onboarding' : '/profile/me', { method: onboarding ? 'POST' : 'PUT', body: { age, gender: form.gender, height_cm: height, current_weight_kg: weight, target_weight_kg: target, activity_level: form.activity, fitness_goal: form.goal, available_days: days, equipment_available: equipment, workout_duration_minutes: duration, injuries_limitations: form.injuries, dietary_restrictions: form.diet, ...(onboarding ? { experience_level: 'beginner' } : {}) } });
-      await Promise.all([qc.invalidateQueries({ queryKey: ['profile'] }), qc.invalidateQueries({ queryKey: ['dashboard'] })]);
-      router.replace(onboarding ? '/workouts' : '/profile');
+      await api('/profile/me', { method: 'PUT', body: { age, gender: form.gender, height_cm: height, current_weight_kg: weight, target_weight_kg: target, activity_level: form.activity, fitness_goal: form.goal, available_days: days, equipment_available: equipment, workout_duration_minutes: duration, injuries_limitations: form.injuries, dietary_restrictions: form.diet } });
+      await Promise.all([qc.invalidateQueries({ queryKey: ['profile'] }), qc.invalidateQueries({ queryKey: ['dashboard'] }), qc.invalidateQueries({ queryKey: ['metric-history'] })]);
+      if (router.canGoBack()) router.back(); else router.replace('/profile');
     } catch (error) { setError(errorMessage(error)); }
     finally { setBusy(false); }
   };
@@ -64,7 +67,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
   return (
     // "Objetivos e dados" (iPhone ProfileEditView): grouped sections with small uppercase headers.
     <Page topBar={<TopBar back />} contentStyle={{ gap: Spacing.five }}>
-      <LargeTitle title={onboarding ? 'Configure seu perfil' : 'Objetivos e dados'} />
+      <LargeTitle title="Objetivos e dados" />
       <SectionLabel text="Dados físicos" />
       <Group>
         <FieldRow label="Idade" value={form.age} onChangeText={(v) => change('age', v)} unit="anos" decimal={false} />

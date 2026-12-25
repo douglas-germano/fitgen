@@ -20,6 +20,9 @@ import { useColors } from '@/providers/theme';
 const poseLabel = (pose: Pose) => POSES.find((p) => p.value === pose)?.label ?? pose;
 
 /** "Fotos de progresso" (iPhone `ProgressPhotosView`): pose tabs, before/now slider, photos by month. */
+/** The address is signed again on every answer; the id keeps the photo already downloaded. */
+const photoSource = (photo: { id: string; url: string | null }) => photo.url ? { uri: photo.url, cacheKey: `progress-${photo.id}` } : undefined;
+
 export default function ProgressPhotosScreen() {
   const Colors = useColors();
   const photos = useProgressPhotos();
@@ -76,7 +79,11 @@ export default function ProgressPhotosScreen() {
 
   // Newest month first.
   const months = new Map<string, ProgressPhoto[]>();
-  for (const p of [...ofPose].reverse()) months.set(p.taken_at.slice(0, 7), [...(months.get(p.taken_at.slice(0, 7)) ?? []), p]);
+  for (const p of [...ofPose].reverse()) {
+    const at = new Date(p.taken_at);
+    const key = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}`;
+    months.set(key, [...(months.get(key) ?? []), p]);
+  }
 
   return (
     <View style={{ flex: 1 }}>
@@ -137,7 +144,7 @@ export default function ProgressPhotosScreen() {
                   {items.map((p) => (
                     <Pressable key={p.id} onPress={() => setViewing(p)} accessibilityRole="button" accessibilityLabel={`Foto de ${formatDayMonth(p.taken_at, false)}`}
                       style={{ width: '31.5%', aspectRatio: 3 / 4, borderRadius: Radius.sm, overflow: 'hidden', backgroundColor: Colors.surfaceChip }}>
-                      <Image source={p.url ?? undefined} contentFit="cover" style={StyleSheet.absoluteFill} />
+                      <Image source={photoSource(p)} contentFit="cover" style={StyleSheet.absoluteFill} />
                     </Pressable>
                   ))}
                 </View>
@@ -168,7 +175,7 @@ export default function ProgressPhotosScreen() {
         <Dialog visible title={picking === 'before' ? 'Antes' : 'Agora'} onClose={() => setPicking(null)}>
           {[...ofPose].reverse().map((p) => (
             <ListItem key={p.id} title={formatDayMonth(p.taken_at)} onPress={() => { if (picking === 'before') setBeforeId(p.id); else setNowId(p.id); setPicking(null); }}
-              leading={<Image source={p.url ?? undefined} contentFit="cover" style={{ width: 36, height: 48, borderRadius: 6 }} />} />
+              leading={<Image source={photoSource(p)} contentFit="cover" style={{ width: 36, height: 48, borderRadius: 6 }} />} />
           ))}
         </Dialog>
       )}
@@ -198,9 +205,9 @@ function ComparisonSlider({ before, now }: { before: ProgressPhoto; now: Progres
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} {...responder.panHandlers} accessible accessibilityLabel="Comparação antes e agora"
       style={{ aspectRatio: 3 / 4, borderRadius: Radius.md, overflow: 'hidden', backgroundColor: Colors.surfaceSunken }}>
-      <Image source={now.url ?? undefined} contentFit="cover" style={StyleSheet.absoluteFill} />
+      <Image source={photoSource(now)} contentFit="cover" style={StyleSheet.absoluteFill} />
       <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: x, overflow: 'hidden' }}>
-        <Image source={before.url ?? undefined} contentFit="cover" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width }} />
+        <Image source={photoSource(before)} contentFit="cover" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width }} />
       </View>
       <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: x - 1, width: 2, backgroundColor: Colors.volt }} />
       <View pointerEvents="none" style={{ position: 'absolute', top: '50%', marginTop: -18, left: x - 18, width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.volt, alignItems: 'center', justifyContent: 'center' }}>
@@ -222,7 +229,7 @@ function PhotoViewer({ photo, onClose, onDelete }: { photo: ProgressPhoto; onClo
     <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: '#000' }}>
         <ScrollView maximumZoomScale={3} minimumZoomScale={1} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
-          <Image source={photo.url ?? undefined} contentFit="contain" style={{ width, aspectRatio: 3 / 4 }} />
+          <Image source={photoSource(photo)} contentFit="contain" style={{ width, aspectRatio: 3 / 4 }} />
         </ScrollView>
         <Row style={{ position: 'absolute', top: insets.top + Spacing.three, left: Spacing.five, right: Spacing.five, justifyContent: 'space-between' }}>
           <IconButton icon={X} label="Fechar" onPress={onClose} />

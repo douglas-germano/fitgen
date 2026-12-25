@@ -5,15 +5,24 @@ Provides executable functions for the AI Coach to perform actions
 like logging meals, water, workouts, and fetching user data.
 """
 
-from app.modules.nutrition.domain.models import Meal
-from app.modules.nutrition.domain.hydration import HydrationLog
+import logging
+import uuid
+
+from app.modules.analytics.application.metrics_service import MetricsService
 from app.modules.analytics.domain.body_metrics import BodyMetric
-from app.modules.training.domain.models import WorkoutSession, WorkoutPlan, WorkoutDay, Exercise, ExerciseLog
+from app.modules.nutrition.application import diary
+from app.modules.nutrition.application.goals import water_goal
+from app.modules.nutrition.domain.hydration import HydrationLog
+from app.modules.nutrition.domain.models import Meal
+from app.modules.training.application.schedule import next_workout
+from app.modules.training.application.session_service import start_session
+from app.modules.training.domain.models import Exercise, ExerciseLog, WorkoutDay, WorkoutSession
 from app.shared.extensions import db
 from app.shared.user_timezone import day_window, timezone_for
-from app.shared.utils.timezone import local_date, now_cuiaba
-from sqlalchemy import func
-import uuid
+from app.shared.utils.timezone import local_date
+from app.shared.validation import number, text
+
+log = logging.getLogger(__name__)
 
 
 class CoachFunctions:
@@ -22,45 +31,15 @@ class CoachFunctions:
     # ==================== NUTRITION FUNCTIONS ====================
     
     @staticmethod
-    def log_meal(user_id: str, name: str, calories: int, protein: int = 0, carbs: int = 0, fats: int = 0) -> dict:
-        """
-        Registra uma refeição com informações nutricionais
-        
-        Args:
-            user_id: ID do usuário
-            name: Nome da refeição
-            calories: Calorias totais
-            protein: Proteína em gramas
-            carbs: Carboidratos em gramas
-            fats: Gorduras em gramas
-        """
-        try:
-            meal = Meal(
-                user_id=uuid.UUID(user_id),
-                name=name,
-                calories=calories,
-                protein_g=protein,
-                carbs_g=carbs,
-                fat_g=fats,
-                consumed_at=now_cuiaba()
-            )
-            db.session.add(meal)
-            db.session.commit()
-            
-            return {
-                "success": True,
-                "message": f"Refeição '{name}' registrada com sucesso!",
-                "data": {
-                    "calories": calories,
-                    "protein": protein,
-                    "carbs": carbs,
-                    "fats": fats
-                }
-            }
-        except Exception as e:
-            db.session.rollback()
-            return {"success": False, "error": str(e)}
-    
+    def log_meal(user_id, name, calories, protein=0, carbs=0, fats=0) -> dict:
+        """Registra uma refeição, com a mesma sequência, XP e avisos da tela de Nutrição."""
+        values = {key: number(value or 0, 0, high, label) for key, value, high, label in (
+            ('calories', calories, 10000, 'as calorias'), ('protein', protein, 1000, 'a proteína'),
+            ('carbs', carbs, 2000, 'os carboidratos'), ('fats', fats, 1000, 'as gorduras'))}
+        name = text(name, 255, 'o nome da refeição')
+        diary.log_meal(uuid.UUID(user_id), name=name, by_ai=True, **values)
+        return {"success": True, "message": f"Refeição '{name}' registrada com sucesso!", "data": values}
+
     @staticmethod
     def get_nutrition_summary(user_id: str, days: int = 1) -> dict:
         """
@@ -71,6 +50,7 @@ class CoachFunctions:
             days: Número de dias (padrão: 1 para hoje)
         """
         try:
+            days = number(days, 1, 366, 'o período em dias', integer=True)
             start, end = day_window(user_id, days)
             
             meals = Meal.query.filter(
@@ -102,7 +82,8 @@ class CoachFunctions:
                 }
             }
         except Exception as e:
-            return {"success": False, "error": str(e)}
+            log.warning("coach read failed: %s", type(e).__name__)
+            return {"success": False, "error": "Não consegui ler esses dados agora"}
     
     @staticmethod
     def get_calorie_breakdown(user_id: str, days: int = 7) -> dict:
@@ -114,6 +95,7 @@ class CoachFunctions:
             days: Número de dias (padrão: 7)
         """
         try:
+            days = number(days, 1, 366, 'o período em dias', integer=True)
             start, end = day_window(user_id, days)
             
             meals = Meal.query.filter(
@@ -144,47 +126,19 @@ class CoachFunctions:
                 "lowest_day": min(daily_calories.items(), key=lambda x: x[1]) if daily_calories else None
             }
         except Exception as e:
-            return {"success": False, "error": str(e)}
+            log.warning("coach read failed: %s", type(e).__name__)
+            return {"success": False, "error": "Não consegui ler esses dados agora"}
     
     # ==================== HYDRATION FUNCTIONS ====================
     
     @staticmethod
-    def log_water(user_id: str, amount_ml: int) -> dict:
-        """
-        Registra consumo de água
-        
-        Args:
-            user_id: ID do usuário
-            amount_ml: Quantidade em mililitros
-        """
-        try:
-            log = HydrationLog(
-                user_id=uuid.UUID(user_id),
-                amount_ml=amount_ml,
-                logged_at=now_cuiaba()
-            )
-            db.session.add(log)
-            db.session.commit()
-            
-            # Calcular total do dia
-            start, end = day_window(user_id)
-            today_total = db.session.query(func.sum(HydrationLog.amount_ml)).filter(
-                HydrationLog.user_id == user_id,
-                HydrationLog.logged_at >= start,
-                HydrationLog.logged_at < end
-            ).scalar() or 0
-            
-            return {
-                "success": True,
-                "message": f"{amount_ml}ml de água registrados!",
-                "today_total_ml": int(today_total),
-                "goal_ml": 2500,
-                "remaining_ml": max(0, 2500 - today_total)
-            }
-        except Exception as e:
-            db.session.rollback()
-            return {"success": False, "error": str(e)}
-    
+    def log_water(user_id, amount_ml) -> dict:
+        """Registra água, com a mesma sequência, XP e avisos da tela de água."""
+        amount = number(amount_ml, 1, 5000, 'a quantidade de água em ml', integer=True)
+        _, total, goal = diary.log_water(uuid.UUID(user_id), amount)
+        return {"success": True, "message": f"{amount} ml de água registrados!", "today_total_ml": total,
+                "goal_ml": goal, "remaining_ml": max(0, goal - total)}
+
     @staticmethod
     def get_hydration_status(user_id: str) -> dict:
         """
@@ -202,7 +156,7 @@ class CoachFunctions:
             ).all()
             
             total = sum(log.amount_ml for log in logs)
-            goal = 2500
+            goal = water_goal(user_id)
             percentage = round((total / goal) * 100, 1) if goal > 0 else 0
             
             return {
@@ -214,126 +168,62 @@ class CoachFunctions:
                 "logs_today": len(logs)
             }
         except Exception as e:
-            return {"success": False, "error": str(e)}
+            log.warning("coach read failed: %s", type(e).__name__)
+            return {"success": False, "error": "Não consegui ler esses dados agora"}
     
     # ==================== WORKOUT FUNCTIONS ====================
     
     @staticmethod
-    def start_workout_session(user_id: str, workout_day_id: str = None) -> dict:
-        """
-        Inicia uma nova sessão de treino
-        
-        Args:
-            user_id: ID do usuário
-            workout_day_id: ID do dia de treino (opcional)
-        """
-        try:
-            # Se não forneceu workout_day_id, pega o primeiro do plano ativo
-            if not workout_day_id:
-                plan = WorkoutPlan.query.filter_by(
-                    user_id=user_id,
-                    is_active=True
-                ).first()
-                
-                if not plan:
-                    return {"success": False, "error": "Nenhum plano de treino ativo encontrado"}
-                
-                day = WorkoutDay.query.filter_by(
-                    workout_plan_id=plan.id
-                ).order_by(WorkoutDay.order).first()
-                
-                if not day:
-                    return {"success": False, "error": "Nenhum dia de treino encontrado no plano"}
-                
-                workout_day_id = str(day.id)
-            
-            # Criar sessão
-            session = WorkoutSession(
-                user_id=uuid.UUID(user_id),
-                workout_day_id=uuid.UUID(workout_day_id),
-                status='in_progress',
-                started_at=now_cuiaba()
-            )
-            db.session.add(session)
-            db.session.commit()
-            
-            # Buscar exercícios do dia
-            day = WorkoutDay.query.get(uuid.UUID(workout_day_id))
-            exercises = Exercise.query.filter_by(workout_day_id=uuid.UUID(workout_day_id)).all()
-            
-            return {
-                "success": True,
-                "message": f"Treino '{day.name}' iniciado!",
-                "session_id": str(session.id),
-                "workout_name": day.name,
-                "total_exercises": len(exercises)
-            }
-        except Exception as e:
-            db.session.rollback()
-            return {"success": False, "error": str(e)}
-    
+    def start_workout_session(user_id, workout_day_id=None) -> dict:
+        """Inicia o próximo treino da ficha (ou o dia pedido). Só existe um treino em andamento por vez."""
+        owner = uuid.UUID(user_id)
+        if workout_day_id:
+            try:
+                day_id = uuid.UUID(str(workout_day_id))
+            except ValueError:
+                return {"success": False, "error": "Treino não encontrado na ficha"}
+        else:
+            day, _ = next_workout(owner)
+            if not day:
+                return {"success": False, "error": "Nenhum plano de treino ativo encontrado"}
+            day_id = day.id
+        session, created = start_session(owner, day_id)
+        if not session:
+            return {"success": False, "error": "Treino não encontrado na ficha"}
+        day = db.session.get(WorkoutDay, session.workout_day_id)
+        if not created:
+            return {"success": False, "error": f"Já existe um treino em andamento: {day.name}. É preciso concluir ou descartar esse antes."}
+        return {"success": True, "message": f"Treino '{day.name}' iniciado!", "session_id": str(session.id),
+                "workout_name": day.name, "exercises": [item.name for item in day.exercises]}
+
     @staticmethod
-    def log_exercise_set(user_id: str, exercise_name: str, reps: int, weight_kg: float = None) -> dict:
-        """
-        Registra uma série de exercício
-        
-        Args:
-            user_id: ID do usuário
-            exercise_name: Nome do exercício
-            reps: Número de repetições
-            weight_kg: Peso usado em kg (opcional)
-        """
-        try:
-            # Buscar sessão ativa
-            session = WorkoutSession.query.filter_by(
-                user_id=user_id,
-                status='in_progress'
-            ).order_by(WorkoutSession.started_at.desc()).first()
-            
-            if not session:
-                return {"success": False, "error": "Nenhuma sessão de treino ativa. Inicie um treino primeiro!"}
-            
-            # Buscar exercício pelo nome (aproximado)
-            exercise = Exercise.query.filter(
-                Exercise.workout_day_id == session.workout_day_id,
-                Exercise.name.ilike(f"%{exercise_name}%")
-            ).first()
-            
-            if not exercise:
-                return {"success": False, "error": f"Exercício '{exercise_name}' não encontrado no treino atual"}
-            
-            # Contar quantas séries já foram feitas deste exercício
-            set_number = ExerciseLog.query.filter_by(
-                workout_session_id=session.id,
-                exercise_id=exercise.id
-            ).count() + 1
-            
-            # Registrar série
-            log = ExerciseLog(
-                workout_session_id=session.id,
-                exercise_id=exercise.id,
-                exercise_library_id=exercise.exercise_library_id,
-                user_id=uuid.UUID(user_id),
-                set_number=set_number,
-                reps_done=reps,
-                weight_used_kg=weight_kg,
-                completed=True
-            )
-            db.session.add(log)
-            db.session.commit()
-            
-            return {
-                "success": True,
-                "message": f"Série {set_number} de {exercise.name} registrada!",
-                "exercise": exercise.name,
-                "set_number": set_number,
-                "reps": reps,
-                "weight_kg": weight_kg
-            }
-        except Exception as e:
-            db.session.rollback()
-            return {"success": False, "error": str(e)}
-    
+    def log_exercise_set(user_id, exercise_name, reps, weight_kg=None) -> dict:
+        """Registra a próxima série de um exercício do treino em andamento."""
+        owner = uuid.UUID(user_id)
+        reps = number(reps, 1, 1000, 'as repetições', integer=True)
+        weight = number(weight_kg, 0, 2000, 'a carga em kg', optional=True) or 0
+        name = text(exercise_name, 255, 'o nome do exercício')
+        session = WorkoutSession.query.filter_by(user_id=owner, status='in_progress').order_by(WorkoutSession.started_at.desc()).first()
+        if not session:
+            return {"success": False, "error": "Nenhum treino em andamento. Inicie um treino primeiro!"}
+        exercise = Exercise.query.filter(
+            Exercise.workout_day_id == session.workout_day_id, Exercise.removed_at.is_(None),
+            Exercise.name.icontains(name, autoescape=True),
+        ).order_by(Exercise.order).first()
+        if not exercise:
+            return {"success": False, "error": f"Exercício '{name}' não encontrado no treino atual"}
+
+        done = {item.set_number for item in ExerciseLog.query.filter_by(workout_session_id=session.id, exercise_id=exercise.id)}
+        set_number = next((n for n in range(1, (exercise.sets or 0) + 1) if n not in done), None)
+        if set_number is None:
+            return {"success": False, "error": f"As {exercise.sets} séries de {exercise.name} já estão registradas"}
+        db.session.add(ExerciseLog(
+            workout_session_id=session.id, exercise_id=exercise.id, exercise_library_id=exercise.exercise_library_id,
+            user_id=owner, set_number=set_number, reps_done=reps, weight_used_kg=weight, completed=True))
+        db.session.commit()
+        return {"success": True, "message": f"Série {set_number} de {exercise.name} registrada!", "exercise": exercise.name,
+                "set_number": set_number, "planned_sets": exercise.sets, "reps": reps, "weight_kg": weight}
+
     @staticmethod
     def get_workout_progress(user_id: str, days: int = 30) -> dict:
         """
@@ -344,6 +234,7 @@ class CoachFunctions:
             days: Período em dias (padrão: 30)
         """
         try:
+            days = number(days, 1, 366, 'o período em dias', integer=True)
             start, end = day_window(user_id, days)
             
             sessions = WorkoutSession.query.filter(
@@ -368,54 +259,24 @@ class CoachFunctions:
                 "weekly_frequency": round(weekly_frequency, 1)
             }
         except Exception as e:
-            return {"success": False, "error": str(e)}
+            log.warning("coach read failed: %s", type(e).__name__)
+            return {"success": False, "error": "Não consegui ler esses dados agora"}
     
     # ==================== METRICS FUNCTIONS ====================
     
     @staticmethod
-    def log_body_metric(user_id: str, weight_kg: float, body_fat_percentage: float = None, muscle_mass_kg: float = None) -> dict:
-        """
-        Registra medidas corporais
-        
-        Args:
-            user_id: ID do usuário
-            weight_kg: Peso em kg (obrigatório)
-            body_fat_percentage: % de gordura (opcional)
-            muscle_mass_kg: Massa muscular em kg (opcional)
-        """
-        try:
-            metric = BodyMetric(
-                user_id=uuid.UUID(user_id),
-                weight_kg=weight_kg,
-                body_fat_percentage=body_fat_percentage,
-                muscle_mass_kg=muscle_mass_kg,
-                recorded_at=now_cuiaba()
-            )
-            db.session.add(metric)
-            db.session.commit()
-            
-            # Buscar métrica anterior para comparação
-            previous = BodyMetric.query.filter(
-                BodyMetric.user_id == user_id,
-                BodyMetric.id != metric.id
-            ).order_by(BodyMetric.recorded_at.desc()).first()
-            
-            weight_change = None
-            if previous:
-                weight_change = round(weight_kg - previous.weight_kg, 1)
-            
-            return {
-                "success": True,
-                "message": "Medidas registradas com sucesso!",
-                "weight_kg": weight_kg,
-                "body_fat_percentage": body_fat_percentage,
-                "muscle_mass_kg": muscle_mass_kg,
-                "weight_change_kg": weight_change
-            }
-        except Exception as e:
-            db.session.rollback()
-            return {"success": False, "error": str(e)}
-    
+    def log_body_metric(user_id, weight_kg, body_fat_percentage=None, muscle_mass_kg=None) -> dict:
+        """Registra o peso (e, se informados, gordura e massa muscular) e atualiza o perfil."""
+        owner = uuid.UUID(user_id)
+        before = db.session.query(BodyMetric.weight_kg).filter(
+            BodyMetric.user_id == owner, BodyMetric.weight_kg > 0).order_by(BodyMetric.recorded_at.desc()).first()
+        metric = MetricsService.log_metric(owner, {
+            'weight_kg': number(weight_kg, 30, 350, 'o peso'), 'body_fat_percentage': body_fat_percentage,
+            'muscle_mass_kg': muscle_mass_kg})
+        return {"success": True, "message": "Medidas registradas com sucesso!", "weight_kg": metric.weight_kg,
+                "body_fat_percentage": metric.body_fat_percentage, "muscle_mass_kg": metric.muscle_mass_kg,
+                "weight_change_kg": round(metric.weight_kg - before[0], 1) if before else None}
+
     @staticmethod
     def get_progress_report(user_id: str, days: int = 30) -> dict:
         """
@@ -426,15 +287,17 @@ class CoachFunctions:
             days: Período em dias (padrão: 30)
         """
         try:
+            days = number(days, 1, 366, 'o período em dias', integer=True)
             start, end = day_window(user_id, days)
             
             # Métricas corporais
-            latest_metric = BodyMetric.query.filter_by(
-                user_id=user_id
+            latest_metric = BodyMetric.query.filter(
+                BodyMetric.user_id == user_id, BodyMetric.weight_kg > 0
             ).order_by(BodyMetric.recorded_at.desc()).first()
             
             oldest_metric = BodyMetric.query.filter(
                 BodyMetric.user_id == user_id,
+                BodyMetric.weight_kg > 0,
                 BodyMetric.recorded_at >= start
             ).order_by(BodyMetric.recorded_at.asc()).first()
             
@@ -475,7 +338,8 @@ class CoachFunctions:
                 }
             }
         except Exception as e:
-            return {"success": False, "error": str(e)}
+            log.warning("coach read failed: %s", type(e).__name__)
+            return {"success": False, "error": "Não consegui ler esses dados agora"}
 
 
 # ==================== TOOL DECLARATIONS (OpenAI / OpenRouter format) ====================
@@ -545,7 +409,7 @@ COACH_FUNCTION_DECLARATIONS = [
     ),
     _tool(
         name="start_workout_session",
-        description="Inicia uma nova sessão de treino. Use quando usuário disser que vai começar a treinar.",
+        description="Inicia uma nova sessão de treino. Use quando usuário disser que vai começar a treinar. Sem workout_day_id, abre o próximo treino da ficha.",
         parameters=dict(
             type='object',
             properties={

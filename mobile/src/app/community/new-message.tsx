@@ -28,7 +28,7 @@ export default function NewMessageScreen() {
   };
   const row = (u: { id: string; name: string; profile_picture: string | null; level: number }) =>
     <MediaRow key={u.id} leading={<Avatar name={u.name} uri={u.profile_picture} size={40} />} title={u.name}
-      caption={open.isPending && open.variables === u.id ? 'Abrindo…' : `Nível ${u.level}`} onPress={() => start(u.id)} accessibilityLabel={`Conversar com ${u.name}`} />;
+      caption={open.isPending && open.variables === u.id ? 'Abrindo…' : undefined} onPress={() => start(u.id)} accessibilityLabel={`Conversar com ${u.name}`} />;
 
   return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN}>
     <LargeTitle title="Nova mensagem" />

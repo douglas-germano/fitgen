@@ -10,10 +10,12 @@ from sqlalchemy.orm import defer
 from app.modules.identity.domain.models import User
 from app.modules.training.domain.models import OutdoorSession
 from app.shared.extensions import db
+from app.shared.utils.timezone import utc_to_app_clock
 
 outdoor_bp = Blueprint('outdoor', __name__)
 
 ACTIVITIES = {'run': 'Corrida ao ar livre', 'walk': 'Caminhada ao ar livre', 'bike': 'Pedal ao ar livre'}
+MIN_COUNTED_SECONDS = 5 * 60  # shorter ones stay in the history but feed neither streak nor challenges
 MAX_METERS_PER_SECOND = {'run': 12, 'walk': 12, 'bike': 31}
 
 
@@ -136,7 +138,15 @@ def save_outdoor(activity_id):
         session = db.session.get(OutdoorSession, (user_id, activity_id))
         if session is None:
             raise
-    return jsonify(serialize_outdoor(session, detail=True))
+        return jsonify(serialize_outdoor(session, detail=True))
+    result = serialize_outdoor(session, detail=True)
+    if duration >= MIN_COUNTED_SECONDS:
+        from app.modules.community.application import publisher
+        from app.modules.training.application.session_service import celebrate
+        celebrate(user_id, utc_to_app_clock(end))
+        publisher.on_outdoor_finished(user_id, session, ACTIVITIES[activity])
+        publisher.after_activity(user_id)
+    return jsonify(result)
 
 
 @outdoor_bp.get('/<uuid:activity_id>')
@@ -162,9 +172,10 @@ def delete_outdoor(activity_id):
 @outdoor_bp.get('')
 @jwt_required()
 def list_outdoor():
-    cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=91)
+    days = max(1, min(request.args.get('days', default=91, type=int), 36500))
+    cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=days)
     sessions = OutdoorSession.query.filter(
         OutdoorSession.user_id == UUID(get_jwt_identity()),
         OutdoorSession.started_at >= cutoff,
-    ).options(defer(OutdoorSession.route)).order_by(OutdoorSession.started_at.desc()).all()
+    ).options(defer(OutdoorSession.route)).order_by(OutdoorSession.started_at.desc()).limit(1000).all()
     return jsonify([serialize_outdoor(session) for session in sessions])

@@ -1,3 +1,4 @@
+import type { SessionId } from '@/lib/sessions';
 import type { WorkoutDay, WorkoutPlan } from '@/types/api';
 
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -87,6 +88,12 @@ export function upcomingWorkouts(plan: WorkoutPlan | undefined, count = 2) {
 
 export const workoutTitle = (day: WorkoutDay) => day.name || day.focus || DAY_LABELS[day.day_of_week] || 'Treino';
 
+/** "Treino C - Pernas e Core" and "Treino de Pernas e Core" → "Pernas e Core": the photo already says it is a workout. */
+export function shortTitle(title: string) {
+  const short = title.replace(/^treino\s+(?:\S{1,2}\s*[-–—:]|d[eao]s?\s)\s*(?=\S)/i, '');
+  return short.charAt(0).toUpperCase() + short.slice(1);
+}
+
 /** "6 exercícios · 55 min" (duration estimated from sets × reps + rest). */
 export function workoutSummary(day: WorkoutDay) {
   const minutes = Math.round(
@@ -121,7 +128,9 @@ export type WeekCell = {
   weekday: string;
   /** Planned workout for that weekday, if any. */
   day?: WorkoutDay;
-  /** A workout of at least 5 minutes was logged on that date (health app imports don't count). */
+  /** Guided session planned for a weekday without a workout. */
+  practice?: SessionId;
+  /** A workout or guided session of at least 5 minutes was logged on that date (health app imports don't count). */
   done: boolean;
   today: boolean;
 };
@@ -129,7 +138,7 @@ export type WeekCell = {
 /** Shorter sessions (opened by mistake, a quick test) never count as a workout done. */
 export const MIN_WORKOUT_SECONDS = 5 * 60;
 
-type LoggedSession = { started_at: string; from_health?: boolean; duration_seconds: number; workout_name?: string; workout_day_id?: string | null };
+type LoggedSession = { started_at: string; from_health?: boolean; duration_seconds: number; workout_name?: string; workout_day_id?: string | null; practice_key?: string };
 
 /** A workout logged in the app (not imported from a health app) that lasted long enough to count. */
 export function countsAsWorkout(s: LoggedSession) {
@@ -140,6 +149,7 @@ const sameName = (a?: string | null, b?: string | null) => !!a && !!b && a.trim(
 
 /** Same planned day: by id when the server sends it, else by name (older history); a day without a name takes any. */
 function didDay(s: LoggedSession, day: WorkoutDay) {
+  if (s.practice_key) return false;
   if (s.workout_day_id) return s.workout_day_id === day.id;
   return !day.name || sameName(s.workout_name, day.name);
 }
@@ -159,6 +169,7 @@ export function weekCells(plan: WorkoutPlan | undefined, sessions: LoggedSession
     date,
     weekday: WEEKDAY_SHORT[date.getDay()],
     day: plan?.days?.find((d) => d.day_of_week === DAYS[date.getDay()]),
+    practice: plannedPractice(plan, date),
     done: sessions.some((s) => countsAsWorkout(s) && isSameDay(new Date(s.started_at), date)),
     today: isSameDay(date, now),
   }));
@@ -183,12 +194,37 @@ export function monthWeeks(plan: WorkoutPlan | undefined, sessions: LoggedSessio
       weekday: WEEKDAY_SHORT[date.getDay()],
       // The plan only speaks for this week on: it may not have existed in the earlier ones.
       day: monday < thisMonday && !isSameDay(monday, thisMonday) ? undefined : plan?.days?.find((d) => d.day_of_week === DAYS[date.getDay()]),
+      practice: monday < thisMonday && !isSameDay(monday, thisMonday) ? undefined : plannedPractice(plan, date),
       done: trained.has(date.toDateString()),
       today: isSameDay(date, now),
       inMonth: date.getMonth() === now.getMonth(),
     })));
   }
   return { weeks, current };
+}
+
+/** The guided session planned for a date: only on weekdays without a workout. */
+export function plannedPractice(plan: WorkoutPlan | undefined, date = new Date()): SessionId | undefined {
+  const weekday = DAYS[date.getDay()];
+  return plan?.days?.some((d) => d.day_of_week === weekday) ? undefined : plan?.practices?.[weekday];
+}
+
+/** The guided session `id` done on `date`, if any (`any` length: finishing it is what counts here). */
+export function practiceDone<S extends LoggedSession>(id: SessionId | undefined, sessions: S[], date = new Date()): S | undefined {
+  return id ? sessions.find((s) => s.practice_key === id && isSameDay(new Date(s.started_at), date)) : undefined;
+}
+
+/** One planned day of the week: a workout or a guided session. */
+export type WeekEntry = { weekday: string; date: Date; day?: WorkoutDay; practice?: SessionId };
+
+/** What is planned from today on, one week ahead, in order. */
+export function weekAhead(plan: WorkoutPlan | undefined, from = new Date()): WeekEntry[] {
+  return Array.from({ length: 7 }, (_, i) => new Date(from.getFullYear(), from.getMonth(), from.getDate() + i, 12)).flatMap((date): WeekEntry[] => {
+    const weekday = DAYS[date.getDay()];
+    const day = plan?.days?.find((d) => d.day_of_week === weekday);
+    const practice = plannedPractice(plan, date);
+    return day || practice ? [{ weekday, date, day, practice }] : [];
+  });
 }
 
 /** First planned workout after today, with its date ("Amanhã", "Quinta"…). */

@@ -1,5 +1,5 @@
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
 });
 
 self.addEventListener('activate', (event) => {
@@ -16,7 +16,14 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).catch(async () => (await caches.open(CACHE)).match('/')));
-  } else if (ASSETS.includes(url.pathname)) {
-    event.respondWith(caches.open(CACHE).then(async (cache) => (await cache.match(url.pathname)) ?? fetch(request)));
+  } else if (SHELL.includes(url.pathname) || ASSETS.includes(url.pathname)) {
+    // Photos, fonts and icons are kept the first time they are used, not all at install.
+    event.respondWith(caches.open(CACHE).then(async (cache) => {
+      const saved = await cache.match(url.pathname);
+      if (saved) return saved;
+      const response = await fetch(request);
+      if (response.ok) event.waitUntil(cache.put(url.pathname, response.clone()));
+      return response;
+    }));
   }
 });

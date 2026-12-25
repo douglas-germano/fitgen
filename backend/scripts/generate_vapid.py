@@ -23,4 +23,4 @@ public_b64 = base64.urlsafe_b64encode(public_bytes).decode('utf-8').rstrip('=')
 
 print(f"VAPID_PUBLIC_KEY={public_b64}")
 print(f"VAPID_PRIVATE_KEY={private_pem.replace(chr(10), '\\n')}")
-print(f"VAPID_SUBJECT=mailto:contato@fitgen.app")
+print(f"VAPID_SUBJECT=mailto:suporte@fitgen.pro")

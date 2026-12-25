@@ -194,7 +194,7 @@ try {
           assert.ok(result.includes('Nenhuma refeição registrada neste período.'));
         }
         if (mode === 'content' && file.endsWith('/app/(tabs)/metrics.tsx')) {
-          for (const text of ['Progresso', 'Seu corpo', 'Peso', 'Gordura', 'Músculo', 'Fotos de progresso', 'Para quem gosta de números', 'Registros']) {
+          for (const text of ['Progresso', 'Seu corpo', 'Peso', 'Gordura', 'Músculo', 'Seu caminho em fotos', 'Para quem gosta de números', 'Registros']) {
             assert.ok(result.includes(text), `Missing metrics content: ${text}`);
           }
         }
@@ -220,9 +220,9 @@ try {
             assert.ok(result.includes('Mostrar o mês inteiro'));
             const today = new Date();
             const days = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
-            const cells = result.match(/aria-label="[^"]*(?:sem treino|treino planejado|treino feito)[^"]*"/g);
+            const cells = result.match(/aria-label="[^"]*, \d+, (?:livre|treino planejado|feito|[^",]+ no plano)[^"]*"/g);
             assert.ok(cells.length >= days && cells.length % 7 === 0, 'the calendar has every week of the month');
-            assert.equal(cells.filter((cell) => cell.includes('treino feito, hoje')).length, 1);
+            assert.equal(cells.filter((cell) => cell.includes("feito, hoje")).length, 1);
           } else {
             assert.ok(result.includes('Montar meu plano') && !result.includes('Mostrar o mês inteiro'));
           }
@@ -270,7 +270,7 @@ try {
         }
         if (mode === 'content' && file.endsWith('/community/group/[id].tsx')) {
           assert.ok(result.includes('Configurações do clube'), 'admin opens the club options from the gear');
-          assert.ok(result.includes('ver membros e ranking'), 'club header opens members and ranking');
+          assert.ok(result.includes(', ver membros"'), 'club header opens the members');
           assert.ok(result.includes('Adicionar ao clube'), 'club uses the shared floating add button');
           assert.ok(!result.includes('Membros e ranking') && !result.includes('Nova publicação'), 'no shortcuts or publication button above club feed');
           assert.ok(!result.includes('Editar grupo') && !result.includes('Excluir grupo') && !result.includes('Alterar foto do clube'), 'club feed does not contain settings');
@@ -314,7 +314,7 @@ try {
       const html = renderToStaticMarkup(React.createElement(AppThemeProvider, null, React.createElement(load(path.join(root, 'app/onboarding.tsx')).default)));
       assert.ok(html.includes('Seu começo no FitGen'));
       if (i < onboardingSteps.length) assert.ok(html.includes(onboardingSteps[i].question), `question ${i} renders`);
-      else assert.ok(html.includes(saved ? 'Ir para o painel' : 'Salvar e continuar'));
+      else assert.ok(html.includes(saved ? 'Ir para o início' : 'Salvar e continuar'));
       assert.ok(!html.includes('undefined') && !html.includes('NaN'));
       onboardingStates = null; count++;
     }

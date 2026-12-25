@@ -7,6 +7,8 @@ from app.shared.utils.timezone import iso_app_clock, now_cuiaba
 
 notifications_bp = Blueprint('notifications', __name__)
 
+MAX_LISTED = 100
+
 @notifications_bp.route('/', methods=['GET'])
 @jwt_required()
 def get_user_notifications():
@@ -20,7 +22,7 @@ def get_user_notifications():
         description: List of notifications
     """
     current_user_id = get_jwt_identity()
-    notifications = Notification.query.filter_by(user_id=current_user_id).order_by(Notification.created_at.desc()).all()
+    notifications = Notification.query.filter_by(user_id=current_user_id).order_by(Notification.created_at.desc()).limit(MAX_LISTED).all()
     
     return jsonify([
         {
@@ -51,7 +53,7 @@ def get_unread_notifications():
     notifications = Notification.query.filter_by(
         user_id=current_user_id,
         is_read=False
-    ).order_by(Notification.created_at.desc()).all()
+    ).order_by(Notification.created_at.desc()).limit(MAX_LISTED).all()
     
     return jsonify([
         {
@@ -94,7 +96,7 @@ def register_device_token():
     """
     
     current_user_id = get_jwt_identity()
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     
     token_str = data.get('token')
     platform = data.get('platform')
@@ -106,7 +108,8 @@ def register_device_token():
     
     if platform == 'web':
         # Web Push: requires subscription object
-        if not subscription or not subscription.get('endpoint'):
+        keys = subscription.get('keys') if isinstance(subscription, dict) else None
+        if not isinstance(keys, dict) or not all((subscription.get('endpoint'), keys.get('p256dh'), keys.get('auth'))):
             return jsonify({"msg": "subscription is required for web platform"}), 400
         
         # Find by user + platform (web users may have multiple browsers)
@@ -212,6 +215,16 @@ def send_test_push():
         "ready_platforms": sorted(push_service.ready_platforms()),
         "devices": [{k: r.get(k) for k in ("platform", "success", "error")} for r in results],
     })
+
+
+@notifications_bp.route('/read-all', methods=['POST'])
+@jwt_required()
+def mark_all_as_read():
+    """Mark every notification of the person as read."""
+    updated = Notification.query.filter_by(user_id=get_jwt_identity(), is_read=False).update(
+        {'is_read': True}, synchronize_session=False)
+    db.session.commit()
+    return jsonify({"updated": updated})
 
 
 @notifications_bp.route('/<uuid:notification_id>/read', methods=['POST'])

@@ -9,6 +9,7 @@ from datetime import datetime
 from unittest.mock import patch
 from uuid import uuid4
 from flask import Flask
+from PIL import Image
 from flask_jwt_extended import JWTManager, create_access_token
 from app.shared.extensions import db
 from app.shared import model_registry  # noqa: F401
@@ -19,7 +20,13 @@ from app.modules.analytics.interface.routes_metrics import metrics_bp
 from app.modules.analytics.interface import routes_progress
 from app.modules.analytics.interface.routes_progress import progress_bp
 
-JPEG = b'\xff\xd8\xff\xe0' + b'\0' * 32
+def photo(fmt):
+    out = io.BytesIO()
+    Image.new('RGB', (40, 60), (120, 90, 60)).save(out, fmt)
+    return out.getvalue()
+
+
+JPEG = photo('JPEG')
 
 
 class MetricsProgressTests(unittest.TestCase):
@@ -34,7 +41,7 @@ class MetricsProgressTests(unittest.TestCase):
         self.addCleanup(self.ctx.pop)
         self.addCleanup(db.engine.dispose)
         self.addCleanup(db.session.remove)
-        db.metadata.create_all(db.engine, tables=[db.metadata.tables[n] for n in ['users', 'user_profiles', 'body_metrics', 'progress_photos']])
+        db.metadata.create_all(db.engine, tables=[db.metadata.tables[n] for n in ['users', 'user_profiles', 'body_metrics', 'health_imports', 'progress_photos']])
         self.users = [User(name='Teste', email=f'{i}@test.invalid', password_hash='unused') for i in range(2)]
         db.session.add_all(self.users); db.session.flush()
         for user in self.users:
@@ -77,7 +84,7 @@ class MetricsProgressTests(unittest.TestCase):
         res = self.client.put(f'/api/metrics/{old.id}', headers=self.headers[0], json={'weight_kg': 81, 'waist_cm': 85, 'notes': 'x'})
         self.assertEqual(res.status_code, 200, res.json)
         self.assertEqual((res.json['weight_kg'], res.json['waist_cm'], res.json['notes']), (81, 85, 'x'))
-        self.assertEqual(self.current_weight(), 80)
+        self.assertEqual(self.current_weight(), 79)  # the latest weight, not the one just edited
         self.assertEqual(self.client.put(f'/api/metrics/{new.id}', headers=self.headers[0], json={'weight_kg': 77.5}).status_code, 200)
         self.assertEqual(self.current_weight(), 77.5)
 

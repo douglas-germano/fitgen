@@ -29,7 +29,7 @@ class DirectMessageTests(unittest.TestCase):
         for bp in (messages_bp, people_bp, groups_bp):
             self.app.register_blueprint(bp, url_prefix='/community')
         self.ctx = self.app.app_context(); self.ctx.push(); self.addCleanup(self.ctx.pop)
-        needed = ['users', 'user_profiles', 'notifications', 'workout_sessions', 'user_streaks', 'meals', 'hydration_logs', 'hydration_goals', 'achievements', 'user_achievements', 'audit_logs', 'referral_rewards']
+        needed = ['users', 'user_profiles', 'notifications', 'workout_sessions', 'exercise_logs', 'outdoor_sessions', 'practice_sessions', 'body_metrics', 'diet_plans', 'user_streaks', 'meals', 'hydration_logs', 'hydration_goals', 'achievements', 'user_achievements', 'audit_logs', 'referral_rewards']
         db.metadata.create_all(db.engine, tables=[db.metadata.tables[n] for n in needed if n in db.metadata.tables] + ALL_TABLES)
         self.addCleanup(db.engine.dispose); self.addCleanup(db.session.remove)
         self.users = [User(name=f'Pessoa {i}', email=f'dm{i}@test.invalid', password_hash='unused') for i in range(3)]

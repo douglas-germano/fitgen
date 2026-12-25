@@ -45,7 +45,7 @@ class CommunityTests(unittest.TestCase):
         self.ctx = self.app.app_context(); self.ctx.push()
         self.addCleanup(self.ctx.pop)
         # Legacy analytics constraints use PG-specific casts; this suite only needs these tables.
-        needed = ['users', 'user_profiles', 'workout_sessions', 'meals', 'hydration_logs', 'hydration_goals', 'user_streaks', 'achievements', 'user_achievements', 'workout_plans', 'workout_days', 'notifications', 'audit_logs', 'referral_rewards']
+        needed = ['users', 'user_profiles', 'workout_sessions', 'exercise_logs', 'outdoor_sessions', 'practice_sessions', 'body_metrics', 'diet_plans', 'diet_preferences', 'meals', 'hydration_logs', 'hydration_goals', 'user_streaks', 'achievements', 'user_achievements', 'workout_plans', 'workout_days', 'notifications', 'audit_logs', 'referral_rewards']
         db.metadata.create_all(db.engine, tables=[db.metadata.tables[n] for n in needed] + ALL_TABLES)
         self.addCleanup(db.engine.dispose)
         self.addCleanup(db.session.remove)
@@ -344,7 +344,7 @@ class CommunityTests(unittest.TestCase):
     def test_group_photo_create_read_replace_remove_and_permissions(self):
         from pathlib import Path
         self.app.config['COMMUNITY_MODERATION_ENABLED'] = False
-        jpeg = b'\xff\xd8\xff\xe0' + b'\0' * 32
+        jpeg = real_jpeg((64, 64))
         response = self.request('/groups', method='post', data={'name': 'Clube com foto', 'file': (io.BytesIO(jpeg), 'IMG.HEIC')})
         self.assertEqual(response.status_code, 201, response.json)
         group = response.json
@@ -379,7 +379,7 @@ class CommunityTests(unittest.TestCase):
         res = self.request('/groups', method='post', data={'name': 'Clube', 'file': (io.BytesIO(b'invalid'), 'a.jpg')})
         self.assertEqual(res.status_code, 400)
         self.assertEqual(CommunityGroup.query.count(), 0)
-        jpeg = b'\xff\xd8\xff\xe0' + b'\0' * 32
+        jpeg = real_jpeg((64, 64))
         with patch('app.modules.community.interface.routes_feed.MAX_POST_IMAGE_BYTES', 16):
             res = self.request('/groups', method='post', data={'name': 'Clube', 'file': (io.BytesIO(jpeg), 'a.jpg')})
             self.assertEqual(res.status_code, 400)
@@ -432,7 +432,7 @@ class CommunityTests(unittest.TestCase):
 
     def test_official_clubs_and_challenges_seed_once_and_pro_needs_premium(self):
         from datetime import datetime, timedelta
-        from app.commands import OFFICIAL_CHALLENGES, seed_official_challenges
+        from app.modules.community.application.official import OFFICIAL_CHALLENGES, seed_official_challenges
         from app.modules.community.application import official
         from app.modules.community.domain.models import Challenge, CommunityGroup
         self.assertEqual(official.seed_official_clubs(), 5)
@@ -471,7 +471,7 @@ class CommunityTests(unittest.TestCase):
         self.app.config['COMMUNITY_MODERATION_ENABLED'] = False
         for bad in ('true', 'false', None, 1, 'invalid'):
             self.assertEqual(self.request('/groups', method='post', json={'name': 'Clube', 'is_public': bad}).status_code, 400)
-        jpeg = b'\xff\xd8\xff\xe0' + b'\0' * 32
+        jpeg = real_jpeg((64, 64))
         public = self.request('/groups', method='post', data={'name': 'Público', 'is_public': 'true', 'file': (io.BytesIO(jpeg), 'a.jpg')}).json
         self.assertTrue(public['is_public'])
         self.assertEqual(self.request('/groups/' + public['id'] + '/image', 1).status_code, 200)

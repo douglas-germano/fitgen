@@ -32,10 +32,10 @@ export default function PeopleScreen() {
     <Group title="Seguindo">
       {friends.isLoading && <GroupRow icon={UserRound} title="Carregando…" />}
       {friends.data?.friends.length === 0 && <GroupRow icon={UserRound} title="Ninguém ainda" caption="As pessoas aparecem aqui depois que aceitarem sua solicitação." />}
-      {friends.data?.friends.map(f => <MediaRow key={f.id} leading={<Avatar name={f.user.name} uri={f.user.profile_picture} size={40} />} title={f.user.name} caption={`Nível ${f.user.level}`} onPress={() => openProfile(f.user.id)} />)}
+      {friends.data?.friends.map(f => <MediaRow key={f.id} leading={<Avatar name={f.user.name} uri={f.user.profile_picture} size={40} />} title={f.user.name} onPress={() => openProfile(f.user.id)} />)}
     </Group>
     {!!friends.data?.followers?.length && <Group title="Seguidores">
-      {friends.data.followers.map(f => <MediaRow key={f.id} leading={<Avatar name={f.user.name} uri={f.user.profile_picture} size={40} />} title={f.user.name} caption={`Nível ${f.user.level}`} onPress={() => openProfile(f.user.id)} />)}
+      {friends.data.followers.map(f => <MediaRow key={f.id} leading={<Avatar name={f.user.name} uri={f.user.profile_picture} size={40} />} title={f.user.name} onPress={() => openProfile(f.user.id)} />)}
     </Group>}
     {!!friends.data?.sent.length && <Group title="Solicitações enviadas">
       {friends.data.sent.map(f => <MediaRow key={f.id} leading={<Avatar name={f.user.name} uri={f.user.profile_picture} size={40} />} title={f.user.name} onPress={() => openProfile(f.user.id)}

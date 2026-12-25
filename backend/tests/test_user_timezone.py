@@ -105,7 +105,7 @@ class UserTimezoneTests(Clock):
         for bp in (challenges_bp, groups_bp, people_bp, messages_bp):
             self.app.register_blueprint(bp, url_prefix='/community')
         ctx = self.app.app_context(); ctx.push(); self.addCleanup(ctx.pop)
-        needed = ['users', 'user_profiles', 'workout_sessions', 'exercise_logs', 'outdoor_sessions', 'meals', 'hydration_logs', 'hydration_goals',
+        needed = ['users', 'user_profiles', 'workout_sessions', 'exercise_logs', 'outdoor_sessions', 'practice_sessions', 'meals', 'hydration_logs', 'hydration_goals',
                   'user_streaks', 'achievements', 'user_achievements', 'workout_plans', 'workout_days', 'diet_plans', 'diet_preferences', 'notifications',
                   'body_metrics', 'referral_rewards', 'subscriptions', 'device_tokens', 'notification_preferences']
         db.metadata.create_all(db.engine, tables=[db.metadata.tables[n] for n in needed] + ALL_TABLES)
@@ -259,7 +259,7 @@ class UserTimezoneTests(Clock):
         item = self.challenge('hydration_days', 3, date(2026, 12, 20), date(2026, 12, 30))
         for minute in (50, 59):
             self.at(MANAUS, 2026, 12, 24, 22, minute); db.session.add(HydrationLog(user_id=self.ana.id, amount_ml=500))
-        self.at(MANAUS, 2026, 12, 24, 23, 30); db.session.add(HydrationLog(user_id=self.ana.id, amount_ml=1000)); db.session.commit()
+        self.at(MANAUS, 2026, 12, 24, 23, 30); db.session.add(HydrationLog(user_id=self.ana.id, amount_ml=1500)); db.session.commit()
         self.assertEqual(challenges.progress_by_user(item)[self.ana.id], 1)
 
     def test_last_minute_workout_completes_the_challenge_in_the_persons_timezone(self):

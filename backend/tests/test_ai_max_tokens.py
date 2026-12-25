@@ -32,8 +32,6 @@ class MaxTokensTests(unittest.TestCase):
             self.assertEqual(self.sent(post)['max_tokens'], MAX_TOKENS['diet_week'])
             self.ai.generate_text('x')
             self.assertEqual(self.sent(post)['max_tokens'], MAX_TOKENS['default'])
-            self.ai.transcribe_audio(b'abc', 'audio/ogg')
-            self.assertEqual(self.sent(post)['max_tokens'], MAX_TOKENS['transcription'])
             self.ai.generate_with_functions('oi', [{'type': 'function'}], lambda n, a: {})
             self.assertEqual(self.sent(post)['max_tokens'], MAX_TOKENS['coach'])
 

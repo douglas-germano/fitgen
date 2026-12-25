@@ -19,7 +19,9 @@ class Config:
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(seconds=int(os.environ.get('JWT_ACCESS_TOKEN_EXPIRES', 7200)))  # 2 hours
     JWT_REFRESH_TOKEN_EXPIRES = timedelta(seconds=int(os.environ.get('JWT_REFRESH_TOKEN_EXPIRES', 2592000)))  # 30 days
 
-    # Cache Configuration
+    # Largest request the API reads (photos go up to 10 MB each).
+    MAX_CONTENT_LENGTH = 16 * 1024 * 1024
+
     # Cache Configuration
     CACHE_TYPE = 'RedisCache'
     if os.environ.get('REDIS_URL'):
@@ -41,5 +43,4 @@ class ProductionConfig(Config):
 config = {
     'development': DevelopmentConfig,
     'production': ProductionConfig,
-    'default': DevelopmentConfig
 }

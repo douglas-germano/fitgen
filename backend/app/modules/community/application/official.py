@@ -6,9 +6,16 @@ recognise the PRO club. Admin edits (name, photo, description) are never overwri
 The PRO club is private: it does not take invite codes from free users and is joined from the
 app's Clubes tab only while the person has Premium (`is_premium`).
 """
+import calendar
+import logging
 import uuid
 
+from sqlalchemy import text
+
 from app.shared.extensions import db
+from app.shared.utils.timezone import get_today_cuiaba
+
+log = logging.getLogger(__name__)
 
 NAMESPACE = uuid.UUID('6f1d3c2a-9b4e-4d1a-8c7f-2e5a0b9d4c11')
 OWNER_EMAIL = 'clubes-oficiais@fitgen.pro'
@@ -67,3 +74,42 @@ def seed_official_clubs() -> int:
         created += 1
     db.session.commit()
     return created
+
+
+OFFICIAL_CHALLENGES = [
+    {"title": "12 treinos no mês", "description": "Treine 12 vezes até o fim do mês. Três por semana já resolve!", "metric": "workouts", "target": 12},
+    {"title": "20 dias ativos", "description": "Registre treino, refeição ou água em 20 dias do mês.", "metric": "active_days", "target": 20},
+    {"title": "Hidratação em dia", "description": "Bata sua meta de água em 15 dias do mês.", "metric": "hydration_days", "target": 15},
+    {"title": "600 minutos de treino", "description": "Some 10 horas de treino no mês: cerca de 20 minutos por dia.", "metric": "workout_minutes", "target": 600},
+    {"title": "Diário alimentar", "description": "Registre 60 refeições no mês: duas por dia já chegam lá.", "metric": "meals", "target": 60},
+]
+_seeded_month = None  # this process already saw the month's challenges
+
+
+def seed_official_challenges() -> int:
+    """This month's public FitGen challenges; returns how many were created (idempotent)."""
+    from app.modules.community.domain.models import Challenge
+    start = get_today_cuiaba().replace(day=1)
+    end = start.replace(day=calendar.monthrange(start.year, start.month)[1])
+    if db.engine.dialect.name == 'postgresql':
+        # Two people opening the list at midnight on the 1st must not create two sets.
+        db.session.execute(text('SELECT pg_advisory_xact_lock(2026122501)'))
+    existing = {title for (title,) in db.session.query(Challenge.title).filter_by(is_public=True, start_date=start)}
+    missing = [data for data in OFFICIAL_CHALLENGES if data['title'] not in existing]
+    db.session.add_all([Challenge(is_public=True, start_date=start, end_date=end, **data) for data in missing])
+    db.session.commit()
+    return len(missing)
+
+
+def ensure_month_challenges() -> None:
+    """A new month starts without waiting for a deploy. Cheap: one check per process and month."""
+    global _seeded_month
+    month = get_today_cuiaba().replace(day=1)
+    if _seeded_month == month:
+        return
+    try:
+        seed_official_challenges()
+        _seeded_month = month
+    except Exception:  # noqa: BLE001 - the list still opens with what exists
+        db.session.rollback()
+        log.exception('could not create the month challenges')

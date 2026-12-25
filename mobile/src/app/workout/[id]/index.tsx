@@ -1,10 +1,10 @@
 import { AppAlert, AppActionSheet } from '@/lib/feedback';
-import { QueryError, Button, Chip, Dialog, Input, MoreButton, Page, PageSkeleton, Row, Text, HeaderButton, LargeTitle } from '@/components/ui';
+import { QueryError, Button, Chip, Dialog, Input, MoreButton, Page, PageSkeleton, Text, HeaderButton, LargeTitle } from '@/components/ui';
 import { coverFor, Hero, MetricRow, PlanRow } from '@/components/cinematic';
 import { useColors } from '@/providers/theme';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { CalendarDays, ClipboardList, Clock, Dumbbell, Pencil, Play, Plus, Zap } from 'lucide-react-native';
+import { CalendarDays, ClipboardList, Dumbbell, Pencil, Play, Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 
@@ -20,6 +20,7 @@ import {
   exerciseLine,
   formatDayMonth,
   isSameDay,
+  shortTitle,
   sortedDays,
   WEEKDAY_SHORT,
   workoutMinutes,
@@ -39,7 +40,7 @@ function isToday(day: WorkoutDay) {
 }
 
 /** "Seg · Peito" — or "Hoje · Peito" for today's workout. */
-const dayChipLabel = (day: WorkoutDay) => `${isToday(day) ? 'Hoje' : WEEKDAY_SHORT[DAY_INDEX[day.day_of_week]] ?? ''} · ${workoutTitle(day)}`;
+const dayChipLabel = (day: WorkoutDay) => `${isToday(day) ? 'Hoje' : WEEKDAY_SHORT[DAY_INDEX[day.day_of_week]] ?? ''} · ${shortTitle(workoutTitle(day))}`;
 
 export default function WorkoutPlanScreen() {
   const Colors = useColors();
@@ -70,7 +71,7 @@ export default function WorkoutPlanScreen() {
   const reload = () => queryClient.invalidateQueries({ queryKey: ['workout', id] });
 
   const remove = (ex: Exercise) =>
-    AppAlert.alert('Remover Exercício?', `"${ex.name}" será removido deste treino.`, [
+    AppAlert.alert('Remover exercício?', `"${ex.name}" será removido deste treino.`, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Remover',
@@ -104,6 +105,8 @@ export default function WorkoutPlanScreen() {
   const sets = activeDay ? activeDay.exercises.reduce((sum, ex) => sum + ex.sets, 0) : 0;
   const minutes = activeDay ? workoutMinutes(activeDay) : 0;
   const groups = activeDay?.muscle_groups?.map(muscleLabel).filter(Boolean) ?? [];
+  const title = activeDay ? shortTitle(workoutTitle(activeDay)) : '';
+  const focus = activeDay?.focus;
   const today = activeDay ? isToday(activeDay) : false;
 
   return (
@@ -117,25 +120,21 @@ export default function WorkoutPlanScreen() {
       floatingFooter
       footer={
         activeDay?.exercises.length ? (
-          <Button floating size="lg" icon={Play} title="Iniciar treino" onPress={() => router.push(`/workout/${plan.id}/play/${activeDay.id}`)} />
+          <Button floating size="lg" icon={Play} title="Começar treino" onPress={() => router.push(`/workout/${plan.id}/play/${activeDay.id}?start=1`)} />
         ) : undefined
       }>
       {activeDay ? (
         <>
           <Pressable onPress={() => setRenaming({ kind: 'day', id: activeDay.id, name: workoutTitle(activeDay) })} accessibilityRole="button"
             accessibilityHint="Renomear treino" style={({ pressed }) => ({ gap: 4, opacity: pressed ? 0.7 : 1 })}>
-            <LargeTitle title={workoutTitle(activeDay)} />
-            <Text font="display" color={Colors.volt} style={{ fontSize: 19, lineHeight: 24, fontWeight: '500' }}>
-              {capitalize(activeDay.focus ?? DAY_LABELS[activeDay.day_of_week] ?? 'Treino')}
-            </Text>
+            <LargeTitle title={title} />
+            {focus && focus.toLowerCase() !== title.toLowerCase() ? (
+              <Text font="display" color={Colors.inkMuted} style={{ fontSize: 17, lineHeight: 22 }}>{capitalize(focus)}</Text>
+            ) : null}
           </Pressable>
-          <Row style={{ gap: Spacing.four }}>
-            <Row style={{ gap: 6 }}><Clock size={14} color={Colors.inkBody} /><Text style={{ fontSize: 12 }} color={Colors.inkBody}>{minutes} min</Text></Row>
-            <Row style={{ gap: 6 }}><Zap size={14} color={Colors.inkBody} /><Text style={{ fontSize: 12 }} color={Colors.inkBody}>{activeDay.exercises.length} exercícios</Text></Row>
-          </Row>
           {groups.length > 0 && (
             <Text style={{ fontSize: 13, lineHeight: 21 }} color={Colors.inkBody}>
-              Hoje o foco é {groups.join(', ').toLowerCase()}. Desça devagar e use o descanso entre as séries.
+              {today ? 'Hoje o foco é' : 'O foco é'} {groups.join(', ').toLowerCase()}. Desça devagar e use o descanso entre as séries.
             </Text>
           )}
 

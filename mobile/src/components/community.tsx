@@ -12,7 +12,7 @@ import {
   MessageCircle,
   MoreHorizontal,
   PenLine,
-  Trophy,
+  Flag,
   UserPlus,
   Users,
   type LucideIcon } from 'lucide-react-native';
@@ -33,7 +33,7 @@ const TYPE_ICONS: Record<string, { icon: LucideIcon }> = {
   streak: { icon: Flame },
   achievement: { icon: Award },
   hydration_goal: { icon: Droplets },
-  challenge_completed: { icon: Trophy },
+  challenge_completed: { icon: Flag },
   group_joined: { icon: UserPlus },
   post: { icon: PenLine },
 };
@@ -226,7 +226,7 @@ export function ChallengeCard({ challenge: c, onPress, largeCover = false }: {
   const uri = imageUri(cover.data);
   const progress = c.my_progress ?? 0;
   const pct = c.target ? (progress / c.target) * 100 : 0;
-  const Icon = c.completed ? Trophy : c.is_public ? Globe : Users;
+  const Icon = c.completed ? Flag : c.is_public ? Globe : Users;
   return (
     <Pressable onPress={onPress ?? (() => router.push(`/community/challenge/${c.id}`))} accessibilityRole="button" accessibilityLabel={`Desafio ${c.title}`}
       style={({ pressed }) => ({ paddingVertical: Spacing.four, gap: Spacing.three, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.line, opacity: pressed ? 0.5 : 1 })}>
@@ -337,16 +337,16 @@ function ActivityImage({ id, aspect }: { id: string; aspect: number }) {
   const query = useQuery({ queryKey: ['community', 'image', id], queryFn: () => api<ImagePayload>(`/community/activities/${id}/image`), ...imageQueryOptions });
   const uri = imageUri(query.data);
   if (!uri) return <View style={{ width: '100%', aspectRatio: aspect, alignItems: 'center', justifyContent: 'center', backgroundColor: undefined }}><Text variant="caption">{query.error ? 'Foto indisponível' : 'Carregando foto…'}</Text></View>;
-  return <Image source={{ uri }} cachePolicy={query.data?.url ? 'disk' : 'none'} recyclingKey={id} style={{ width: '100%', aspectRatio: aspect, borderRadius: Radius.md, borderCurve: 'continuous' }} contentFit="cover" accessibilityLabel="Foto da publicação" />;
+  return <Image source={{ uri, cacheKey: `post-${id}` }} cachePolicy={query.data?.url ? 'disk' : 'none'} recyclingKey={id} style={{ width: '100%', aspectRatio: aspect, borderRadius: Radius.md, borderCurve: 'continuous' }} contentFit="cover" accessibilityLabel="Foto da publicação" />;
 }
 
 /** Titled list of challenge cards with loading, error and empty states as group rows. */
 export function ChallengeSection({ title, query, empty }: { title: string; query: ReturnType<typeof useChallenges>; empty: string }) {
   return <View style={{ gap: Spacing.three }}>
     <GroupTitle title={title} />
-    {query.isLoading && <Group><GroupRow icon={Trophy} title="Carregando desafios…" /></Group>}
-    {query.error && <Group><GroupRow icon={Trophy} title="Não foi possível carregar" caption="Toque para tentar novamente" onPress={() => query.refetch()} /></Group>}
-    {query.data?.length === 0 && <Group><GroupRow icon={Trophy} title="Nenhum desafio" caption={empty} captionLines={3} /></Group>}
+    {query.isLoading && <Group><GroupRow icon={Flag} title="Carregando desafios…" /></Group>}
+    {query.error && <Group><GroupRow icon={Flag} title="Não foi possível carregar" caption="Toque para tentar novamente" onPress={() => query.refetch()} /></Group>}
+    {query.data?.length === 0 && <Group><GroupRow icon={Flag} title="Nenhum desafio" caption={empty} captionLines={3} /></Group>}
     {query.data?.map(c => <ChallengeCard key={c.id} challenge={c} />)}
   </View>;
 }

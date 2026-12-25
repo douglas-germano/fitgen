@@ -145,8 +145,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "O FitGen usa suas fotos para estimar as calorias das refeições.",
-          "cameraPermission": "O FitGen usa a câmera para fotografar suas refeições e estimar as calorias.",
+          "photosPermission": "O FitGen usa as fotos que você escolher para estimar refeições, registrar seu progresso, seu perfil e a comunidade.",
+          "cameraPermission": "O FitGen usa a câmera para fotografar refeições, seu progresso, seu perfil e publicações da comunidade.",
           "microphonePermission": false
         }
       ],

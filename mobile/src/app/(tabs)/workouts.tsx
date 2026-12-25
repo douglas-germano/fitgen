@@ -1,7 +1,7 @@
 import { AppAlert } from '@/lib/feedback';
 import { QueryError, Button, Dialog, HeaderButton, ListItem, Page, PageSkeleton, TopBar, type DialogHandle } from '@/components/ui';
 import { router, useFocusEffect } from 'expo-router';
-import { BookOpen, Dumbbell, History, Play, SlidersHorizontal, Sparkles } from 'lucide-react-native';
+import { BookOpen, Dumbbell, History, NotebookPen, Play, SlidersHorizontal, Sparkles } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -9,26 +9,31 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { coverFor } from '@/components/cinematic';
 import { PhotoAction, PhotoButton, PhotoStory, PlainList, PlainRow, SectionTitle } from '@/components/editorial';
 import { SCREEN_COLUMN } from '@/components/grouped';
-import { dayMeta, shortTitle } from '@/components/home-editorial';
+import { dayMeta, entryTitle } from '@/components/home-editorial';
 import { BelowMonth, MonthCalendar, MonthTitle, useMonthPull } from '@/components/month-pull';
 import { BUBBLE_CLEARANCE, OttoBubble } from '@/components/action-menu';
 import { openSession, SessionRows } from '@/components/checkin';
 import { KIND_LABELS, PRACTICE_LIST, SESSIONS, sessionMinutes } from '@/lib/sessions';
 import { useSessionsDone } from '@/lib/checkin';
 import { Control, Spacing } from '@/constants/theme';
-import { useActiveSession, useActiveWorkoutPlan, useGenerateWorkout, useWorkoutHistory } from '@/hooks/queries';
+import { useActiveSession, useActiveWorkoutPlan, useGenerateWorkout, useProfile, useWorkoutHistory } from '@/hooks/queries';
 import { errorMessage, isPremiumRequired } from '@/lib/api';
 import {
   monthWeeks,
-  nextWorkout,
   relativeDayLabel,
   sessionForDay,
+  plannedPractice,
+  practiceDone,
   sortedDays,
   todaysWorkout,
+  weekAhead,
   workoutMinutes,
   workoutTitle,
   DAY_LABELS,
+  shortTitle,
 } from '@/lib/workout';
+import { distanceLabel } from '@/lib/outdoor';
+import { readDraft, type OutdoorDraft } from '@/lib/outdoor-recording';
 import type { WorkoutDay, WorkoutPlan } from '@/types/api';
 import { usePremium } from '@/hooks/use-premium';
 
@@ -43,11 +48,15 @@ export default function WorkoutsScreen() {
   const { requirePremium } = usePremium();
   const { width } = useWindowDimensions();
   const [pickerOpen, setPickerOpen] = useState(false);
+  const owner = useProfile().data?.id;
+  const [outdoor, setOutdoor] = useState<OutdoorDraft | null>(null);
   const sessionsDone = new Set(useSessionsDone().data ?? []);
 
   // A session left open elsewhere (or just finished) must show up when the tab regains focus.
   const refetchActive = active.refetch;
   useFocusEffect(useCallback(() => { void refetchActive(); }, [refetchActive]));
+  // A run, walk or ride left unfinished on this phone.
+  useFocusEffect(useCallback(() => { setOutdoor(owner ? readDraft(owner) : null); }, [owner]));
 
   const month = monthWeeks(plan, (history.data ?? []).filter((session) => !session.outdoor_type));
   // The pull opens the month, so it also does what pull-to-refresh did here.
@@ -60,8 +69,8 @@ export default function WorkoutsScreen() {
   // The first plan is free; replacing it is a Premium (AI) feature.
   const confirmGenerate = () => (plan && !requirePremium('workout_plan')) ? undefined :
     AppAlert.alert(
-      'Montar um novo plano?',
-      'O Otto monta um plano novo no lugar do atual. O plano atual e o seu histórico ficam guardados.',
+      plan ? 'Montar um novo plano?' : 'Montar seu plano?',
+      plan ? 'O Otto monta um plano novo no lugar do atual. O plano atual e o seu histórico ficam guardados.' : 'O Otto monta sua semana de treinos com base no que você já contou.',
       [
         { text: 'Cancelar', style: 'cancel' },
         {
@@ -83,9 +92,12 @@ export default function WorkoutsScreen() {
   // Only a session of today's workout, long enough to count, marks today as done.
   const todaySession = sessionForDay(today, sessions.filter((s) => !s.outdoor_type));
   const activeSession = active.data ?? null;
-  const next = nextWorkout(plan);
+  // The carousel opens on today and runs one week ahead: workouts and guided sessions together, as in the plan.
+  const ahead = weekAhead(plan);
+  const practiceToday = plannedPractice(plan);
+  const next = ahead.find((entry) => entry.date.getDate() !== new Date().getDate());
   const start = (day: WorkoutDay) => {
-    if (plan) router.push(`/workout/${plan.id}/play/${day.id}`);
+    if (plan) router.push(`/workout/${plan.id}/play/${day.id}?start=1`);
   };
   const resume = () => activeSession && router.push(`/workout/${activeSession.plan_id}/play/${activeSession.workout_day_id}`);
 
@@ -98,10 +110,6 @@ export default function WorkoutsScreen() {
   const todayDone = !!(today && todaySession) && activeSession?.workout_day_id !== today?.id;
   const todayActive = !!today && activeSession?.workout_day_id === today.id;
 
-  // The carousel opens on today (or the next workout) and runs through the rest of the week.
-  const days = sortedDays(plan);
-  const first = Math.max(0, days.findIndex((day) => day.id === (today ?? next?.day)?.id));
-  const upcoming = [...days.slice(first), ...days.slice(0, first)];
   const cardWidth = Math.min(340, Math.round(width * 0.78));
   const cardStyle = { width: cardWidth, height: Math.round(cardWidth * 1.38) };
   const practiceWidth = Math.min(260, Math.round(width * 0.62));
@@ -130,25 +138,49 @@ export default function WorkoutsScreen() {
             title={`Retomar treino · ${activeMinutes < 1 ? 'iniciado agora' : `há ${activeMinutes} min`}`} onPress={resume} />
         )}
 
+        {outdoor && (
+          <Button size="lg" variant="outline" icon={Play} title={`Retomar percurso · ${distanceLabel(outdoor.meters)}`} onPress={() => router.push('/outdoor')} />
+        )}
+
         {!plan ? (
           <PhotoStory cover="fullbody" title="Um plano feito para você" meta="O Otto usa o seu objetivo e os dias que você tem livres. Leva 1 minuto."
             titleSize={32} style={{ height: 460 }}>
-            <PhotoAction icon={Sparkles} title={generate.isPending ? 'Montando…' : 'Montar meu plano'} onPress={confirmGenerate} disabled={generate.isPending} />
+            <View style={{ gap: Spacing.three }}>
+              <PhotoAction icon={Sparkles} title={generate.isPending ? 'Montando…' : 'Montar meu plano'} onPress={confirmGenerate} disabled={generate.isPending} />
+              <PhotoButton title="Montar minha ficha" onPress={() => router.push('/workout/new')} />
+            </View>
           </PhotoStory>
         ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToInterval={cardWidth + Spacing.three}
             style={{ marginHorizontal: -Spacing.five }} contentContainerStyle={{ paddingHorizontal: Spacing.five, gap: Spacing.three }}>
-            {!today && (
+            {!today && !practiceToday && (
               // Rest is part of the plan: a short mobility session, with the workout still one tap away.
               <PhotoStory cover={SESSIONS.mobilidade.cover} over="Hoje" title="Dia de descanso" style={cardStyle}
-                meta={next ? `Próximo treino: ${relativeDayLabel(next.date).toLowerCase()}` : 'Aproveite para recuperar.'}>
+                meta={next ? `${relativeDayLabel(next.date)}: ${entryTitle(next)}` : 'Aproveite para recuperar.'}>
                 <View style={{ gap: Spacing.three }}>
                   <PhotoAction icon={Play} title={`Mobilidade, ${sessionMinutes(SESSIONS.mobilidade)} min`} onPress={() => openSession('mobilidade')} />
                   <PhotoButton title="Treinar mesmo assim" onPress={() => setPickerOpen(true)} />
                 </View>
               </PhotoStory>
             )}
-            {upcoming.map((day) => {
+            {ahead.map(({ weekday, day, practice }) => {
+              if (practice) {
+                const s = SESSIONS[practice];
+                const isToday = practice === practiceToday && weekday === ahead[0].weekday;
+                const done = isToday && !!practiceDone(practice, sessions);
+                return (
+                  <PhotoStory key={weekday} cover={s.cover} style={cardStyle} over={isToday ? 'Hoje' : DAY_LABELS[weekday]}
+                    title={s.title} meta={`${KIND_LABELS[s.kind]}, ${sessionMinutes(s)} min`} done={done} onPress={() => openSession(s.id)}>
+                    {isToday && !done ? (
+                      <View style={{ gap: Spacing.three }}>
+                        <PhotoAction icon={Play} title="Começar" onPress={() => openSession(s.id)} />
+                        <PhotoButton title="Prefiro treinar" onPress={() => setPickerOpen(true)} />
+                      </View>
+                    ) : null}
+                  </PhotoStory>
+                );
+              }
+              if (!day) return null;
               const isToday = day.id === today?.id;
               const minutes = isToday && todayDone && todaySession ? Math.max(1, Math.round(todaySession.duration_seconds / 60)) : workoutMinutes(day);
               return (
@@ -204,6 +236,7 @@ export default function WorkoutsScreen() {
           <PlainRow icon={BookOpen} title="Biblioteca de exercícios" caption="Como fazer, dicas e erros comuns" onPress={() => router.push('/exercises')} />
           {plan ? <PlainRow icon={SlidersHorizontal} title="Editar plano" caption="Renomear e ajustar exercícios" onPress={() => router.push(`/workout/${plan.id}`)} /> : null}
           {plan ? <PlainRow icon={Sparkles} title={generate.isPending ? 'Montando seu novo plano…' : 'Montar um novo plano para você'} caption="O Otto troca o plano atual por um novo" onPress={generate.isPending ? undefined : confirmGenerate} /> : null}
+          {plan ? <PlainRow icon={NotebookPen} title="Montar minha ficha" caption="Você escolhe os dias e os exercícios" onPress={() => router.push('/workout/new')} /> : null}
         </PlainList>
       </View>
       </View>
@@ -238,7 +271,7 @@ function WorkoutPicker({ plan, disabled, onClose, onPick }: {
           key={d.id}
           icon={Dumbbell}
           iconTone="chip"
-          title={`${DAY_LABELS[d.day_of_week] ?? d.day_of_week} · ${workoutTitle(d)}`}
+          title={`${DAY_LABELS[d.day_of_week] ?? d.day_of_week} · ${shortTitle(workoutTitle(d))}`}
           caption={`${d.exercises.length} exercícios · ${workoutMinutes(d)} min`}
           onPress={disabled ? undefined : () => { sheet.current?.dismiss(); onPick(d); }}
         />

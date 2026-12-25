@@ -1,14 +1,14 @@
 import { AppAlert } from '@/lib/feedback';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, RefreshCw, ShoppingBasket, Sparkles, Utensils } from 'lucide-react-native';
+import { ChevronDown, RefreshCw, ShoppingBasket, Sparkles } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Eyebrow, MetricRow, Panel } from '@/components/cinematic';
 import { PhotoStory } from '@/components/editorial';
 import { Group, GroupRow, GroupTitle, SCREEN_COLUMN } from '@/components/grouped';
-import { Button, Chip, Page, PageSkeleton, QueryError, Row, Text, TopBar, LargeTitle } from '@/components/ui';
+import { Button, Page, PageSkeleton, QueryError, Row, Text, TopBar, LargeTitle } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
 import { useDietPlan } from '@/hooks/queries';
@@ -20,7 +20,7 @@ import { usePremium } from '@/hooks/use-premium';
 /** JS getDay() → weekly_plan key. */
 const DAY_KEYS = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
 const MEALS: { key: keyof PlannedDay; label: string }[] = [
-  { key: 'cafe', label: 'Café da Manhã' },
+  { key: 'cafe', label: 'Café da manhã' },
   { key: 'lanche_manha', label: 'Lanche da manhã' },
   { key: 'pre_treino', label: 'Pré-treino' },
   { key: 'almoco', label: 'Almoço' },
@@ -53,7 +53,7 @@ export default function DietPlanScreen() {
     return (
       <Page tab={false} topBar={<TopBar back />} contentStyle={SCREEN_COLUMN}>
         <LargeTitle title="Plano alimentar" />
-        <PhotoStory title="Seu cardápio" meta="Defina suas preferências e o Otto monta a semana. Leva 1 minuto." icon={Utensils} style={{ height: 300 }} />
+        <PhotoStory title="Seu cardápio" meta="Defina suas preferências e o Otto monta a semana. Leva 1 minuto." cover="mesa" style={{ height: 360 }} />
         <Button size="lg" title="Criar plano alimentar" onPress={() => router.push('/diet-preferences')} />
       </Page>
     );
@@ -85,12 +85,20 @@ export default function DietPlanScreen() {
       refreshing={isRefetching}
       onRefresh={refetch}>
       <LargeTitle title="Plano alimentar" />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.two }}>
+      <Row style={{ justifyContent: 'space-between', gap: 0 }}>
         {currentWeek().map((d) => {
           const key = DAY_KEYS[d.getDay()];
-          return <Chip key={key} width={72} label={WEEKDAY_SHORT[d.getDay()]} selected={key === day} onPress={() => { setDay(key); setOpenMeals([]); }} />;
+          const selected = key === day;
+          return (
+            <Pressable key={key} onPress={() => { setDay(key); setOpenMeals([]); }} accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={WEEKDAY_LONG[d.getDay()]}
+              style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: Spacing.two, minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}>
+              <Text muted={!selected} style={{ fontSize: 15, lineHeight: 20, fontWeight: selected ? '600' : '400' }}>{WEEKDAY_SHORT[d.getDay()]}</Text>
+              <View style={{ height: 2, width: 20, borderRadius: 1, backgroundColor: selected ? Colors.volt : 'transparent' }} />
+            </Pressable>
+          );
         })}
-      </ScrollView>
+      </Row>
+      <PhotoStory cover="cafe" over={dayIndex === new Date().getDay() ? 'Hoje' : 'Nesta semana'} title={`Cardápio de ${WEEKDAY_LONG[dayIndex].toLowerCase()}`} style={{ height: 300 }} />
 
       <Panel>
         <Eyebrow text="Meta diária" />
@@ -105,11 +113,11 @@ export default function DietPlanScreen() {
         ]} />}
       </Panel>
 
-      <GroupTitle title={`Cardápio de ${WEEKDAY_LONG[(dayIndex + 7) % 7].toLowerCase()}`} />
+      <GroupTitle title="Refeições" />
       {Object.keys(dayPlan).length === 0 ? (
         <Panel>
           <Text muted style={{ fontSize: 13 }}>Nenhuma refeição planejada para este dia.</Text>
-          <Button variant="outline" icon={RefreshCw} title={regenerating ? 'Montando…' : 'Montar outro cardápio para hoje'} disabled={regenerating} onPress={regenerateDay} />
+          <Button variant="outline" icon={RefreshCw} title={regenerating ? 'Montando…' : 'Montar o cardápio deste dia'} disabled={regenerating} onPress={regenerateDay} />
         </Panel>
       ) : (
         MEALS.map(({ key, label }) => {

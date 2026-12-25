@@ -13,7 +13,7 @@ from flask_jwt_extended import JWTManager, create_access_token
 from app.modules.nutrition.interface import routes_nutrition as routes
 from app.shared.extensions import limiter
 
-AI_JSON = '{"name": "Frango", "calories": 330, "protein": 62, "carbs": 0, "fats": 7}'
+AI_JSON = {'name': 'Frango', 'calories': 330, 'protein': 62, 'carbs': 0, 'fats': 7}
 
 
 class AILimitTests(unittest.TestCase):
@@ -41,7 +41,7 @@ class AILimitTests(unittest.TestCase):
 
     def test_limit_counts_per_user_not_per_ip(self):
         with patch.object(routes.AIService, '__init__', return_value=None), \
-             patch.object(routes.AIService, 'generate_text', return_value=AI_JSON), \
+             patch.object(routes.AIService, 'generate_json', return_value=AI_JSON), \
              patch.object(routes, 'release_db_connection'):
             self.assertEqual([self.estimate(self.alice).status_code for _ in range(3)], [200, 200, 429])
             # Same IP, different user: still allowed
@@ -50,7 +50,7 @@ class AILimitTests(unittest.TestCase):
     def test_releases_db_connection_before_calling_the_ai(self):
         calls = []
         with patch.object(routes.AIService, '__init__', return_value=None), \
-             patch.object(routes.AIService, 'generate_text', side_effect=lambda p, **kw: calls.append('ai') or AI_JSON), \
+             patch.object(routes.AIService, 'generate_json', side_effect=lambda p, **kw: calls.append('ai') or AI_JSON), \
              patch.object(routes, 'release_db_connection', side_effect=lambda: calls.append('release')):
             self.assertEqual(self.estimate(self.alice).status_code, 200)
         self.assertEqual(calls, ['release', 'ai'])

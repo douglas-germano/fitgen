@@ -15,7 +15,7 @@ import { useActiveSession, useWorkoutHistory } from '@/hooks/queries';
 import { useCheckin, useCheckinSkipped, useSkipCheckin } from '@/lib/checkin';
 import { useEntryRevealed } from '@/providers/entry';
 import { SESSIONS, sessionMinutes } from '@/lib/sessions';
-import { formatLiters, nextWorkout, sessionForDay, relativeDayLabel, todaysWorkout, weekCells, workoutMinutes, workoutTitle } from '@/lib/workout';
+import { formatLiters, plannedPractice, practiceDone, sessionForDay, relativeDayLabel, shortTitle, todaysWorkout, weekAhead, weekCells, workoutMinutes, workoutTitle, type WeekEntry } from '@/lib/workout';
 import { useColors } from '@/providers/theme';
 import type { WorkoutDay } from '@/types/api';
 
@@ -36,12 +36,14 @@ function useToday(d: DayDashboard) {
   const today = todaysWorkout(plan);
   const done = !!sessionForDay(today, history ?? []);
   const running = active && plan ? plan.days?.find((day) => day.id === active.workout_day_id) : undefined;
-  return { plan, today, done, running, active, workoutToday: !!today && !done && !running };
+  // Days without a workout may have a guided session of their own.
+  const practice = plannedPractice(plan);
+  return { plan, today, done, running, active, practice, practiceDone: !!practiceDone(practice, history ?? []), workoutToday: !!today && !done && !running };
 }
 
 /** Today's photo: the workout, or the short session Otto suggests after the check-in. */
 function useHeroState(d: DayDashboard): HeroState {
-  const { plan, today, done, running, active, workoutToday } = useToday(d);
+  const { plan, today, done, running, active, practice, practiceDone: practiced, workoutToday } = useToday(d);
   const suggestion = useDaySuggestion(workoutToday);
 
   if (d.isLoading) return { cover: 'fullbody', title: ' ' };
@@ -72,15 +74,24 @@ function useHeroState(d: DayDashboard): HeroState {
     if (done) return { cover: coverFor(today), title: shortTitle(workoutTitle(today)), meta: 'Treino concluído' };
     return {
       cover: coverFor(today), title: shortTitle(workoutTitle(today)), meta: dayMeta(today),
-      action: { title: 'Começar treino', icon: Play, onPress: () => router.push(`/workout/${plan.id}/play/${today.id}`) },
+      action: { title: 'Começar treino', icon: Play, onPress: () => router.push(`/workout/${plan.id}/play/${today.id}?start=1`) },
+    };
+  }
+
+  // The week is not only lifting: today's session is yoga, pilates, meditation or mobility.
+  if (practice) {
+    const session = SESSIONS[practice];
+    return practiced ? { cover: session.cover, title: session.title, meta: 'Feito por hoje' } : {
+      cover: session.cover, title: session.title, meta: `${sessionMinutes(session)} min · ${session.caption}`,
+      action: { title: 'Começar', icon: Play, onPress: () => openSession(session.id) },
     };
   }
 
   // Rest days are part of the plan: a short mobility session instead of nothing.
-  const next = nextWorkout(plan);
+  const next = weekAhead(plan).find((entry) => entry.date.getDate() !== new Date().getDate());
   return {
     cover: SESSIONS.mobilidade.cover, title: 'Hoje é dia de descanso',
-    meta: next ? `${relativeDayLabel(next.date)}: ${shortTitle(workoutTitle(next.day))}` : undefined,
+    meta: next ? `${relativeDayLabel(next.date)}: ${entryTitle(next)}` : undefined,
     action: { title: `Mobilidade, ${sessionMinutes(SESSIONS.mobilidade)} min`, icon: Play, onPress: () => openSession('mobilidade') },
   };
 }
@@ -123,18 +134,18 @@ export function HomeBody({ d }: { d: DayDashboard }) {
     const timer = setTimeout(() => setCheckinOpen(true), 900);
     return () => clearTimeout(timer);
   }, [shouldAsk]);
-  const train = () => plan && today && router.push(`/workout/${plan.id}/play/${today.id}`);
+  const train = () => plan && today && router.push(`/workout/${plan.id}/play/${today.id}?start=1`);
 
   const water = d.dashboard.data?.hydration?.consumed_ml ?? 0;
   const meals = d.nutrition.data?.meals?.length ?? 0;
 
   const cells = weekCells(d.plan, (history ?? []).filter((s) => !s.outdoor_type));
-  const next = nextWorkout(d.plan);
+  const next = weekAhead(d.plan).find((entry) => entry.date.getDate() !== new Date().getDate());
 
   return (
     <>
       {checkinOpen && <CheckInSheet visible current={checkin.data} name={d.profile.data?.name?.split(' ')[0]}
-        workout={workoutToday && plan && today ? { cover: coverFor(today), title: shortTitle(workoutTitle(today)), meta: dayMeta(today), start: () => router.push(`/workout/${plan.id}/play/${today.id}`) } : undefined}
+        workout={workoutToday && plan && today ? { cover: coverFor(today), title: shortTitle(workoutTitle(today)), meta: dayMeta(today), start: () => router.push(`/workout/${plan.id}/play/${today.id}?start=1`) } : undefined}
         onClose={() => setCheckinOpen(false)} onSkip={() => { setCheckinOpen(false); skip.mutate(); }} />}
 
       {d.profile.data?.onboarding_completed === false && (
@@ -160,8 +171,8 @@ export function HomeBody({ d }: { d: DayDashboard }) {
         <SectionTitle title="Sua semana" action="Histórico" onAction={() => router.push('/workout/history')} />
         <WeekStrip cells={cells} />
         {next ? (
-          <PhotoStory cover={coverFor(next.day)} over={relativeDayLabel(next.date)} title={shortTitle(workoutTitle(next.day))}
-            meta={dayMeta(next.day)} titleSize={24} style={{ height: 220 }} onPress={goWorkouts} />
+          <PhotoStory cover={next.practice ? SESSIONS[next.practice].cover : coverFor(next.day)} over={relativeDayLabel(next.date)} title={entryTitle(next)}
+            meta={next.day ? dayMeta(next.day) : next.practice ? `${sessionMinutes(SESSIONS[next.practice])} min` : undefined} titleSize={24} style={{ height: 240 }} onPress={goWorkouts} />
         ) : null}
       </View>
 
@@ -182,14 +193,11 @@ function greeting() {
   return hour < 5 ? 'Boa noite' : hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
 }
 
+/** "Pernas e core" or "Yoga fluxo". */
+export const entryTitle = (entry: WeekEntry) => entry.day ? shortTitle(workoutTitle(entry.day)) : entry.practice ? SESSIONS[entry.practice].title : '';
+
 /** "5 exercícios, 33 min" */
 export function dayMeta(day: WorkoutDay, minutes = workoutMinutes(day)) {
   const count = day.exercises.length;
   return `${count} ${count === 1 ? 'exercício' : 'exercícios'}, ${minutes} min`;
-}
-
-/** "Treino C - Pernas e Core" and "Treino de Pernas e Core" → "Pernas e Core": the photo already says it is a workout. */
-export function shortTitle(title: string) {
-  const short = title.replace(/^treino\s+(?:\S{1,2}\s*[-–—:]|d[eao]s?\s)\s*(?=\S)/i, '');
-  return short.charAt(0).toUpperCase() + short.slice(1);
 }

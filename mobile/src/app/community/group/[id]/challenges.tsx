@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Plus, Trophy } from 'lucide-react-native';
+import { Plus, Flag } from 'lucide-react-native';
 import { ChallengeCard } from '@/components/community';
 import { BackBar, Group, GroupRow, SCREEN_COLUMN } from '@/components/grouped';
 import { Page, PageSkeleton, QueryError, LargeTitle } from '@/components/ui';
@@ -13,7 +13,7 @@ export default function GroupChallengesScreen() {
   return <Page topBar={<BackBar />} contentStyle={SCREEN_COLUMN} refreshing={refreshing} onRefresh={refresh}>
     <LargeTitle title="Desafios" subtitle={g.name} />
     {g.challenges.map(c => <ChallengeCard key={c.id} challenge={c} />)}
-    {!g.challenges.length && <Group><GroupRow icon={Trophy} title={g.my_role ? 'Ainda não há desafios neste clube' : 'Entre no clube para ver os desafios'} /></Group>}
+    {!g.challenges.length && <Group><GroupRow icon={Flag} title={g.my_role ? 'Ainda não há desafios neste clube' : 'Entre no clube para ver os desafios'} /></Group>}
     {g.my_role && <Group><GroupRow icon={Plus} title="Criar desafio" onPress={() => router.push({ pathname: '/community/create-challenge', params: { groupId: id } })} /></Group>}
   </Page>;
 }

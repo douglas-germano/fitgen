@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { track } from '@/lib/analytics';
 import { api, ApiError } from '@/lib/api';
+import { generateWorkoutAndWait } from '@/lib/generate-workout';
 import { uploadableFile } from '@/lib/upload';
 import {
   connectHealth,
@@ -15,6 +16,8 @@ import {
   saveWaterToHealth,
 } from '@/lib/health';
 import { outdoorHistory } from '@/lib/outdoor-api';
+import { practiceHistory } from '@/lib/practices';
+import { knownPractices } from '@/lib/sessions';
 import { fetchOttoPlan, refreshOttoSchedule, saveOttoPreferences, type OttoPreferences } from '@/lib/otto-notifications';
 import { normalizeNutrition, normalizeSessions, normalizeWorkout } from '@/lib/normalize';
 import type {
@@ -33,6 +36,7 @@ import type {
   LibraryExercise,
   LibraryExerciseHistory,
   PersonalRecord,
+  LoggedMeal,
   MealEstimate,
   MealType,
   Profile,
@@ -74,7 +78,7 @@ export const useWorkoutPlans = () =>
 export const useWorkoutPlan = (id: string | undefined) =>
   useQuery({
     queryKey: ['workout', id],
-    queryFn: () => api<WorkoutPlan>(`/workouts/${id}`).then(normalizeWorkout),
+    queryFn: () => api<WorkoutPlan>(`/workouts/${id}`).then((plan) => ({ ...normalizeWorkout(plan), practices: knownPractices(plan.practices) })),
     enabled: !!id,
   });
 
@@ -108,12 +112,13 @@ export function useWorkoutHistory() {
   return useQuery({
     queryKey: ['workout-history'],
     queryFn: async () => {
-      const [native, imported, outdoor] = await Promise.all([
-        api<ExerciseSessionSummary[]>('/exercises/history?days=90&limit=500'),
+      const [native, imported, outdoor, practices] = await Promise.all([
+        api<ExerciseSessionSummary[]>('/exercises/history?days=366&limit=1000'),
         api<ExerciseSessionSummary[]>('/health/workouts'),
         owner ? outdoorHistory(owner) : [],
+        owner ? practiceHistory(owner) : [],
       ]);
-      return normalizeSessions([...native, ...imported, ...outdoor]);
+      return normalizeSessions([...native, ...imported, ...outdoor, ...practices]);
     },
     enabled: !!owner,
   });
@@ -142,7 +147,7 @@ export const useActiveSession = () =>
 export function useGenerateWorkout() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => api('/onboarding/generate-workout', { method: 'POST' }),
+    mutationFn: generateWorkoutAndWait,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['workouts'] });
       qc.invalidateQueries({ queryKey: ['workout'] });
@@ -155,6 +160,14 @@ export function useGenerateWorkout() {
 
 export const useDailyNutrition = () =>
   useQuery({ queryKey: ['nutrition-daily'], queryFn: () => api<DailyNutrition>('/nutrition/daily').then(normalizeNutrition) });
+
+/** Meals eaten on one day (YYYY-MM-DD). */
+export const useNutritionDay = (date: string | null) =>
+  useQuery({ queryKey: ['nutrition-daily', date], enabled: !!date, queryFn: () => api<DailyNutrition>(`/nutrition/daily?date=${date}`).then(normalizeNutrition) });
+
+/** Different meals of the last weeks, to log again with one tap. */
+export const useRecentMeals = () =>
+  useQuery({ queryKey: ['nutrition-recent'], queryFn: () => api<LoggedMeal[]>('/nutrition/recent') });
 
 export const useDietPlan = () =>
   useQuery({
@@ -171,6 +184,7 @@ function useInvalidateNutrition() {
   return () => {
     qc.invalidateQueries({ queryKey: ['nutrition-daily'] });
     qc.invalidateQueries({ queryKey: ['nutrition-history'] });
+    qc.invalidateQueries({ queryKey: ['nutrition-recent'] });
     qc.invalidateQueries({ queryKey: ['dashboard'] });
   };
 }
@@ -194,12 +208,12 @@ export const useEstimateMeal = () =>
 export function useLogMeal() {
   const invalidate = useInvalidateNutrition();
   return useMutation({
-    mutationFn: (meal: MealEstimate & { meal_type: MealType }) =>
+    mutationFn: (meal: MealEstimate & { meal_type: MealType; consumed_at?: string }) =>
       api('/nutrition/log', { method: 'POST', body: meal }),
     onSuccess: (_data, meal) => {
       invalidate();
       track('meal_logged', { meal_type: meal.meal_type });
-      void saveMealToHealth(meal);
+      void saveMealToHealth(meal, meal.consumed_at ? new Date(meal.consumed_at) : undefined);
     },
   });
 }
@@ -243,6 +257,12 @@ export function useLogWater() {
       void saveWaterToHealth(amount_ml);
     },
   });
+}
+
+/** Takes back the last amount logged today. */
+export function useUndoWater() {
+  const invalidate = useInvalidateHydration();
+  return useMutation({ mutationFn: () => api('/hydration/log/last', { method: 'DELETE' }), onSuccess: invalidate });
 }
 
 export function useSetWaterGoal() {
@@ -333,19 +353,27 @@ export const useChatHistory = () =>
 // ---------- Notifications & gamification ----------
 
 export const useNotifications = () =>
-  useQuery({ queryKey: ['notifications'], queryFn: () => api<AppNotification[]>('/notifications/'), staleTime: 0, refetchInterval: 15_000 });
+  useQuery({ queryKey: ['notifications'], queryFn: () => api<AppNotification[]>('/notifications/'), staleTime: 0, refetchInterval: 60_000 });
 
 export const useUnreadNotifications = () =>
   useQuery({
     queryKey: ['notifications', 'unread'],
     queryFn: () => api<AppNotification[]>('/notifications/unread'),
-    refetchInterval: 15_000,
+    refetchInterval: 60_000,
   });
 
 export function useMarkNotificationRead() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api(`/notifications/${id}/read`, { method: 'POST' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
+  });
+}
+
+export function useMarkAllNotificationsRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api('/notifications/read-all', { method: 'POST' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
   });
 }
@@ -376,6 +404,7 @@ export function useUpdateMeal() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['nutrition-daily'] });
       qc.invalidateQueries({ queryKey: ['nutrition-history'] });
+    qc.invalidateQueries({ queryKey: ['nutrition-recent'] });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });

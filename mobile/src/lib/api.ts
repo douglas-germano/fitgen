@@ -1,9 +1,9 @@
 import * as SecureStore from './storage';
 import { deviceTimezone } from './timezone';
 
-export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://fitgen.suacozinha.site/api';
+export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://dev-api.fitgen.pro/api';
 export const MEDIA_URL = process.env.EXPO_PUBLIC_MEDIA_URL ?? API_URL.replace(/\/api\/?$/, '');
-export const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? 'https://fitgen.suacozinha.site';
+export const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? 'https://fitgen.pro';
 
 const KEYS = {
   access: 'fitgen.access_token',
@@ -16,7 +16,10 @@ let accessToken: string | null = null;
 let refreshToken: string | null = null;
 let unauthorizedHandler: (() => void) | null = null;
 let subscriptionRequiredHandler: (() => void) | null = null;
-let refreshInFlight: Promise<boolean> | null = null;
+let refreshInFlight: Promise<RefreshResult> | null = null;
+
+/** `rejected`: the server refused the session. `unavailable`: no answer now, the session may still be good. */
+type RefreshResult = 'renewed' | 'rejected' | 'unavailable';
 
 export class ApiError extends Error {
   status: number;
@@ -93,22 +96,39 @@ export function isPremiumRequired(error: unknown) {
     ((error as ApiError).data as { code?: string } | undefined)?.code === 'premium_required';
 }
 
-function refreshAccessToken(): Promise<boolean> {
-  if (!refreshToken) return Promise.resolve(false);
+const REQUEST_TIMEOUT_MS = 65_000;
+const UPLOAD_TIMEOUT_MS = 120_000;
+
+/** `fetch` that gives up: without it a dead connection leaves the screen loading forever. */
+async function timedFetch(url: string, init: RequestInit, timeoutMs = REQUEST_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (error) {
+    throw controller.signal.aborted ? new TypeError('Network request timed out') : error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function refreshAccessToken(): Promise<RefreshResult> {
+  if (!refreshToken) return Promise.resolve('rejected');
   // Concurrent 401s share a single refresh request.
   refreshInFlight ??= (async () => {
     try {
-      const res = await fetch(`${API_URL}/auth/refresh`, {
+      const res = await timedFetch(`${API_URL}/auth/refresh`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${refreshToken}`, 'Content-Type': 'application/json' },
       });
-      if (!res.ok) return false;
+      if (res.status === 401 || res.status === 403 || res.status === 422) return 'rejected';
+      if (!res.ok) return 'unavailable';
       const data = await res.json();
-      if (!data?.access_token) return false;
+      if (!data?.access_token) return 'unavailable';
       await saveTokens(data.access_token, data.refresh_token ?? refreshToken);
-      return true;
+      return 'renewed';
     } catch {
-      return false;
+      return 'unavailable';
     } finally {
       refreshInFlight = null;
     }
@@ -123,6 +143,7 @@ type RequestOptions = {
   public?: boolean;
   /** Some endpoints use 401 for incorrect form credentials, not an expired session. */
   recoverSession?: boolean;
+  timeoutMs?: number;
 };
 
 async function parseBody(res: Response) {
@@ -164,16 +185,17 @@ export async function api<T = unknown>(
     headers.Authorization = `Bearer ${accessToken}`;
   }
 
-  const res = await fetch(`${API_URL}${endpoint}`, {
+  const res = await timedFetch(`${API_URL}${endpoint}`, {
     method: options.method ?? 'GET',
     headers,
     body,
-  });
+  }, options.timeoutMs ?? (options.body instanceof FormData ? UPLOAD_TIMEOUT_MS : REQUEST_TIMEOUT_MS));
 
   if (res.status === 401 && !options.public && options.recoverSession !== false) {
-    if (!isRetry && (await refreshAccessToken())) {
-      return api<T>(endpoint, options, true);
-    }
+    const refreshed = isRetry ? 'rejected' : await refreshAccessToken();
+    if (refreshed === 'renewed') return api<T>(endpoint, options, true);
+    // A server restart or a tunnel without signal must not sign anyone out.
+    if (refreshed === 'unavailable') throw new TypeError('Network unavailable while renewing the session');
     await clearTokens();
     unauthorizedHandler?.();
     throw new ApiError('Sua sessão expirou. Entre novamente.', 401, undefined, endpointTemplate(endpoint));

@@ -1,15 +1,14 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useSyncExternalStore } from "react";
-import { ArrowUpRight, CircleCheck, Mail, Smartphone } from "lucide-react";
 import site from "../landing.module.css";
+import { SiteFooter, SiteHeader, SUPPORT_EMAIL } from "../site-kit";
 import styles from "./confirmada.module.css";
 
 const APP_STORE_URL = process.env.NEXT_PUBLIC_APP_STORE_URL?.trim();
 const PLAY_STORE_URL = process.env.NEXT_PUBLIC_PLAY_STORE_URL?.trim();
-const SUPPORT = "mailto:suporte@fitgen.com?subject=Assinatura%20FitGen";
+const SUPPORT = `mailto:${SUPPORT_EMAIL}?subject=Assinatura%20FitGen`;
 
 type Platform = "ios" | "android" | "other";
 
@@ -36,7 +35,7 @@ function StoreButton({ store, url, primary }: { store: "apple" | "google"; url?:
   return (
     <a className={`${styles.store} ${primary ? styles.primary : ""}`} href={url} rel="noopener">
       <small>{small}</small>
-      <strong>{label} <ArrowUpRight size={16} aria-hidden="true" /></strong>
+      <strong>{label}</strong>
     </a>
   );
 }
@@ -58,21 +57,14 @@ export default function StoreLinks() {
   const anyStore = Boolean(APP_STORE_URL || PLAY_STORE_URL);
 
   return (
-    <div className={`${site.site} ${styles.page}`}>
-      <header className={site.dark}>
-        <div className={site.header}>
-          <Link href="/" className={site.darkLogo} aria-label="FitGen, página inicial">
-            <Image src="/brand/fitgen-logo.png" alt="FitGen" width={104} height={30} unoptimized />
-            <Image src="/brand/fitgen-logo.png" alt="" width={104} height={30} unoptimized className={site.logoSymbol} />
-          </Link>
-        </div>
-      </header>
+    <div className={site.site}>
+      <SiteHeader />
 
-      <main className={`${site.wrap} ${styles.main}`}>
-        <section className={styles.card}>
-          <span className={styles.badge}><CircleCheck size={28} aria-hidden="true" /></span>
-          <h1>Assinatura confirmada!</h1>
-          <p>Agora é só baixar o app FitGen e entrar com o <strong>mesmo email e senha</strong> que você usou na assinatura. Tudo já está liberado.</p>
+      <main className={styles.main}>
+        <section>
+          <p className={site.accent}>Que bom ter você aqui</p>
+          <h1>Assinatura confirmada</h1>
+          <p className={styles.lead}>Baixe o app FitGen e entre com o <strong>mesmo email e senha</strong> que você usou na assinatura. Tudo já está liberado.</p>
 
           <div className={styles.stores}>
             {stores.map((s) => <StoreButton key={s.store} {...s} />)}
@@ -82,9 +74,9 @@ export default function StoreLinks() {
           )}
 
           <ol className={styles.steps}>
-            <li><Smartphone size={18} aria-hidden="true" /><span>Baixe o FitGen no seu celular.</span></li>
-            <li><Mail size={18} aria-hidden="true" /><span>Toque em <strong>Entrar</strong> e use o email da assinatura.</span></li>
-            <li><CircleCheck size={18} aria-hidden="true" /><span>Pronto: treinos, dieta e IA Coach liberados.</span></li>
+            <li>Baixe o FitGen no seu celular, ou abra <a href="https://web.fitgen.pro">web.fitgen.pro</a> no navegador.</li>
+            <li>Toque em <strong>Entrar</strong> e use o email da assinatura.</li>
+            <li>Pronto: o Otto e os seus planos já estão liberados.</li>
           </ol>
 
           <p className={styles.fine}>
@@ -98,6 +90,7 @@ export default function StoreLinks() {
           <a href={SUPPORT}>Falar com o suporte</a>
         </nav>
       </main>
+      <SiteFooter />
     </div>
   );
 }

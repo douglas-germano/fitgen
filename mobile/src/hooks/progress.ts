@@ -66,7 +66,7 @@ function useInvalidateMetrics() {
 export function useUpdateMetric() {
   const invalidate = useInvalidateMetrics();
   return useMutation({
-    mutationFn: ({ id, entry }: { id: string; entry: MetricsEntry }) => api(`/metrics/${id}`, { method: 'PUT', body: entry }),
+    mutationFn: ({ id, entry }: { id: string; entry: { [K in keyof MetricsEntry]: MetricsEntry[K] | null } }) => api(`/metrics/${id}`, { method: 'PUT', body: entry }),
     onSuccess: invalidate,
   });
 }

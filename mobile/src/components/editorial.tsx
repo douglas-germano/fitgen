@@ -8,8 +8,9 @@ import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'rea
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { Photo, type CMetric, type CoverName } from '@/components/cinematic';
-import { Text, TitleAnchor } from '@/components/ui';
+import { Accent, Text, TitleAnchor } from '@/components/ui';
 import { DarkColors, Radius, Spacing } from '@/constants/theme';
+import { SESSIONS } from '@/lib/sessions';
 import type { WeekCell } from '@/lib/workout';
 import { useEntryRevealed } from '@/providers/entry';
 import { useColors } from '@/providers/theme';
@@ -48,7 +49,7 @@ function PhotoCopy({ over, title, meta, size, anchor = false, children }: { over
   const line = <LightTitle size={size} color={ON_PHOTO} lines={3}>{title}</LightTitle>;
   return (
     <View style={{ gap: Spacing.two }}>
-      {over ? <Text color={ON_PHOTO_MUTED} style={{ fontSize: 15, lineHeight: 21 }}>{over}</Text> : null}
+      {over ? <Accent color={ON_PHOTO} size={size >= 32 ? 23 : 20} style={{ marginBottom: -Spacing.one }}>{over}</Accent> : null}
       {anchor ? <TitleAnchor title={title}>{line}</TitleAnchor> : line}
       {meta ? <Text color={ON_PHOTO_MUTED} style={{ fontSize: 14, lineHeight: 20 }} numberOfLines={2}>{meta}</Text> : null}
       {children ? <View style={{ marginTop: Spacing.three }}>{children}</View> : null}
@@ -64,6 +65,14 @@ function Scrim() {
   return (
     <LinearGradient pointerEvents="none" colors={['rgba(27,21,17,0)', 'rgba(27,21,17,0.34)', 'rgba(27,21,17,0.72)']} locations={[0, 0.45, 1]}
       style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '62%' }} />
+  );
+}
+
+/** Soft shade under the status bar, so the clock and the white buttons stay visible over a bright window or sky. */
+export function TopShade() {
+  return (
+    <LinearGradient pointerEvents="none" colors={['rgba(27,21,17,0.5)', 'rgba(27,21,17,0.28)', 'rgba(27,21,17,0)']} locations={[0, 0.5, 1]}
+      style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 148 }} />
   );
 }
 
@@ -91,6 +100,7 @@ export function PhotoHero({ height, cover, over, title, meta, onPress, children,
     <View style={{ height, justifyContent: 'flex-end', overflow: 'hidden', borderBottomLeftRadius: radius, borderBottomRightRadius: radius, borderCurve: 'continuous' }}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={onPress ? `Ver ${title}` : undefined}>
         <Animated.View style={[StyleSheet.absoluteFill, zoom]}><Photo cover={cover} style={StyleSheet.absoluteFill} /></Animated.View>
+        <TopShade />
         <Scrim />
       </Pressable>
       <Animated.View pointerEvents="box-none" style={[{ width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: Spacing.five, paddingBottom: Spacing.six }, rise]}>
@@ -187,7 +197,7 @@ export function QuietMetrics({ items }: { items: QuietMetric[] }) {
 
 // ---------- Week ----------
 
-/** Number of a day: trained days are filled, planned days have a dot, today is underlined. */
+/** Number of a day: days with movement are filled, planned ones have a dot (paler for a guided session), today is underlined. */
 export function DayMark({ cell }: { cell: WeekCell }) {
   const colors = useColors();
   return (
@@ -195,15 +205,15 @@ export function DayMark({ cell }: { cell: WeekCell }) {
       <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: cell.done ? colors.ink : 'transparent' }}>
         {cell.done
           ? <Check size={17} color={colors.surface} strokeWidth={1.6} />
-          : <Text muted={!cell.day && !cell.today} style={{ fontSize: 18, lineHeight: 24, fontWeight: cell.today ? '500' : '300', fontVariant: ['tabular-nums'] }}>{cell.date.getDate()}</Text>}
+          : <Text muted={!cell.day && !cell.practice && !cell.today} style={{ fontSize: 18, lineHeight: 24, fontWeight: cell.today ? '500' : '300', fontVariant: ['tabular-nums'] }}>{cell.date.getDate()}</Text>}
       </View>
-      <View style={{ height: 3, width: cell.today ? 20 : 3, borderRadius: 2, backgroundColor: cell.today ? colors.volt : cell.day && !cell.done ? colors.inkMuted : 'transparent' }} />
+      <View style={{ height: 3, width: cell.today ? 20 : 3, borderRadius: 2, backgroundColor: cell.today ? colors.volt : !cell.done && cell.day ? colors.inkMuted : !cell.done && cell.practice ? colors.lineStrong : 'transparent' }} />
     </View>
   );
 }
 
 export function dayLabel(cell: WeekCell) {
-  const state = cell.done ? 'treino feito' : cell.day ? 'treino planejado' : 'sem treino';
+  const state = cell.done ? 'feito' : cell.day ? 'treino planejado' : cell.practice ? `${SESSIONS[cell.practice].title} no plano` : 'livre';
   return `${cell.weekday}, ${cell.date.getDate()}, ${state}${cell.today ? ', hoje' : ''}`;
 }
 

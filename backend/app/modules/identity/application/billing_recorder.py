@@ -1,4 +1,4 @@
-"""Records gateway events (Kiwify / Herospark) in `subscriptions` and `payment_history`.
+"""Records gateway events (Stripe, App Store, Google Play) in `subscriptions` and `payment_history`.
 
 The webhooks used to only flip `User.subscription_status`; no amounts were kept,
 so the admin finance panel had nothing to show. This keeps a ledger.

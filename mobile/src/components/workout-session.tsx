@@ -1,18 +1,13 @@
 import { useQueries } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { Check, Lightbulb, Play, Timer } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { Check, Lightbulb, Timer } from 'lucide-react-native';
 import { Pressable, TextInput, View } from 'react-native';
-import * as WebBrowser from 'expo-web-browser';
 
-import { KeyboardDoneBar, Stepper } from '@/components/stepper';
-import { Badge, Button, Dialog, IconButton, LinkText, ProgressBar, Row, Text, type DialogHandle } from '@/components/ui';
-import { ExerciseGuide } from '@/components/exercise-guide';
+import { Button, ProgressBar, Row, Text } from '@/components/ui';
 import { displayFontFor, Radius, Spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
-import { useExerciseLibrary } from '@/hooks/queries';
+import { useProfile } from '@/hooks/queries';
 import { useColors } from '@/providers/theme';
-import { repsLabel } from '@/lib/workout';
 import type { Exercise } from '@/types/api';
 
 export type SetEntry = { weight: string; reps: string; done: boolean };
@@ -48,7 +43,7 @@ export function RestCard({ restLeft, restTotal, onAdjust, onSkip }: {
   onSkip: () => void;
 }) {
   const Colors = useColors();
-  const pill = { flex: 0, width: 56, borderRadius: Radius.full } as const;
+  const pill = { flexGrow: 0, flexShrink: 0, width: 56, paddingHorizontal: 0, borderRadius: Radius.full } as const;
   return (
     <View
       accessibilityLiveRegion="polite"
@@ -73,159 +68,17 @@ export function RestCard({ restLeft, restTotal, onAdjust, onSkip }: {
   );
 }
 
-/**
- * The card that rises when an exercise is tapped. Before the workout starts it previews the planned sets
- * (and can start the workout); once started it logs sets with steppers and lets finished sets be corrected.
- */
-export function SetsSheet({
-  exercise,
-  sets,
-  started,
-  editing,
-  saving,
-  starting,
-  restLeft,
-  restTotal,
-  onChange,
-  onEdit,
-  onCompleteSet,
-  onSaveEdit,
-  onStart,
-  onAdjustRest,
-  onSkipRest,
-  onClose,
-}: {
-  exercise: Exercise;
-  sets: SetEntry[];
-  started: boolean;
-  editing: number | null;
-  saving: boolean;
-  starting: boolean;
-  restLeft: number;
-  restTotal: number;
-  onChange: (setIndex: number, patch: Partial<SetEntry>) => void;
-  onEdit: (setIndex: number | null) => void;
-  onCompleteSet: () => void;
-  onSaveEdit: () => void;
-  onStart: () => void;
-  onAdjustRest: (delta: number) => void;
-  onSkipRest: () => void;
-  onClose: () => void;
-}) {
-  const Colors = useColors();
-  const sheet = useRef<DialogHandle>(null);
-  const current = sets.findIndex((s) => !s.done);
-  const exerciseDone = current === -1;
-  const editingSet = started && editing !== null && sets[editing]?.done ? editing : null;
-  /** The set whose numbers are on the steppers: the one being corrected, or the next one to do. */
-  const focusIdx = !started ? -1 : editingSet ?? (exerciseDone ? -1 : current);
-  const doneCount = sets.filter((s) => s.done).length;
-  // "Como fazer" from the library, collapsed so the sets stay in view.
-  const library = useExerciseLibrary();
-  const guide = exercise.exercise_library_id ? library.data?.find((ex) => ex.id === exercise.exercise_library_id) : undefined;
-  const [guideOpen, setGuideOpen] = useState(false);
-
-  const primary = !started
-    ? { title: 'Iniciar Treino', onPress: onStart, loading: starting }
-    : editingSet !== null
-      ? { title: `Salvar Série ${editingSet + 1}`, onPress: onSaveEdit, loading: saving }
-      : !exerciseDone
-        ? { title: `Concluir Série ${current + 1}`, onPress: onCompleteSet, loading: saving }
-        : { title: 'Voltar à Lista', onPress: () => sheet.current?.dismiss(), loading: false };
-
-  const description = [
-    `${exercise.sets} séries · ${repsLabel(exercise.reps)} reps`,
-    exercise.rest_seconds ? `descanso ${exercise.rest_seconds} s` : null,
-  ].filter(Boolean).join(' · ');
-
-  return (
-    <Dialog
-      ref={sheet}
-      sheetSize="registration"
-      visible
-      onClose={onClose}
-      title={exercise.name}
-      description={description}
-      footer={
-        <View style={{ gap: Spacing.three }}>
-          {started && restLeft > 0 && <RestCard restLeft={restLeft} restTotal={restTotal} onAdjust={onAdjustRest} onSkip={onSkipRest} />}
-          <Button size="lg" title={primary.title} onPress={primary.onPress} loading={primary.loading} disabled={saving || starting} />
-        </View>
-      }>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Row style={{ gap: Spacing.two, flex: 1 }}>
-          {exercise.muscle_group ? <Badge label={exercise.muscle_group} tone="chip" /> : null}
-          {started && <Badge label={`${doneCount}/${sets.length} séries`} tone={exerciseDone ? 'soft' : 'chip'} />}
-        </Row>
-        {exercise.video_url ? (
-          <IconButton icon={Play} variant="surface" size="lg" label="Ver vídeo do exercício" onPress={() => WebBrowser.openBrowserAsync(exercise.video_url!)} />
-        ) : null}
-      </Row>
-
-      <View style={{ gap: Spacing.two }}>
-        {sets.map((s, i) => {
-          if (i === focusIdx) {
-            const correcting = editingSet === i;
-            return (
-              <View key={i} style={{ gap: Spacing.three, paddingVertical: Spacing.four, borderTopWidth: 1, borderBottomWidth: 1, borderColor: Colors.volt }}>
-                <Row style={{ justifyContent: 'space-between' }}>
-                  <Text font="display" style={{ fontSize: 17, lineHeight: 22, fontWeight: '600' }} color={Colors.volt}>{correcting ? `Corrigindo série ${i + 1}` : `Série ${i + 1} de ${sets.length}`}</Text>
-                  {correcting && <LinkText title="Cancelar" onPress={() => onEdit(null)} />}
-                </Row>
-                <Stepper size="lg" label="Carga" suffix="kg" decimal step={2.5} value={s.weight} onChange={(weight) => onChange(i, { weight })} />
-                <Stepper size="lg" label="Repetições" value={s.reps} onChange={(reps) => onChange(i, { reps })} />
-              </View>
-            );
-          }
-          const canEdit = started && s.done && !saving;
-          return (
-            <Pressable
-              key={i}
-              disabled={!canEdit}
-              onPress={() => onEdit(i)}
-              accessibilityRole={canEdit ? 'button' : undefined}
-              accessibilityLabel={s.done ? `Série ${i + 1}: ${s.weight || 0} quilos por ${s.reps} repetições. Toque para corrigir` : `Série ${i + 1}, pendente`}
-              style={({ pressed }) => ({
-                minHeight: 48,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: Spacing.three,
-                paddingHorizontal: Spacing.three,
-                borderRadius: Radius.sm + 4,
-                borderWidth: s.done ? 0 : 1,
-                borderColor: Colors.line,
-                backgroundColor: pressed ? Colors.surfaceChip : s.done ? Colors.voltSoft : Colors.surface,
-              })}>
-              <Text font="display" style={{ width: 24, fontSize: 17, fontWeight: '600', color: s.done ? Colors.ink : Colors.inkMuted }}>{i + 1}</Text>
-              <Text font={s.done ? 'display' : 'text'} style={{ flex: 1, fontSize: s.done ? 17 : 15, fontWeight: '500', fontVariant: ['tabular-nums'] }} muted={!s.done}>
-                {s.done ? `${s.weight || 0} kg × ${s.reps}` : started ? 'Pendente' : `${repsLabel(exercise.reps)} reps`}
-              </Text>
-              {s.done ? <Check size={20} strokeWidth={3} color={Colors.voltInk} /> : null}
-            </Pressable>
-          );
-        })}
-      </View>
-
-      {exercise.notes ? <Text variant="caption" style={{ fontSize: 12 }}>Observações: {exercise.notes}</Text> : null}
-      {guide && (
-        <View style={{ gap: Spacing.four }}>
-          <LinkText title={guideOpen ? 'Ocultar como fazer' : 'Ver como fazer'} onPress={() => setGuideOpen(!guideOpen)} />
-          {guideOpen && <ExerciseGuide exercise={guide} compact />}
-        </View>
-      )}
-      <KeyboardDoneBar />
-    </Dialog>
-  );
-}
-
 export type PreviousSet = { reps: number; weight_kg: number | null };
 
-/** "Anterior": the sets of each exercise's last session, keyed by plan exercise id then set number. */
+/** "Anterior": the sets of each exercise's last session, keyed by plan exercise id then set number (Premium). */
 export function usePreviousSets(exercises: Exercise[]) {
+  const profile = useProfile().data;
+  // Asking without Premium would open the purchase card in the middle of the workout.
+  const premium = !!(profile?.is_premium ?? profile?.has_access);
   const results = useQueries({
     queries: exercises.map((ex) => ({
       queryKey: ['exercise-last-sets', ex.exercise_library_id],
-      enabled: !!ex.exercise_library_id,
+      enabled: premium && !!ex.exercise_library_id,
       staleTime: 5 * 60_000,
       retry: false,
       queryFn: async () => {

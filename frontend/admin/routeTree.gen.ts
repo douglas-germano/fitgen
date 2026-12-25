@@ -22,6 +22,7 @@ import { Route as AdminClubsRouteImport } from './routes/admin.clubs'
 import { Route as AdminExercisesRouteImport } from './routes/admin.exercises'
 import { Route as AdminFinanceRouteImport } from './routes/admin.finance'
 import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
+import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminWorkoutsRouteImport } from './routes/admin.workouts'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin.users.index'
 import { Route as AdminUsersDetailRouteImport } from './routes/admin.users.detail'
@@ -90,6 +91,11 @@ const AdminNotificationsRoute = AdminNotificationsRouteImport.update({
   path: '/notifications',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminReportsRoute = AdminReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminWorkoutsRoute = AdminWorkoutsRouteImport.update({
   id: '/workouts',
   path: '/workouts',
@@ -118,6 +124,7 @@ export interface FileRoutesByFullPath {
   '/admin/exercises': typeof AdminExercisesRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/notifications': typeof AdminNotificationsRoute
+  '/admin/reports': typeof AdminReportsRoute
   '/admin/workouts': typeof AdminWorkoutsRoute
   '/admin/': typeof AdminIndexRoute
   '/admin/users/detail': typeof AdminUsersDetailRoute
@@ -134,6 +141,7 @@ export interface FileRoutesByTo {
   '/admin/exercises': typeof AdminExercisesRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/notifications': typeof AdminNotificationsRoute
+  '/admin/reports': typeof AdminReportsRoute
   '/admin/workouts': typeof AdminWorkoutsRoute
   '/admin': typeof AdminIndexRoute
   '/admin/users/detail': typeof AdminUsersDetailRoute
@@ -153,6 +161,7 @@ export interface FileRoutesById {
   '/admin/exercises': typeof AdminExercisesRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/notifications': typeof AdminNotificationsRoute
+  '/admin/reports': typeof AdminReportsRoute
   '/admin/workouts': typeof AdminWorkoutsRoute
   '/admin/': typeof AdminIndexRoute
   '/admin/users/detail': typeof AdminUsersDetailRoute
@@ -172,6 +181,7 @@ export interface FileRouteTypes {
     | '/admin/exercises'
     | '/admin/finance'
     | '/admin/notifications'
+    | '/admin/reports'
     | '/admin/workouts'
     | '/admin/'
     | '/admin/users/detail'
@@ -188,6 +198,7 @@ export interface FileRouteTypes {
     | '/admin/exercises'
     | '/admin/finance'
     | '/admin/notifications'
+    | '/admin/reports'
     | '/admin/workouts'
     | '/admin'
     | '/admin/users/detail'
@@ -206,6 +217,7 @@ export interface FileRouteTypes {
     | '/admin/exercises'
     | '/admin/finance'
     | '/admin/notifications'
+    | '/admin/reports'
     | '/admin/workouts'
     | '/admin/'
     | '/admin/users/detail'
@@ -312,6 +324,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminNotificationsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/reports': {
+      id: '/admin/reports'
+      path: '/reports'
+      fullPath: '/admin/reports'
+      preLoaderRoute: typeof AdminReportsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/workouts': {
       id: '/admin/workouts'
       path: '/workouts'
@@ -356,6 +375,7 @@ interface AdminRouteChildren {
   AdminExercisesRoute: typeof AdminExercisesRoute
   AdminFinanceRoute: typeof AdminFinanceRoute
   AdminNotificationsRoute: typeof AdminNotificationsRoute
+  AdminReportsRoute: typeof AdminReportsRoute
   AdminWorkoutsRoute: typeof AdminWorkoutsRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminUsersDetailRoute: typeof AdminUsersDetailRoute
@@ -368,6 +388,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminExercisesRoute: AdminExercisesRoute,
   AdminFinanceRoute: AdminFinanceRoute,
   AdminNotificationsRoute: AdminNotificationsRoute,
+  AdminReportsRoute: AdminReportsRoute,
   AdminWorkoutsRoute: AdminWorkoutsRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminUsersDetailRoute: AdminUsersDetailRoute,

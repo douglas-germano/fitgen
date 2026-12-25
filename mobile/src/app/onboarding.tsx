@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { ArrowRight, Check, Pencil, X, Zap } from 'lucide-react-native';
+import { ArrowRight, Check, Pencil, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type EntryExitAnimationFunction } from 'react-native-reanimated';
@@ -10,10 +10,12 @@ import { track } from '@/lib/analytics';
 import { ChoiceOption } from '@/components/choice';
 import { OnboardingWorkoutReview } from '@/components/onboarding-workout-review';
 import { OttoArrival, OttoAvatar, OTTO_GREETING_DELAY } from '@/components/otto';
-import { Avatar, Button, Card, HeaderButton, Input, Row, Text, TopBar, PageSkeleton, QueryError } from '@/components/ui';
-import { Eyebrow, Hero } from '@/components/cinematic';
+import { Accent, Avatar, Button, Card, HeaderButton, Input, Row, Text, TopBar, PageSkeleton, QueryError } from '@/components/ui';
+import { PhotoStory } from '@/components/editorial';
 import { useProfile } from '@/hooks/queries';
 import { api, errorMessage } from '@/lib/api';
+import { generateDietAndWait } from '@/lib/generate-diet';
+import { generateWorkoutAndWait } from '@/lib/generate-workout';
 import { AppAlert } from '@/lib/feedback';
 import { answerError, cleanAnswers, displayAnswer, firstUnanswered, onboardingMessages, onboardingSteps, usesKeyboard, type Answers, type OnboardingMessage } from '@/lib/onboarding';
 import { clearOnboardingDraft, readOnboardingDraft, writeOnboardingAnswer } from '@/lib/onboarding-draft';
@@ -173,14 +175,14 @@ export default function OnboardingScreen() {
     try {
       if (Platform.OS !== 'web' && !generation.workout) {
         setGenerating('Criando seu treino…');
-        await api('/onboarding/generate-workout', { method: 'POST' });
+        await generateWorkoutAndWait();
         setGeneration(g => ({ ...g, workout: true }));
         void queryClient.invalidateQueries({ queryKey: ['workouts'] });
       }
       // Diet plan generation is Premium: free users finish onboarding with their (free) first workout plan.
       if (!generation.diet && !locked('diet_plan')) {
         setGenerating('Organizando suas refeições…');
-        await api('/diet/generate', { method: 'POST' });
+        await generateDietAndWait();
         setGeneration(g => ({ ...g, diet: true }));
         void queryClient.invalidateQueries({ queryKey: ['diet-plan'] });
       }
@@ -213,9 +215,9 @@ export default function OnboardingScreen() {
     <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', gap: 16, padding: 24, paddingTop: 56 }}>
       <OttoArrival size={94} variant="welcome" />
       <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(360).delay(OTTO_GREETING_DELAY)} style={{ alignItems: 'center', gap: 8 }}>
-        <Eyebrow text="Seu coach com IA" />
+        <Accent size={22} muted>Prazer em conhecer você</Accent>
         <Text variant="display" style={{ textAlign: 'center', fontSize: 32, lineHeight: 36 }}>Oi, eu sou o Otto!</Text>
-        <Text muted style={{ textAlign: 'center', maxWidth: 300 }}>Vou te fazer algumas perguntas para montar um plano de treino e alimentação que caiba na sua rotina.</Text>
+        <Text muted style={{ textAlign: 'center', maxWidth: 300 }}>São poucas perguntas, uns dois minutos, para montar uma semana de movimento, comida e descanso que caiba na sua rotina.</Text>
       </Animated.View>
     </ScrollView>
     <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 16) }}>
@@ -224,16 +226,15 @@ export default function OnboardingScreen() {
   </View>;
 
   if (saved) return <View style={{ flex: 1, backgroundColor: Colors.surface }}>{header}<ScrollView contentContainerStyle={{ flexGrow: 1, padding: 24, justifyContent: 'center', gap: 24 }}>
-    <View style={{ borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: Colors.line }}><Hero cover="fullbody" badge="Perfil salvo" live={false} height={220} /></View>
-    <Text variant="display" style={{ fontSize: 32, lineHeight: 36 }}>Agora o FitGen{`\n`}conhece sua rotina.</Text>
-    <Text muted>Seu perfil, seus objetivos e suas preferências foram salvos. Quer criar o primeiro treino e o cardápio da semana com IA?</Text>
-    <Card style={{ gap: 12 }}><Row><Check size={18} color={Colors.voltInk} /><Text>Perfil e preferências salvos</Text></Row><Text muted>{generation.workout ? '✓ Treino criado' : 'Treino ainda não gerado'}</Text><Text muted>{generation.diet ? '✓ Plano alimentar criado' : 'Plano alimentar ainda não gerado'}</Text></Card>
+    <PhotoStory cover="fullbody" over="Tudo certo" title="Sua semana começa aqui" style={{ height: 320 }} />
+    <Text muted>{locked('diet_plan') ? 'Suas respostas foram salvas. Quer montar o primeiro plano agora?' : 'Suas respostas foram salvas. Quer montar o primeiro plano e o cardápio da semana agora?'}</Text>
+    <Card style={{ gap: 12 }}><Row><Check size={18} color={Colors.voltInk} /><Text>Perfil e preferências salvos</Text></Row><Text muted>{generation.workout ? '✓ Plano de treino pronto' : 'Plano de treino ainda não montado'}</Text>{locked('diet_plan') ? null : <Text muted>{generation.diet ? '✓ Cardápio pronto' : 'Cardápio ainda não montado'}</Text>}</Card>
     {!!error && <Text accessibilityRole="alert" color={Colors.danger}>{error}</Text>}
     {Platform.OS === 'web' && <OnboardingWorkoutReview answers={answers} onActivated={() => setGeneration(g => ({ ...g, workout: true }))} />}
-    {(Platform.OS === 'web' ? !generation.diet && !locked('diet_plan') : !(generation.workout && generation.diet)) &&
+    {(Platform.OS === 'web' ? !generation.diet && !locked('diet_plan') : !(generation.workout && (generation.diet || locked('diet_plan')))) &&
       <Button title={generating || (error ? 'Tentar de novo' : Platform.OS === 'web' ? 'Criar plano alimentar' : 'Montar meus planos')} onPress={generate} loading={!!generating} />}
     {!!generating && <Text variant="caption">{generating} Isso pode levar um pouco. Mantenha esta tela aberta.</Text>}
-    <Button title="Ir para o painel" variant={generation.diet && generation.workout ? 'primary' : 'soft'} disabled={!!generating} onPress={() => router.replace('/(tabs)')} />
+    <Button title="Ir para o início" variant={generation.workout && (generation.diet || locked('diet_plan')) ? 'primary' : 'soft'} disabled={!!generating} onPress={() => router.replace('/(tabs)')} />
   </ScrollView></View>;
 
   const responseInput = !reviewing && usesKeyboard(step) ? <Input
@@ -272,7 +273,7 @@ export default function OnboardingScreen() {
           const mine = item.role === 'user';
           const fresh = !mine && item.index === index, sent = mine && item.index === index - 1;
           return <Animated.View entering={reducedMotion ? undefined : fresh ? riseQuestion : sent ? riseAnswer : undefined} style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: mine ? 'flex-end' : 'flex-start', gap: 8 }}>
-            {!mine && <View accessible={false} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: Colors.volt, alignItems: 'center', justifyContent: 'center' }}><Zap size={14} color={Colors.onVolt} fill={Colors.onVolt} /></View>}
+            {!mine && <OttoAvatar />}
             <Pressable disabled={!mine} accessibilityRole={mine ? 'button' : undefined} accessibilityLabel={mine ? `Editar: ${item.step.question} ${item.text}` : undefined} onPress={() => edit(item.index)} style={{ flexShrink: 1, maxWidth: '86%', padding: 16, gap: 8, borderRadius: 22, borderBottomLeftRadius: mine ? 22 : 6, borderBottomRightRadius: mine ? 6 : 22, backgroundColor: mine ? Colors.volt : Colors.surfaceSunken, borderWidth: mine ? 0 : 1, borderColor: Colors.line }}>
               <Row style={{ alignItems: 'center' }}><Text color={mine ? Colors.onVolt : Colors.ink} style={{ flexShrink: 1 }}>{item.text}</Text>{mine && <Pencil size={12} color={Colors.onVolt} />}</Row>
               {!mine && item.step.hint && <Text muted>{item.step.hint}</Text>}

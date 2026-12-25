@@ -11,12 +11,14 @@ from sqlalchemy import func
 
 from app.shared.extensions import db
 from app.shared.user_timezone import timezones_for
-from app.shared.utils.timezone import day_bounds, get_today_cuiaba, local_date, today_in
-from app.modules.nutrition.domain.hydration import HydrationGoal, HydrationLog
+from app.shared.utils.timezone import app_clock_to_utc, day_bounds, get_today_cuiaba, local_date, today_in, utc_to_app_clock
+from app.modules.nutrition.application.goals import water_goals
+from app.modules.nutrition.domain.hydration import HydrationLog
 from app.modules.nutrition.domain.models import Meal
-from app.modules.training.domain.models import WorkoutSession
+from app.modules.training.domain.models import OutdoorSession, PracticeSession, WorkoutSession
 
-DEFAULT_WATER_GOAL_ML = 2000
+UTC_SESSIONS = (OutdoorSession, PracticeSession)  # these two store UTC instead of the app clock
+MIN_COUNTED_SECONDS = 5 * 60
 
 
 def _by_timezone(user_ids):
@@ -35,11 +37,29 @@ def week_bounds(today=None):
 
 
 def _workouts(user_ids, start, end):
-    rows = db.session.query(WorkoutSession.user_id, func.count(WorkoutSession.id), func.coalesce(func.sum(WorkoutSession.total_duration_seconds), 0)).filter(
+    """{user_id: (how many, seconds)}: gym workouts, plus runs, walks, rides and guided sessions of 5 minutes or more."""
+    totals = defaultdict(lambda: [0, 0])
+    sources = [(WorkoutSession.user_id, WorkoutSession.total_duration_seconds, [
         WorkoutSession.user_id.in_(user_ids), WorkoutSession.status == 'completed',
-        WorkoutSession.completed_at >= start, WorkoutSession.completed_at < end,
-    ).group_by(WorkoutSession.user_id).all()
-    return {uid: (count, int(seconds or 0)) for uid, count, seconds in rows}
+        WorkoutSession.completed_at >= start, WorkoutSession.completed_at < end])]
+    for model in UTC_SESSIONS:
+        sources.append((model.user_id, model.duration_seconds, [
+            model.user_id.in_(user_ids), model.duration_seconds >= MIN_COUNTED_SECONDS,
+            model.completed_at >= app_clock_to_utc(start), model.completed_at < app_clock_to_utc(end)]))
+    for owner, seconds, conditions in sources:
+        for uid, count, total in db.session.query(owner, func.count(), func.coalesce(func.sum(seconds), 0)).filter(*conditions).group_by(owner):
+            totals[uid][0] += count
+            totals[uid][1] += int(total or 0)
+    return {uid: tuple(value) for uid, value in totals.items()}
+
+
+def _utc_days(model, user_ids, start, end, tz):
+    days = defaultdict(set)
+    for uid, at in db.session.query(model.user_id, model.completed_at).filter(
+            model.user_id.in_(user_ids), model.duration_seconds >= MIN_COUNTED_SECONDS,
+            model.completed_at >= app_clock_to_utc(start), model.completed_at < app_clock_to_utc(end)).all():
+        days[uid].add(local_date(utc_to_app_clock(at), tz))
+    return days
 
 
 def _days(model, column, user_ids, start, end, tz):
@@ -57,6 +77,7 @@ def active_days(user_ids, start, end, tz):
         _days(WorkoutSession, WorkoutSession.completed_at, user_ids, start, end, tz),
         _days(Meal, Meal.consumed_at, user_ids, start, end, tz),
         _days(HydrationLog, HydrationLog.logged_at, user_ids, start, end, tz),
+        *(_utc_days(model, user_ids, start, end, tz) for model in UTC_SESSIONS),
     ):
         for uid, values in source.items():
             days[uid] |= values
@@ -64,15 +85,14 @@ def active_days(user_ids, start, end, tz):
 
 
 def hydration_goal_days(user_ids, start, end, tz):
-    goals = dict(db.session.query(HydrationGoal.user_id, HydrationGoal.daily_goal_ml).filter(
-        HydrationGoal.user_id.in_(user_ids), HydrationGoal.is_active.is_(True)).all())
+    goals = water_goals(user_ids)
     totals = defaultdict(int)
     for uid, at, amount in db.session.query(HydrationLog.user_id, HydrationLog.logged_at, HydrationLog.amount_ml).filter(
             HydrationLog.user_id.in_(user_ids), HydrationLog.logged_at >= start, HydrationLog.logged_at < end).all():
         totals[uid, local_date(at, tz)] += amount or 0
     counts = defaultdict(int)
     for (uid, _day), total in totals.items():
-        if total >= (goals.get(uid) or DEFAULT_WATER_GOAL_ML):
+        if total >= goals[uid]:
             counts[uid] += 1
     return counts
 
@@ -145,8 +165,13 @@ def trained_today(user_ids):
 
 
 def last_active(user_ids):
-    """{user_id: datetime of the last completed workout}."""
-    rows = db.session.query(WorkoutSession.user_id, func.max(WorkoutSession.completed_at)).filter(
-        WorkoutSession.user_id.in_(list(user_ids)), WorkoutSession.status == 'completed',
-    ).group_by(WorkoutSession.user_id).all()
-    return dict(rows)
+    """{user_id: app-clock datetime of the last thing they trained}."""
+    ids = list(user_ids)
+    last = dict(db.session.query(WorkoutSession.user_id, func.max(WorkoutSession.completed_at)).filter(
+        WorkoutSession.user_id.in_(ids), WorkoutSession.status == 'completed').group_by(WorkoutSession.user_id).all())
+    for model in UTC_SESSIONS:
+        for uid, at in db.session.query(model.user_id, func.max(model.completed_at)).filter(
+                model.user_id.in_(ids)).group_by(model.user_id):
+            at = utc_to_app_clock(at)
+            last[uid] = max(last.get(uid) or at, at)
+    return last

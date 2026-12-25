@@ -6,10 +6,11 @@ hidden. Messages carry text and/or one photo and can get one emoji reaction per 
 Delivery is polling + push, no websockets.
 """
 import logging
+import threading
 import uuid
 from datetime import datetime
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 from flask_jwt_extended import jwt_required
 from sqlalchemy import and_, func, or_
 from sqlalchemy.exc import IntegrityError
@@ -422,6 +423,20 @@ def mark_read(thread_id):
 
 
 def _push(sender_id, thread, preview):
+    """Alerts the others after the reply is sent: a big club must not hold up whoever wrote."""
+    app, thread_id = current_app._get_current_object(), thread.id
+    if app.testing:
+        return _push_now(sender_id, thread, preview)
+
+    def run():
+        with app.app_context():
+            row = db.session.get(DirectThread, thread_id)
+            if row:
+                _push_now(sender_id, row, preview)
+    threading.Thread(target=run, name='chat-push', daemon=True).start()
+
+
+def _push_now(sender_id, thread, preview):
     """Push only (no entry in the notifications list): one collapsed alert per conversation."""
     try:
         from app.modules.communication.application import push_service

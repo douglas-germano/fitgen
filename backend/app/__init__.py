@@ -5,9 +5,10 @@ from app.shared.config import config
 from app.shared.extensions import db, migrate, jwt, swagger, cache, limiter
 from app.shared.utils.logger import setup_logger
 
-def create_app(config_name='default'):
+def create_app(config_name=None):
+    """`APP_ENV` picks the config (production unless it says development)."""
     app = Flask(__name__)
-    app.config.from_object(config[config_name])
+    app.config.from_object(config[config_name or os.environ.get('APP_ENV', 'production')])
 
     from app.shared.monitoring import init_monitoring
     init_monitoring(app)
@@ -29,7 +30,7 @@ def create_app(config_name='default'):
     # Initialize CORS
     CORS(app, resources={r"/*": {
         "origins": ["http://localhost:3000", "http://localhost:3001", 
-        "http://127.0.0.1:3000", "http://127.0.0.1:3001", "https://fitgen.suacozinha.site",
+        "http://127.0.0.1:3000", "http://127.0.0.1:3001",
         "https://fitgen.pages.dev",
         # Painel admin (Cloudflare Pages) e domínio oficial
         "https://fitgen-admin.pages.dev", "https://admin.fitgen.pro",
@@ -110,11 +111,17 @@ def create_app(config_name='default'):
     def _invalid_token(reason):
         return jsonify({'msg': reason, 'error': 'invalid_token'}), 401
 
+    @jwt.token_in_blocklist_loader
+    def _session_revoked(_header, payload):
+        from app.shared.sessions import is_revoked
+        return is_revoked(payload)
+
     @jwt.unauthorized_loader
     def _missing_token(reason):
         return jsonify({'msg': reason, 'error': 'authorization_required'}), 401
 
-    swagger.init_app(app)
+    if app.debug:  # the API map is for development only
+        swagger.init_app(app)
     cache.init_app(app)
     
     # Setup logging
@@ -149,6 +156,7 @@ def create_app(config_name='default'):
     from app.modules.training.interface.routes_workouts import workouts_bp
     from app.modules.training.interface.routes_exercises import exercises_bp
     from app.modules.training.interface.routes_outdoor import outdoor_bp
+    from app.modules.training.interface.routes_practices import practices_bp
     from app.modules.nutrition.interface.routes_nutrition import nutrition_bp
     from app.modules.nutrition.interface.routes_history import nutrition_history_bp
     from app.modules.nutrition.interface.routes_diet import diet_bp
@@ -176,6 +184,7 @@ def create_app(config_name='default'):
     app.register_blueprint(workouts_bp, url_prefix='/api/workouts')
     app.register_blueprint(exercises_bp, url_prefix='/api/exercises')
     app.register_blueprint(outdoor_bp, url_prefix='/api/exercises/outdoor')
+    app.register_blueprint(practices_bp, url_prefix='/api/exercises/practices')
     app.register_blueprint(nutrition_bp, url_prefix='/api/nutrition')
     app.register_blueprint(nutrition_history_bp, url_prefix='/api/nutrition')
     app.register_blueprint(diet_bp, url_prefix='/api/diet')
@@ -196,10 +205,9 @@ def create_app(config_name='default'):
         app.register_blueprint(community_bp, url_prefix='/api/community')
     from app.modules.community.interface.routes_admin import clubs_admin_bp
     app.register_blueprint(clubs_admin_bp, url_prefix='/api/admin/clubs')
+    from app.modules.community.interface.routes_admin_reports import reports_admin_bp
+    app.register_blueprint(reports_admin_bp, url_prefix='/api/admin/reports')
     
-    from app.modules.communication.interface.routes_whatsapp import whatsapp_bp
-    app.register_blueprint(whatsapp_bp, url_prefix='/api/whatsapp')
-
     
     from app.shared.subscription_access import init_subscription_gate
     init_subscription_gate(app)

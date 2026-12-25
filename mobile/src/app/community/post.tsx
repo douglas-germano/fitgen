@@ -25,7 +25,7 @@ const PREVIEW_MAX_HEIGHT = 420;
 const AUDIENCES: { value: Audience; icon: LucideIcon; title: string; caption: string }[] = [
   { value: 'network', icon: Users, title: 'Minha turma', caption: 'Amigos e pessoas dos seus clubes' },
   { value: 'group', icon: Lock, title: 'Um clube', caption: 'Só os membros do clube escolhido' },
-  { value: 'public', icon: Globe, title: 'Público', caption: 'Qualquer pessoa no FitGen, inclusive no Explorar' },
+  { value: 'public', icon: Globe, title: 'Público', caption: 'Qualquer pessoa no FitGen' },
 ];
 
 export default function PostScreen() {

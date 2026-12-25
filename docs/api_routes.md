@@ -115,11 +115,6 @@ Este documento lista todos os endpoints disponíveis na API do FitGen, agrupados
 | GET | `/api/admin/finance/summary` | Admin: KPIs financeiros (MRR, receita, churn) |
 | GET | `/api/admin/finance/payments` | Admin: pagamentos (`?export=true` gera CSV) |
 
-## WhatsApp (`/api/whatsapp`)
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/whatsapp/webhook` | Webhook da Evolution API (WhatsApp) |
-
 ## Admin (`/api/admin`)
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -128,6 +123,8 @@ Este documento lista todos os endpoints disponíveis na API do FitGen, agrupados
 | GET | `/api/admin/users/<uuid:user_id>` | Detalhes do usuário |
 | PUT | `/api/admin/users/<uuid:user_id>` | Atualizar usuário |
 | DELETE | `/api/admin/users/<uuid:user_id>` | Excluir usuário |
+| GET | `/api/admin/reports` | Denúncias da comunidade (`?status=open\|resolved`) |
+| PUT | `/api/admin/reports/<tipo>/<id>` | Resolver denúncia: `{action: hide\|keep}` |
 | PUT | `/api/admin/users/<uuid:user_id>/activate` | Reativar usuário |
 | PUT | `/api/admin/users/<uuid:user_id>/suspend` | Suspender usuário |
 | PUT | `/api/admin/users/<uuid:user_id>/role` | Alterar role do usuário |

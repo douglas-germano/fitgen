@@ -1,42 +1,73 @@
 import { AppAlert } from '@/lib/feedback';
-import { Mail, Trash2 } from 'lucide-react-native';
-import { Linking, Pressable, View } from 'react-native';
+import { useMutation } from '@tanstack/react-query';
+import { Trash2 } from 'lucide-react-native';
+import { useState } from 'react';
+import { Linking, View } from 'react-native';
 
 import { Group, SectionLabel, SCREEN_COLUMN } from '@/components/grouped';
-import { Page, Row, Text, TopBar, LargeTitle } from '@/components/ui';
+import { Button, Input, LinkText, Page, Text, TopBar, LargeTitle } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useProfile } from '@/hooks/queries';
+import { api, errorMessage } from '@/lib/api';
+import { outdoorStorage } from '@/lib/outdoor-storage';
+import { useAuth } from '@/providers/auth';
 import { useColors } from '@/providers/theme';
 
-/** Account deletion is a support request by email (iPhone `DeleteAccountView`). */
+const ERASED = [
+  'Seu perfil, foto e respostas do cadastro, incluindo sono e estresse',
+  'Treinos, atividades ao ar livre e sessões de yoga, pilates e meditação',
+  'Refeições, água, cardápios, medidas e fotos de progresso',
+  'Conversas com o Otto, publicações, comentários e mensagens',
+];
+
+/** The account goes away here, at once. An active card subscription is cancelled by the server first. */
 export default function DeleteAccountScreen() {
   const Colors = useColors();
+  const { signOut } = useAuth();
   const { data: profile } = useProfile();
-  const requestDeletion = () => {
-    const subject = encodeURIComponent('Exclusão de Conta');
-    const body = encodeURIComponent(`Solicito a exclusão da minha conta FitGen e dos dados associados.\n\nEmail da conta: ${profile?.email ?? ''}`);
-    Linking.openURL(`mailto:suporte@fitgen.com?subject=${subject}&body=${body}`).catch(() => AppAlert.alert('Solicitar exclusão', 'Envie um email para suporte@fitgen.com com o assunto “Exclusão de Conta”, usando o email cadastrado.'));
-  };
+  const [value, setValue] = useState('');
+  const hasPassword = profile?.has_password ?? true;
+  const ready = hasPassword ? !!value : value.trim().toUpperCase() === 'EXCLUIR';
+
+  const remove = useMutation({
+    mutationFn: () => api('/profile/me', { method: 'DELETE', body: hasPassword ? { password: value } : { confirm: 'EXCLUIR' } }),
+    onSuccess: async () => {
+      // What only existed on this phone goes too.
+      for (const key of ['outdoor.draft', 'outdoor.pending', 'practices.pending']) {
+        try { outdoorStorage.removeItemSync(`${key}.${profile?.id}`); } catch { /* storage blocked: nothing was kept */ }
+      }
+      await signOut();
+      AppAlert.alert('Conta excluída', 'Seus dados foram apagados. Obrigado por ter treinado com a gente.');
+    },
+    onError: (e) => AppAlert.alert('Não foi possível excluir a conta', errorMessage(e)),
+  });
+
+  const confirm = () =>
+    AppAlert.alert('Excluir sua conta agora?', 'Tudo é apagado na hora e não dá para recuperar.', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Excluir', style: 'destructive', onPress: () => remove.mutate() },
+    ]);
+
   return (
     <Page topBar={<TopBar back />} contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.five }}>
       <LargeTitle title="Excluir minha conta" />
-      <View style={{ alignItems: 'center', gap: 12, paddingVertical: Spacing.two }}>
-        <View style={{ width: 64, height: 64, borderRadius: 32, borderWidth: 1, borderColor: Colors.danger, alignItems: 'center', justifyContent: 'center' }}>
-          <Trash2 size={26} color={Colors.danger} />
-        </View>
-        <Text font="display" accessibilityRole="header" style={{ fontSize: 24, lineHeight: 30, fontWeight: '700' }}>Solicitação de exclusão</Text>
-        <Text muted style={{ fontSize: 13, textAlign: 'center' }}>Envie a solicitação pelo email cadastrado na sua conta. O botão abre uma mensagem para você revisar e enviar no seu aplicativo de email.</Text>
+      <Text muted style={{ fontSize: 15, lineHeight: 22 }}>A exclusão é imediata e definitiva. Se um dia voltar, você começa uma conta nova.</Text>
+      <View style={{ gap: Spacing.three }}>
+        <SectionLabel text="O que será apagado" />
+        <Group>
+          {ERASED.map((text) => <Text key={text} style={{ fontSize: 14, lineHeight: 20, padding: Spacing.four }}>{text}</Text>)}
+        </Group>
       </View>
-      <SectionLabel text="Seus dados de treino e alimentação" />
-      <Group>
-        <Text style={{ fontSize: 13, padding: Spacing.four }}>A solicitação inclui a conta, seu histórico de treinos, refeições e preferências. Confirme com o suporte os dados que serão removidos antes da exclusão.</Text>
-      </Group>
-      <Group>
-        <Pressable onPress={requestDeletion} accessibilityRole="button" style={({ pressed }) => ({ minHeight: 52, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? Colors.surfaceChip : 'transparent' })}>
-          <Row style={{ gap: Spacing.two }}><Mail size={18} color={Colors.danger} /><Text style={{ fontSize: 15, fontWeight: '600' }} color={Colors.danger}>Abrir email de solicitação</Text></Row>
-        </Pressable>
-      </Group>
-      <Text muted style={{ fontSize: 13, marginTop: -Spacing.three }}>Sua conta continua ativa até o atendimento da solicitação pelo suporte.</Text>
+      <Text muted style={{ fontSize: 13, lineHeight: 19 }}>
+        Assinatura feita pela Google Play ou pela App Store é cancelada na própria loja. A feita no nosso site é cancelada junto com a conta.
+      </Text>
+      <Input label={hasPassword ? 'Sua senha' : 'Digite EXCLUIR para confirmar'} value={value} onChangeText={setValue}
+        secureTextEntry={hasPassword} autoCapitalize={hasPassword ? 'none' : 'characters'} autoCorrect={false} />
+      <Button size="lg" icon={Trash2} title="Excluir conta" onPress={confirm} loading={remove.isPending} disabled={!ready || remove.isPending} />
+      <View style={{ alignItems: 'center', gap: Spacing.two }}>
+        <Text variant="caption" color={Colors.inkMuted}>Não lembra a senha ou precisa de ajuda?</Text>
+        <LinkText title="suporte@fitgen.pro" onPress={() => void Linking.openURL('mailto:suporte@fitgen.pro?subject=Exclus%C3%A3o%20de%20Conta').catch(() => undefined)} />
+      </View>
     </Page>
   );
 }

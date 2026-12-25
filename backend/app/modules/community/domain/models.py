@@ -7,7 +7,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from app.shared.extensions import db
 from app.shared.utils.timezone import now_cuiaba
 
-# No 0/O/1/I/L: codes are read aloud and typed from WhatsApp messages.
+# No 0/O/1/I/L: codes are read aloud and typed from messages.
 CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 SETTING_FIELDS = ('share_workouts', 'share_achievements', 'share_streaks', 'share_challenges', 'share_hydration', 'discoverable')
 

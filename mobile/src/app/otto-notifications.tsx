@@ -66,7 +66,7 @@ export default function OttoNotificationsScreen() {
         <GroupRow icon={Sun} title="Voltar a avisar às" value={hhmm(prefs.quiet_end)}
           onPress={() => setPicking({ key: 'quiet_end', title: 'Voltar a avisar às', minutes: prefs.quiet_end })} />
       </Group>
-      <Text muted style={{ fontSize: 12, marginTop: -Spacing.two }}>Horários de Brasília.</Text>
+      <Text muted style={{ fontSize: 12, marginTop: -Spacing.two }}>Valem para o fuso horário deste aparelho.</Text>
       <Group title="Ainda hoje">
         {nudges.length === 0 && <GroupRow icon={Bell} title="Nada pendente" />}
         {nudges.map(n => <GroupRow key={n.key} icon={ICONS[n.kind] ?? Bell} title={n.title}

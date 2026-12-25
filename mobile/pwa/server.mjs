@@ -28,6 +28,12 @@ export default {
       const value = request.headers.get(name);
       if (value) headers.set(name, value);
     }
+    // The API sees this worker's address for everybody; the secret lets it trust the person's own.
+    const ip = request.headers.get('CF-Connecting-IP');
+    if (env.PWA_PROXY_SECRET && ip) {
+      headers.set('X-Client-IP', ip);
+      headers.set('X-Proxy-Secret', env.PWA_PROXY_SECRET);
+    }
     const response = await fetch(upstream, {
       method: request.method,
       headers,

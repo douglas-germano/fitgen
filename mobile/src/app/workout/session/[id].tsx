@@ -7,7 +7,7 @@ import { BackBar, SCREEN_COLUMN } from '@/components/grouped';
 import { Page, PageSkeleton, QueryError, Text, LargeTitle } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
-import { formatDayMonth, formatDecimal, formatInt, isSameDay, WEEKDAY_LONG } from '@/lib/workout';
+import { formatDayMonth, formatDecimal, formatInt, isSameDay, shortTitle, WEEKDAY_LONG } from '@/lib/workout';
 import { useColors } from '@/providers/theme';
 
 type SessionDetail = {
@@ -35,7 +35,7 @@ export default function SessionDetailScreen() {
   if (query.isLoading) return <PageSkeleton back tab={false} />;
   if (query.error || !query.data) return <QueryError title="Treino" back error={query.error} onRetry={query.refetch} />;
   const d = query.data;
-  const name = d.workout_name || 'Treino';
+  const name = shortTitle(d.workout_name || 'Treino');
   const exercises = d.exercises ?? [];
   const date = d.started_at ? new Date(d.started_at) : null;
   const volume = d.total_volume_kg ?? 0;

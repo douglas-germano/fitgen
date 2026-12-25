@@ -34,8 +34,6 @@ MAX_TOKENS = {
     "meal_estimate": 1500,
     "meal_photo": 2000,
     "moderation": 1000,       # {"allowed": .., "reason": ..} plus thinking
-    "group_summary": 1000,
-    "transcription": 3000,
     "nudges": 2000,           # the day's 8 notification texts
 }
 
@@ -311,7 +309,7 @@ class AIService:
         try:
             return self._complete_text(prompt, feature)
         except Exception as e:
-            print(f"Error generating text: {e}")
+            log.warning("AI call failed (%s): %s", feature, e)
             return None
 
     def generate_json(self, prompt, feature="default"):
@@ -320,7 +318,7 @@ class AIService:
             text = self._complete_text(f"{prompt}\n\n{JSON_ONLY_INSTRUCTION}", feature)
             return parse_json_text(text)
         except Exception as e:
-            print(f"Error generating content: {e}")
+            log.warning("AI call failed (%s): %s", feature, e)
             return None
 
     def analyze_image(self, prompt, images_data=None, feature="default"):
@@ -328,32 +326,12 @@ class AIService:
         Analyzes images and returns parsed JSON.
         images_data: [{'data': bytes, 'mime_type': str}]
         """
-        text = None
         try:
             content = build_user_content(f"{prompt}\n\n{JSON_ONLY_INSTRUCTION}", images_data)
             text = self._complete_text(content, feature)
             return parse_json_text(text)
         except Exception as e:
-            print(f"Error analyzing image: {e}")
-            if text:
-                print(f"Raw response was: {text}")
-            return None
-
-    def transcribe_audio(self, audio_data, mime_type="audio/ogg"):
-        """Transcribes audio (bytes) to Portuguese text. Returns None on failure."""
-        try:
-            content = build_user_content(
-                "Transcreva o áudio em português. Retorne apenas o texto transcrito, sem comentários adicionais.",
-                [{"data": audio_data, "mime_type": mime_type}],
-            )
-            transcription = self._complete_text(content, "transcription")
-            if transcription:
-                print(f"🎤 Audio transcribed: {transcription}")
-                return transcription
-            print("⚠️ No transcription returned from AI provider")
-            return None
-        except Exception as e:
-            print(f"❌ Error transcribing audio: {e}")
+            log.warning("AI call failed (%s): %s", feature, e)
             return None
 
     def generate_with_functions(self, content, tools, function_executor, max_iterations=5,
@@ -409,13 +387,13 @@ class AIService:
                     except json.JSONDecodeError:
                         args = {}
 
-                    print(f"🔧 Executing function: {name} with args: {args}")
                     executed.append(name)
                     try:
                         result = function_executor(name, args)
                     except Exception as e:
                         result = {"success": False, "error": str(e)}
-                    print(f"🔧 Function result: {result}")
+                    # Names only: arguments and results are the person's meals, weight and workouts.
+                    log.info("coach tool %s: %s", name, "ok" if isinstance(result, dict) and result.get("success") else "failed")
 
                     messages.append({
                         "role": "tool",
@@ -443,7 +421,5 @@ class AIService:
             return None
 
         except Exception as e:
-            print(f"Error in function calling: {e}")
-            import traceback
-            traceback.print_exc()
+            log.warning("AI tool loop failed (feature=%s): %s", feature, e)
             return None

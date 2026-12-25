@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { Award, BadgeCheck, Bell, Camera, CircleHelp, Dumbbell, Footprints, HeartPulse, Image as ImageIcon, KeyRound, Mail, MessagesSquare, ShieldCheck, SunMoon, Target, Trash2, User, Users } from 'lucide-react-native';
+import { Award, BadgeCheck, Bell, Camera, CircleHelp, Dumbbell, FileText, Footprints, HeartPulse, Image as ImageIcon, KeyRound, Mail, MessagesSquare, ShieldCheck, SunMoon, Target, Trash2, User, Users } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, Platform, Pressable, TextInput, View } from 'react-native';
 
@@ -16,10 +16,10 @@ import { ChoiceField } from '@/components/choice-field';
 import type { ThemePreference } from '@/constants/theme';
 import { uploadableFile } from '@/lib/upload';
 import type { Profile } from '@/types/api';
-import { useConnectHealth, useGamificationProgress, useHealthEnabled, useProfile } from '@/hooks/queries';
+import { useConnectHealth, useHealthEnabled, useProfile } from '@/hooks/queries';
 import { healthProviderName, healthUnavailableReason, isHealthAvailable } from '@/lib/health';
 import { useHealthSync } from '@/hooks/use-health-sync';
-import { api, errorMessage } from '@/lib/api';
+import { api, errorMessage, saveTokens } from '@/lib/api';
 import { passwordError } from '@/lib/forms';
 import { ProfileGroup, ProfileRow } from '@/components/profile-overview';
 import { Group, SectionLabel } from '@/components/grouped';
@@ -33,7 +33,6 @@ export default function ProfileScreen() {
   const { data: profile, isLoading, error, refetch, isRefetching } = useProfile();
   const plan = planSummary(profile);
   const qc = useQueryClient();
-  const progress = useGamificationProgress();
   const [nameOpen, setNameOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -68,15 +67,13 @@ export default function ProfileScreen() {
     finally { setUploading(false); }
   };
 
-  const level = progress.data?.level ?? profile?.level;
-
   const confirmSignOut = () =>
     AppAlert.alert('Sair da Conta', 'Deseja encerrar sua sessão atual?', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Sair', style: 'destructive', onPress: signOut },
     ]);
   const contactSupport = () =>
-    Linking.openURL('mailto:suporte@fitgen.com').catch(() => AppAlert.alert('Contato', 'Envie sua mensagem para suporte@fitgen.com.'));
+    Linking.openURL('mailto:suporte@fitgen.pro').catch(() => AppAlert.alert('Contato', 'Envie sua mensagem para suporte@fitgen.pro.'));
 
   const label = (text: string) => <SectionLabel text={text} />;
   const close = () => router.canGoBack() ? router.back() : router.replace('/');
@@ -103,7 +100,6 @@ export default function ProfileScreen() {
           <Text muted style={{ fontSize: 13 }} numberOfLines={1}>{profile?.email}</Text>
         </View>
         <Row style={{ gap: Spacing.two, flexWrap: 'wrap', justifyContent: 'center' }}>
-          {level ? <Tag text={`Nível ${level}`} accent /> : null}
           <Tag text={plan.premium ? 'Premium' : 'Gratuito'} />
         </Row>
       </View>
@@ -134,7 +130,8 @@ export default function ProfileScreen() {
 
       {label('Outros')}
       <ProfileGroup>
-        <ProfileRow icon={MessagesSquare} title="Configuração inicial" onPress={() => router.push('/onboarding')} />
+        <ProfileRow icon={MessagesSquare} title="Refazer as perguntas iniciais" onPress={() => router.push('/onboarding')} />
+        <ProfileRow icon={FileText} title="Termos de uso" onPress={() => void Linking.openURL('https://fitgen.pro/termos')} />
         <ProfileRow icon={ShieldCheck} title="Política de privacidade" onPress={() => router.push('/privacy')} />
         <ProfileRow icon={CircleHelp} title="Ajuda" onPress={contactSupport} />
         <ProfileRow icon={Trash2} title="Excluir minha conta" onPress={() => router.push('/delete-account')} />
@@ -255,11 +252,13 @@ function PasswordDialog({ onClose }: { onClose: () => void }) {
     }
     setLoading(true);
     try {
-      await api('/auth/change-password', {
+      // Every other session is closed; this one goes on with the new tokens.
+      const session = await api<{ access_token?: string; refresh_token?: string }>('/auth/change-password', {
         method: 'POST',
         recoverSession: false,
         body: { ...(hasPassword ? { old_password: form.old } : {}), new_password: form.next },
       });
+      if (session.access_token) await saveTokens(session.access_token, session.refresh_token);
       void account.refetch();
       AppAlert.alert(hasPassword ? 'Senha alterada com sucesso!' : 'Senha criada! Agora você também pode entrar com email e senha.');
       onClose();

@@ -1,24 +1,21 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { EB_Garamond, Inter } from "next/font/google";
 import "./globals.css";
 
-const jakarta = Plus_Jakarta_Sans({
-  variable: "--font-jakarta",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-});
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"], weight: ["300", "400", "500", "600"] });
+/** The brand's signature line, same face as the app. */
+const garamond = EB_Garamond({ variable: "--font-garamond", subsets: ["latin"], weight: "400", style: "italic" });
 
 export const viewport: Viewport = {
-  themeColor: "#a1ec03",
+  themeColor: "#ffffff",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
   viewportFit: "cover",
 };
 
 export const metadata: Metadata = {
-  title: "FitGen — Treino e dieta personalizados com IA",
-  description: "O FitGen cria um plano de treino adequado ao seu nível, objetivos e tempo disponível e ajusta a progressão conforme você evolui.",
+  title: "FitGen | Movimento, comida e calma",
+  description: "Treino, yoga, pilates, meditação e alimentação no ritmo da sua semana. Comece grátis.",
 };
 
 import { Toaster } from "@/components/ui/sonner";
@@ -33,7 +30,7 @@ export default function RootLayout({
   return (
     <html lang="pt-BR" suppressHydrationWarning>
       <body
-        className={`${jakarta.variable} antialiased`}
+        className={`${inter.variable} ${garamond.variable} antialiased`}
         suppressHydrationWarning
       >
         <ThemeProvider>

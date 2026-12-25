@@ -50,9 +50,10 @@ def seed_command():
 @with_appcontext
 def promote_user_command(email):
     """Promote a user to admin role"""
+    from sqlalchemy import func
     from app.modules.identity.domain.models import User
     
-    user = User.query.filter_by(email=email).first()
+    user = User.query.filter(func.lower(User.email) == email.strip().lower()).first()
     
     if not user:
         click.echo(f'❌ User not found: {email}')
@@ -97,46 +98,19 @@ def community_nudge_command():
     print(f'{sent} lembretes enviados.')
 
 
-OFFICIAL_CHALLENGES = [
-    {"title": "12 treinos no mês", "description": "Treine 12 vezes até o fim do mês. Três por semana já resolve!", "metric": "workouts", "target": 12},
-    {"title": "20 dias ativos", "description": "Registre treino, refeição ou água em 20 dias do mês.", "metric": "active_days", "target": 20},
-    {"title": "Hidratação em dia", "description": "Bata sua meta de água em 15 dias do mês.", "metric": "hydration_days", "target": 15},
-    {"title": "600 minutos de treino", "description": "Some 10 horas de treino no mês: cerca de 20 minutos por dia.", "metric": "workout_minutes", "target": 600},
-    {"title": "Diário alimentar", "description": "Registre 60 refeições no mês: duas por dia já chegam lá.", "metric": "meals", "target": 60},
-]
-
-
-def seed_official_challenges():
-    """This month's public FitGen challenges; returns how many were created (idempotent)."""
-    import calendar
-    from app.shared.utils.timezone import get_today_cuiaba
-    from app.modules.community.domain.models import Challenge
-
-    today = get_today_cuiaba()
-    start = today.replace(day=1)
-    end = today.replace(day=calendar.monthrange(today.year, today.month)[1])
-    created = 0
-    for data in OFFICIAL_CHALLENGES:
-        if Challenge.query.filter_by(is_public=True, title=data['title'], start_date=start).first():
-            continue
-        db.session.add(Challenge(is_public=True, start_date=start, end_date=end, **data))
-        created += 1
-    db.session.commit()
-    return created
-
-
 @click.command(name='community-seed-defaults')
 @with_appcontext
 def community_seed_defaults_command():
     """Official clubs and this month's public challenges (idempotent; runs on every deploy)."""
-    from app.modules.community.application.official import seed_official_clubs
+    from app.modules.community.application.official import seed_official_challenges, seed_official_clubs
     print(f'{seed_official_clubs()} clubes oficiais e {seed_official_challenges()} desafios públicos criados.')
 
 
 @click.command(name='community-seed-challenges')
 @with_appcontext
 def community_seed_challenges_command():
-    """Create this month's public FitGen challenges (run on the 1st)."""
+    """Create this month's public FitGen challenges (they also appear by themselves when someone opens Desafios)."""
+    from app.modules.community.application.official import seed_official_challenges
     print(f'{seed_official_challenges()} desafios públicos criados.')
 
 

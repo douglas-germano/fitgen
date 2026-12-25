@@ -1,4 +1,5 @@
 import type { OutdoorType } from '@/lib/outdoor';
+import type { SessionId } from '@/lib/sessions';
 
 /**
  * Shapes returned by the FitGen Flask API, as consumed by the web frontend.
@@ -14,6 +15,8 @@ export interface LoginResponse {
 }
 
 export interface Profile {
+  /** False for accounts made with Google or Apple that never set a password. */
+  has_password?: boolean;
   id: string;
   name: string;
   email: string;
@@ -132,12 +135,16 @@ export interface WorkoutPlan {
   is_active: boolean;
   created_at?: string | null;
   days?: WorkoutDay[];
+  /** Guided session for each weekday without a workout (weekday → session id). Older servers send none. */
+  practices?: Record<string, SessionId>;
 }
 
 export interface ExerciseSessionSummary {
   source?: string;
   from_health?: boolean;
   outdoor_type?: OutdoorType;
+  /** A guided session (yoga, pilates, meditation, mobility…). */
+  practice_key?: SessionId;
   distance_meters?: number;
   id: string;
   started_at: string;

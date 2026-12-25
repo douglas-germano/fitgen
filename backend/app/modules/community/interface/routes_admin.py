@@ -6,6 +6,7 @@ from flask_jwt_extended import get_jwt_identity, verify_jwt_in_request
 from sqlalchemy import func, or_
 
 from app.modules.community.application import graph
+from app.modules.community.application.club_files import club_files
 from app.modules.community.domain.models import Activity, CommunityGroup, GroupMember, Report, new_code
 from app.modules.community.interface.common import body, clean_text, fail
 from app.modules.identity.domain.audit_log import AuditLog
@@ -82,8 +83,8 @@ def list_clubs():
              .outerjoin(members, members.c.group_id == CommunityGroup.id)
              .outerjoin(posts, posts.c.group_id == CommunityGroup.id))
     if search:
-        owner_ids = db.session.query(User.id).filter(or_(User.name.ilike(f'%{search}%'), User.email.ilike(f'%{search}%')))
-        query = query.filter(or_(CommunityGroup.name.ilike(f'%{search}%'), CommunityGroup.invite_code == search.upper(),
+        owner_ids = db.session.query(User.id).filter(or_(User.name.icontains(search, autoescape=True), User.email.icontains(search, autoescape=True)))
+        query = query.filter(or_(CommunityGroup.name.icontains(search, autoescape=True), CommunityGroup.invite_code == search.upper(),
                                  CommunityGroup.owner_id.in_(owner_ids)))
     if visibility in ('public', 'private'):
         query = query.filter(CommunityGroup.is_public.is_(visibility == 'public'))
@@ -190,14 +191,12 @@ def delete_club(club_id):
     club = _club(club_id)
     if not club:
         return fail('Clube não encontrado.', 404)
-    photo = club.profile_picture
-    post_images = [a.image_path for a in Activity.query.filter_by(group_id=club.id).filter(Activity.image_path.isnot(None))]
+    files = club_files(club)
     _audit('delete_club', club, f"Deleted club '{club.name}' ({len(club.members)} members)")
     db.session.delete(club)
     db.session.commit()
-    storage.remove('groups', photo)
-    for path in post_images:
-        storage.remove('posts', path)
+    for kind, value in files:
+        storage.remove(kind, value)
     return jsonify({'msg': 'Clube excluído.'}), 200
 
 

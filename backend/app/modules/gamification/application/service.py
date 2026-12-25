@@ -1,14 +1,19 @@
+import logging
 from datetime import timedelta
 from app.shared.extensions import db
 from app.modules.identity.domain.models import UserProfile
 from app.modules.gamification.domain.user_streak import UserStreak
 from app.modules.gamification.domain.achievements import Achievement, UserAchievement
 
+log = logging.getLogger(__name__)
+
+
 class GamificationService:
     # XP Constants
     XP_WORKOUT_COMPLETE = 100
     XP_MEAL_LOG = 10
     XP_HYDRATION_LOG = 5
+    XP_ACHIEVEMENT = 50
     
     @staticmethod
     def handle_activity(user_id, activity_type, **kwargs):
@@ -70,7 +75,7 @@ class GamificationService:
             return None
 
         last_date = getattr(streak_record, last_date_attr)
-        current_streak = getattr(streak_record, current_streak_attr)
+        current_streak = getattr(streak_record, current_streak_attr) or 0
         
         new_streak = current_streak
 
@@ -100,35 +105,8 @@ class GamificationService:
             from app.modules.community.application import publisher
             publisher.on_streak(user_id, category, new_streak, today)
 
-        # Check for streak achievements (e.g. 3 days, 7 days, 30 days)
-        GamificationService.check_streak_achievements(user_id, category, new_streak)
-        
+        GamificationService.check_achievements(user_id)
         return new_streak
-
-    @staticmethod
-    def check_streak_achievements(user_id, category, streak_count):
-        # Basic milestones
-        milestones = [3, 7, 14, 30, 90]
-        
-        if streak_count in milestones:
-            # Construct achievement codename, e.g., "workout_streak_7"
-            code = f"{category}_streak_{streak_count}"
-            
-            # Find or create mostly to ensure we don't crash, 
-            # in real app these should be seeded
-            ach = Achievement.query.filter_by(code=code).first()
-            if ach:
-                existing = UserAchievement.query.filter_by(user_id=user_id, achievement_id=ach.id).first()
-                if not existing:
-                    from app.shared.utils.timezone import now_cuiaba
-                    ua = UserAchievement(user_id=user_id, achievement_id=ach.id, unlocked_at=now_cuiaba())
-                    db.session.add(ua)
-                    db.session.commit()
-                    from app.modules.community.application import publisher
-                    publisher.on_achievement(user_id, ach)
-                    
-                    # Award XP for achievement
-                    GamificationService.award_xp(user_id, 50 * (streak_count // 3), f"Achievement: {ach.name}")
 
     @staticmethod
     def calculate_level(xp):
@@ -165,19 +143,28 @@ class GamificationService:
         }
 
     @staticmethod
-    def check_achievements(user_id, event_type):
-        # This would be more complex in real app, checking specific conditions
-        # For now, we just grant a 'First Step' achievement if not exists
-        if event_type == 'first_workout':
-            ach = Achievement.query.filter_by(name='Primeiro Passo').first()
-            if ach:
-                existing = UserAchievement.query.filter_by(user_id=user_id, achievement_id=ach.id).first()
-                if not existing:
-                    from app.shared.utils.timezone import now_cuiaba
-                    ua = UserAchievement(user_id=user_id, achievement_id=ach.id, unlocked_at=now_cuiaba())
-                    db.session.add(ua)
-                    db.session.commit()
-                    from app.modules.community.application import publisher
-                    publisher.on_achievement(user_id, ach)
-                    return ach.name
-        return None
+    def check_achievements(user_id):
+        """Unlocks every achievement whose requirement the person already meets. Returns the new ones.
+
+        Best effort: it runs after a workout, a meal or a weight that is already saved.
+        """
+        from app.modules.gamification.application.requirements import Requirements
+        from app.modules.community.application import publisher
+        from app.shared.utils.timezone import now_cuiaba
+        try:
+            owned = db.session.query(UserAchievement.achievement_id).filter(UserAchievement.user_id == user_id)
+            pending = Achievement.query.filter(Achievement.id.notin_(owned)).all()
+            progress = Requirements(user_id)
+            reached = [item for item in pending if progress.meets(item.requirement_type, item.requirement_value)]
+            for item in reached:
+                db.session.add(UserAchievement(user_id=user_id, achievement_id=item.id, unlocked_at=now_cuiaba()))
+                GamificationService.award_xp(user_id, GamificationService.XP_ACHIEVEMENT, f"Achievement: {item.name}", commit=False)
+            if reached:
+                db.session.commit()
+        except Exception:  # noqa: BLE001
+            db.session.rollback()
+            log.exception('could not check achievements')
+            return []
+        for item in reached:
+            publisher.on_achievement(user_id, item)
+        return reached

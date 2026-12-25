@@ -11,7 +11,7 @@ from uuid import uuid4
 from flask import Flask
 from flask_jwt_extended import JWTManager, create_access_token
 from sqlalchemy.exc import SQLAlchemyError
-from app.modules.identity.application.onboarding import validate_answers, CHOICES, MULTI
+from app.modules.identity.application.onboarding import keep_previous, validate_answers, CHOICES, MULTI
 from app.modules.identity.interface.routes import onboarding as routes
 from app.modules.nutrition.domain import diet
 
@@ -54,6 +54,28 @@ class OnboardingTests(unittest.TestCase):
         for key, value in [('height', 'nan'), ('weight', True), ('weight', '-20'), ('weight', '72x'), ('birth_date', '31/02/2000'), ('days', []), ('days',['monday','monday']), ('muscles', ['legs'] * 4), ('training_time', '24:00'), ('calories', '0'), ('allergies', ['nuts']), ('goal','invalid'), ('name',' '), ('meals', ['breakfast'])]:
             data = answers(); data[key] = value
             with self.subTest(key=key, value=value), self.assertRaises(ValueError): validate_answers(data)
+
+    def test_short_sign_up_gets_quiet_defaults(self):
+        short = {'name': 'Pessoa', 'goal': 'improve_health', 'gender': 'other', 'birth_date': '18/11/1995', 'height': '175',
+                 'weight': '72', 'experience': 'beginner', 'days': ['monday'], 'duration': '30', 'location': 'home',
+                 'stress': 'high', 'sleep': 'poor', 'practices': ['yoga']}
+        saved, profile, nutrition = validate_answers(short, date(2026, 11, 17))
+        self.assertEqual((saved['focus'], saved['stress'], saved['sleep'], saved['practices']), ('health', 'high', 'poor', ['yoga']))
+        self.assertEqual(profile['target_weight_kg'], 72)
+        self.assertEqual(profile['activity_level'], 'light')
+        self.assertEqual(nutrition['meals_per_day'], 4)
+        # An answer that was given and is wrong is still refused, and nothing about wellbeing is invented.
+        for key, value in [('stress', 'huge'), ('practices', ['boxing']), ('budget', 'x'), ('birth_date', '18/11/2011'), ('weight', '29')]:
+            with self.subTest(key=key), self.assertRaises(ValueError): validate_answers({**short, key: value}, date(2026, 11, 17))
+        self.assertNotIn('stress', validate_answers(answers(), date(2026, 11, 17))[0])
+
+    def test_answering_again_keeps_what_was_not_asked(self):
+        previous = {**answers(), 'goal': 'gain_muscle', 'focus': 'hypertrophy', 'budget': 'acima_800', 'muscles': ['legs']}
+        kept = keep_previous({'goal': 'maintain', 'weight': '70'}, previous)
+        self.assertEqual((kept['budget'], kept['muscles'], kept['weight']), ('acima_800', ['legs'], '70'))
+        self.assertNotIn('focus', kept)
+        self.assertEqual(keep_previous({'goal': 'gain_muscle'}, previous)['focus'], 'hypertrophy')
+        self.assertEqual(keep_previous({'goal': 'maintain'}, None), {'goal': 'maintain'})
 
     def test_requires_auth_and_validates_before_database_access(self):
         self.assertEqual(self.client.post('/onboarding/complete', json={}).status_code, 401)

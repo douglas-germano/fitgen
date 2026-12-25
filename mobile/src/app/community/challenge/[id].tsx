@@ -1,10 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { CalendarDays, Trash2, Trophy, Users } from 'lucide-react-native';
-import { View } from 'react-native';
+import { CalendarDays, Trash2, Flag, Users } from 'lucide-react-native';
 import { ChallengeCard, openProfile } from '@/components/community';
 import { BackBar, Group, GroupRow, MediaRow, SCREEN_COLUMN } from '@/components/grouped';
 import { Avatar, Button, Page, PageSkeleton, QueryError, Text } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
 import { useChallenge, useDeleteChallenge, useJoinChallenge } from '@/hooks/community';
 import { metricUnit } from '@/lib/community';
 import { formatDayMonth } from '@/lib/workout';
@@ -31,14 +29,11 @@ export default function ChallengeScreen() {
       <GroupRow icon={Users} title="Progresso visível" caption="Calculado pelos registros do FitGen. Quem participa vê o progresso dos outros." captionLines={3} />
     </Group>
     <Group title="Participantes">
-      {c.leaderboard.length === 0 && <GroupRow icon={Trophy} title="Ninguém participando ainda" />}
+      {c.leaderboard.length === 0 && <GroupRow icon={Flag} title="Ninguém participando ainda" />}
       {c.leaderboard.map(p => <MediaRow key={p.user.id}
-        leading={<View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
-          <Text muted style={{ width: 20, textAlign: 'right', fontVariant: ['tabular-nums'] }}>{p.rank}</Text>
-          <Avatar name={p.user.name} uri={p.user.profile_picture} size={36} />
-        </View>}
+        leading={<Avatar name={p.user.name} uri={p.user.profile_picture} size={40} />}
         title={`${p.user.name}${p.is_me ? ' (você)' : ''}`}
-        caption={`${p.progress}/${c.target} ${metricUnit(c.metric)}${p.completed ? ' · Concluído 🏆' : ''}`}
+        caption={`${p.progress}/${c.target} ${metricUnit(c.metric)}${p.completed ? ' · Concluído' : ''}`}
         onPress={() => openProfile(p.user.id)} />)}
     </Group>
     {c.can_delete && <Group>

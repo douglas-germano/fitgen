@@ -1,8 +1,11 @@
 from app.modules.coach.infrastructure.ai_service import AIService, build_user_content
+import logging
 import os
 import time
 
-from app.shared.extensions import release_db_connection
+from app.shared.extensions import db, release_db_connection
+
+log = logging.getLogger(__name__)
 
 # Tools that save something: if time runs out after one of them, the user must not retry blindly.
 WRITE_TOOLS = {"log_meal", "log_water", "log_exercise_set", "log_body_metric", "start_workout_session"}
@@ -60,13 +63,12 @@ PROGRESSO (Últimos 7 dias):
 - Peso 7 dias atrás: {metrics.get('weight_7d_ago', 'N/A')}kg
 - Variação: {metrics.get('weight_change', 'N/A')}kg
 - Treinos concluídos: {workouts.get('completed', 0)}/{workouts.get('planned', 0)}
-- Média calorias: N/A kcal/dia
 
 HOJE ({context['today']}):
 - Calorias: {nutrition.get('today_calories', 0)}/{nutrition.get('target_calories', 'N/A')}kcal
 - Proteína: {nutrition.get('today_protein', 0)}g
 - Hidratação: {nutrition.get('today_water', 0)}/{goals.get('hydration_goal', 2500)}ml
-- Próximo treino: {workouts.get('next_workout', 'Nenhum agendado')}
+- Próximo treino: {workouts.get('next_workout') or 'nenhuma ficha ativa'}
 
 DIRETRIZES:
 1. Seja motivador, empático e realista
@@ -94,9 +96,9 @@ PROIBIDO:
 - NUNCA use sua "memória" para salvar dados. Dados só existem se a função for chamada.
 
 INTENÇÕES ESPECÍFICAS:
-- "Comi [alimento]" -> Chame `log_meal(meal_name=..., calories=..., protein=...)`. Estime calorias/proteínas se o usuário não der.
+- "Comi [alimento]" -> Chame `log_meal(name=..., calories=..., protein=..., carbs=..., fats=...)`. Estime calorias/proteínas se o usuário não der.
 - "Bebi [água]" -> Chame `log_water(amount_ml=...)`.
-- "Meu peso é [X]" -> Chame `log_body_metric(weight=...)`.
+- "Meu peso é [X]" -> Chame `log_body_metric(weight_kg=...)`.
 
 Se você responder "Registrado" sem chamar a função, você FALHOU na sua missão.
 - Após executar a função, confirme com os dados retornados pela função
@@ -126,6 +128,7 @@ IMPORTANTE: Nunca invente dados. Se não tiver informação, diga "não tenho es
         Returns:
             dict com {response, tokens_used, response_time_ms}
         """
+        saved = []  # what Otto really recorded, so the app refreshes those screens
         try:
             from app.modules.coach.application.coach_functions import CoachFunctions, COACH_FUNCTION_DECLARATIONS
             
@@ -154,16 +157,25 @@ USUÁRIO: {new_message}"""
             # Create function executor that includes user_id
             user_id = user_context.get('user_info', {}).get('user_id') or user_context.get('user_id')
             
+            allowed = {tool['function']['name'] for tool in COACH_FUNCTION_DECLARATIONS}
+
             def function_executor(function_name, args):
                 """Execute coach function with user_id injected"""
-                # Add user_id to args
-                args['user_id'] = user_id
-                
-                # Get the function from CoachFunctions class
-                if hasattr(CoachFunctions, function_name):
+                if function_name in allowed:
                     func = getattr(CoachFunctions, function_name)
                     try:
-                        return func(**args)
+                        result = func(**{**args, 'user_id': user_id})
+                        if function_name in WRITE_TOOLS and result.get('success'):
+                            saved.append(function_name)
+                        return result
+                    except (TypeError, ValueError) as error:
+                        # Wrong or missing arguments: the model reads this and asks the person or tries again.
+                        db.session.rollback()
+                        return {"success": False, "error": str(error) if isinstance(error, ValueError) else "Argumentos inválidos"}
+                    except Exception:
+                        db.session.rollback()
+                        log.exception("coach tool %s failed", function_name)
+                        return {"success": False, "error": "Não consegui registrar agora"}
                     finally:
                         # Free the DB connection before the next AI round trip
                         release_db_connection()
@@ -178,7 +190,7 @@ USUÁRIO: {new_message}"""
                 function_executor,
                 system_prompt=system_instruction,
                 deadline_seconds=coach_deadline_seconds(),
-                timeout_reply=coach_timeout_reply,
+                timeout_reply=lambda _executed: coach_timeout_reply(saved),
             )
             response_time_ms = int((time.time() - start_time) * 1000)
             
@@ -187,24 +199,25 @@ USUÁRIO: {new_message}"""
                     "response": "Desculpe, tive um problema técnico. Tente novamente em instantes.",
                     "tokens_used": 0,
                     "response_time_ms": 0,
-                    "error": "No response from AI provider"
+                    "error": "No response from AI provider",
+                    "actions": saved,
                 }
             
             return {
                 "response": response_text,
                 # All AI rounds of this answer (OpenRouter usage); 0 if the provider sent none
                 "tokens_used": ai.usage["input_tokens"] + ai.usage["output_tokens"],
-                "response_time_ms": response_time_ms
+                "response_time_ms": response_time_ms,
+                "actions": saved,
             }
             
         except Exception as e:
-            print(f"❌ Coach AI error: {e}")
-            import traceback
-            traceback.print_exc()
+            log.exception("coach failed")
             return {
                 "response": "Desculpe, tive um problema técnico. Tente novamente em instantes.",
                 "tokens_used": 0,
                 "response_time_ms": 0,
-                "error": str(e)
+                "error": type(e).__name__,
+                "actions": saved,
             }
 

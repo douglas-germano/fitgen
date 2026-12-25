@@ -43,4 +43,4 @@ const assets = (await readdir(dist, { recursive: true, withFileTypes: true }))
   .sort();
 const version = createHash('sha256').update(html).update(JSON.stringify(assets)).digest('hex').slice(0, 16);
 const worker = await readFile(new URL('./sw.js', import.meta.url), 'utf8');
-await writeFile(new URL('sw.js', dist), `const CACHE = 'fitgen-${version}';\nconst ASSETS = ${JSON.stringify(['/', '/favicon.ico', '/register-sw.js', ...assets])};\n${worker}`);
+await writeFile(new URL('sw.js', dist), `const CACHE = 'fitgen-${version}';\nconst SHELL = ${JSON.stringify(['/', '/favicon.ico', '/register-sw.js', ...assets.filter((path) => path.startsWith('/_expo/'))])};\nconst ASSETS = ${JSON.stringify(assets.filter((path) => !path.startsWith('/_expo/')))};\n${worker}`);

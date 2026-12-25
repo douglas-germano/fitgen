@@ -45,11 +45,16 @@ const COVERS = {
   postura: require('../../assets/images/covers/cover-postura.jpg'),
   meditar: require('../../assets/images/covers/cover-meditar.jpg'),
   meditarnoite: require('../../assets/images/covers/cover-meditarnoite.jpg'),
+  // Food, the road so far and people together, for Nutrição, Progresso and Comunidade.
+  mesa: require('../../assets/images/covers/cover-mesa.jpg'),
+  cafe: require('../../assets/images/covers/cover-cafe.jpg'),
+  progresso: require('../../assets/images/covers/cover-progresso.jpg'),
+  juntos: require('../../assets/images/covers/cover-juntos.jpg'),
 } as const;
 export type CoverName = keyof typeof COVERS;
 
-/** Covers framed with the person in the middle (the rest keep the athlete on the right third). */
-const CENTERED: ReadonlySet<CoverName> = new Set(['dupla', 'yoga', 'yoganoite', 'pilates', 'postura', 'meditar', 'meditarnoite']);
+/** Which part of the height a wide crop keeps, for the photos whose subject is not near the top. */
+const COVER_TOP: Partial<Record<CoverName, `${number}%`>> = { mesa: '55%', cafe: '70%', arlivre: '8%', cardio: '8%', juntos: '40%' };
 
 /** Same scenes with a woman, for accounts whose profile says so. Covers missing here already show a woman. */
 const FEMALE_COVERS: Partial<Record<CoverName, number>> = {
@@ -120,8 +125,8 @@ export function Photo({ cover, icon: Icon, style }: { cover?: CoverName; icon?: 
         style={StyleSheet.absoluteFill}
       />
       {cover ? (
-        // Most covers keep the athlete on the right third, so they are cropped from the right.
-        <Image source={(female && FEMALE_COVERS[cover]) || COVERS[cover]} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={CENTERED.has(cover) ? 'center' : 'right'} accessibilityIgnoresInvertColors />
+        // Tall photos with the person in the middle and the face in the upper third: a wide crop keeps the top.
+        <Image source={(female && FEMALE_COVERS[cover]) || COVERS[cover]} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ left: '50%', top: COVER_TOP[cover] ?? '28%' }} accessibilityIgnoresInvertColors />
       ) : Icon ? (
         <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
           <Icon size={48} color={colors.onBadge} strokeWidth={1.1} opacity={0.8} />
@@ -161,6 +166,8 @@ export function Hero({ cover, icon, badge, live = true, height = 320, style }: {
   return (
     <View style={[{ height, overflow: 'hidden', borderBottomLeftRadius: Radius.lg, borderBottomRightRadius: Radius.lg, borderCurve: 'continuous' }, style]}>
       <Photo cover={cover} icon={cover ? undefined : icon} style={StyleSheet.absoluteFill} />
+      <LinearGradient pointerEvents="none" colors={['rgba(27,21,17,0.5)', 'rgba(27,21,17,0.28)', 'rgba(27,21,17,0)']} locations={[0, 0.5, 1]}
+        style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 148 }} />
       {badge ? <View style={{ position: 'absolute', left: Spacing.five, bottom: Spacing.five }}><StatusBadge label={badge} live={live} /></View> : null}
     </View>
   );

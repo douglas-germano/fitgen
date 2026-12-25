@@ -38,7 +38,7 @@ fitgen/
 │   │   │   ├── analytics/    # Métricas, Progresso, Metas
 │   │   │   ├── gamification/ # XP, Níveis, Conquistas, Streaks
 │   │   │   ├── coach/        # Coach Virtual (OpenRouter + Function Calling)
-│   │   │   └── communication/# Notificações, Push, Email, WhatsApp
+│   │   │   └── communication/# Notificações, Push, Email
 │   │   ├── services/         # Serviços compartilhados (IA, Firebase, etc.)
 │   │   └── extensions.py     # Extensões Flask (DB, JWT, Migrate, etc.)
 │   ├── migrations/           # Alembic migrations

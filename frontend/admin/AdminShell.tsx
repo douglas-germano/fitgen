@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
     Bell,
     Dumbbell,
+    Flag,
     LayoutDashboard,
     ListChecks,
     LogOut,
@@ -26,6 +27,7 @@ const NAV = [
     { href: "/admin/users", label: "Usuários", icon: Users, exact: false },
     { href: "/admin/workouts", label: "Treinos", icon: ListChecks, exact: false },
     { href: "/admin/clubs", label: "Clubes", icon: UsersRound, exact: false },
+    { href: "/admin/reports", label: "Denúncias", icon: Flag, exact: false },
     { href: "/admin/exercises", label: "Exercícios", icon: Dumbbell, exact: false },
     { href: "/admin/notifications", label: "Notificações", icon: Bell, exact: false },
     { href: "/admin/audit-logs", label: "Auditoria", icon: ScrollText, exact: false },

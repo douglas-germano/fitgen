@@ -107,6 +107,8 @@ export const Fonts = {
   regular: 'Inter-Regular',
   medium: 'Inter-Medium',
   semibold: 'Inter-SemiBold',
+  /** The brand's second voice: one short line in italics near a title or a photo, never body text or numbers. */
+  serif: 'EBGaramond-Italic',
 } as const;
 
 /** Font files loaded at startup (root layout). */
@@ -115,6 +117,7 @@ export const FontAssets = {
   'Inter-Regular': require('../../assets/fonts/Inter-400.ttf'),
   'Inter-Medium': require('../../assets/fonts/Inter-500.ttf'),
   'Inter-SemiBold': require('../../assets/fonts/Inter-600.ttf'),
+  'EBGaramond-Italic': require('../../assets/fonts/EBGaramond-400-Italic.ttf'),
 };
 
 /** Maps a CSS-like font weight to Inter. Weights stay low on purpose: size and space do the emphasis. */

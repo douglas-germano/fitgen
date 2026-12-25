@@ -28,7 +28,6 @@ MUTED = "#5b6168"
 PAGE_BG = "#f3f5f7"
 CARD_BG = "#ffffff"
 BORDER = "#e3e6e9"
-VOLT = "#b5ef52"
 
 
 def _site_url():
@@ -46,7 +45,7 @@ def _layout(title, intro_html, button_label=None, button_url=None, after_html=""
     if button_label and button_url:
         button = f"""
               <tr><td style="padding:8px 0 24px 0;">
-                <a href="{escape(button_url, quote=True)}" style="display:inline-block;background:{VOLT};color:{INK};font-weight:700;font-size:16px;line-height:20px;text-decoration:none;padding:14px 28px;border-radius:999px;">{escape(button_label)}</a>
+                <a href="{escape(button_url, quote=True)}" style="display:inline-block;background:{INK};color:#ffffff;font-weight:700;font-size:16px;line-height:20px;text-decoration:none;padding:14px 28px;border-radius:999px;">{escape(button_label)}</a>
               </td></tr>"""
     return f"""<!doctype html>
 <html lang="pt-BR">
@@ -93,7 +92,7 @@ class EmailService:
     def _send(self, to_email, subject, html, text, to_name=None, tag=None):
         """POST to Brevo. Never raises: returns True when Brevo accepted the message."""
         if not self.api_key:
-            _log().error("Email not sent to %s (%s): BREVO_API_KEY is not set", to_email, subject)
+            _log().error("Email not sent (%s): BREVO_API_KEY is not set", subject)
             return False
         recipient = {"email": to_email}
         if to_name:
@@ -115,17 +114,17 @@ class EmailService:
                 timeout=TIMEOUT_SECONDS,
             )
         except requests.RequestException as e:
-            _log().error("Brevo request failed for %s (%s): %s", to_email, subject, e)
+            _log().error("Brevo request failed (%s): %s", subject, e)
             return False
         if resp.status_code >= 300:
-            _log().error("Brevo rejected email to %s (%s): HTTP %s %s",
-                         to_email, subject, resp.status_code, resp.text[:500])
+            _log().error("Brevo rejected email (%s): HTTP %s %s",
+                         subject, resp.status_code, resp.text[:500])
             return False
         try:
             message_id = resp.json().get("messageId")
         except ValueError:
             message_id = None
-        _log().info("Email sent to %s (%s), messageId=%s", to_email, subject, message_id)
+        _log().info("Email sent (%s), messageId=%s", subject, message_id)
         return True
 
     def send_password_reset_email(self, to_email, reset_link):
@@ -147,33 +146,3 @@ class EmailService:
             "O link vale por 1 hora. Se você não pediu isso, pode ignorar este email.\n"
         )
         return self._send(to_email, subject, html, text, tag="password-reset")
-
-    def send_welcome_email(self, to_email, name, password):
-        """Welcome + generated credentials (accounts created by the Kiwify/Herospark webhooks)."""
-        first_name = (name or "").split(" ")[0] or "atleta"
-        site = _site_url()
-        subject = "Bem-vindo ao FitGen: seus dados de acesso"
-        html = _layout(
-            title=f"Bem-vindo, {first_name}!",
-            preheader="Sua assinatura foi confirmada. Aqui estão seus dados de acesso.",
-            intro_html=(
-                "Sua assinatura foi confirmada. Baixe o app FitGen e entre com estes dados:"
-                f'<table role="presentation" cellpadding="0" cellspacing="0" width="100%" '
-                f'style="margin:16px 0 0 0;background:{PAGE_BG};border-radius:14px;">'
-                f'<tr><td style="padding:14px 16px;font-size:15px;line-height:24px;">'
-                f"<strong>Email:</strong> {escape(to_email)}<br>"
-                f"<strong>Senha:</strong> {escape(password)}</td></tr></table>"
-            ),
-            button_label="Baixar o app",
-            button_url=site,
-            after_html="Recomendamos trocar a senha depois do primeiro acesso, em Perfil. "
-                       "Dúvidas? É só responder este email.",
-        )
-        text = (
-            f"Bem-vindo, {first_name}!\n\n"
-            "Sua assinatura foi confirmada. Baixe o app FitGen e entre com estes dados:\n"
-            f"Email: {to_email}\nSenha: {password}\n\n"
-            f"Baixe o app: {site}\n\n"
-            "Recomendamos trocar a senha depois do primeiro acesso.\n"
-        )
-        return self._send(to_email, subject, html, text, to_name=name, tag="welcome")

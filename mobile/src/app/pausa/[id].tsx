@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { useKeepAwake } from 'expo-keep-awake';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -10,8 +11,10 @@ import Svg, { Circle } from 'react-native-svg';
 import { LightTitle, PhotoHero } from '@/components/editorial';
 import { Button, Page, Text, TopBar } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
+import { useProfile } from '@/hooks/queries';
 import { useMarkSessionDone } from '@/lib/checkin';
-import { breathCycle, breathPhase, SESSIONS, sessionMinutes, sessionSeconds, stepAt, stepStart, type Session, type SessionId } from '@/lib/sessions';
+import { savePractice } from '@/lib/practices';
+import { breathCycle, breathPhase, isRestful, SESSIONS, sessionMinutes, sessionSeconds, stepAt, stepStart, type Session, type SessionId } from '@/lib/sessions';
 import { useColors } from '@/providers/theme';
 
 const BREATH_SIZE = 220;
@@ -49,6 +52,12 @@ function SessionPlayer({ session }: { session: Session }) {
   const total = sessionSeconds(session);
   const heroHeight = Math.round(Math.min(420, useWindowDimensions().height * 0.42));
   const markDone = useMarkSessionDone();
+  const client = useQueryClient();
+  const owner = useProfile().data?.id;
+  /** When it first ran, and the seconds it really ran: pauses and skipped moves do not count. */
+  const firstStart = useRef<number | null>(null);
+  const active = useRef(0);
+  const saved = useRef(false);
 
   // Elapsed time = what ran before the last start + the time since it; ticks only redraw the clock.
   const [base, setBase] = useState(0);
@@ -58,9 +67,16 @@ function SessionPlayer({ session }: { session: Session }) {
   const elapsed = Math.min(total, base + (startedAt !== null ? Math.max(0, now - startedAt) / 1000 : 0));
   const finished = base >= total;
 
+  const bank = () => { if (startedAt !== null) active.current += Math.max(0, Date.now() - startedAt) / 1000; };
   const finish = () => {
+    bank();
     setBase(total);
     setStartedAt(null);
+    if (owner && !saved.current && firstStart.current !== null && active.current >= 30) {
+      saved.current = true;
+      void savePractice(owner, session.id, firstStart.current, Math.min(total, active.current))
+        .then(() => Promise.all([client.invalidateQueries({ queryKey: ['workout-history'] }), client.invalidateQueries({ queryKey: ['dashboard'] })]));
+    }
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     markDone.mutate(session.id);
   };
@@ -77,12 +93,12 @@ function SessionPlayer({ session }: { session: Session }) {
     return () => clearInterval(timer);
   }, [startedAt, base, total]);
 
-  const start = () => { const at = Date.now(); setNow(at); setStartedAt(at); };
-  const pause = () => { setBase(elapsed); setStartedAt(null); };
+  const start = () => { const at = Date.now(); firstStart.current ??= at; setNow(at); setStartedAt(at); };
+  const pause = () => { bank(); setBase(elapsed); setStartedAt(null); };
   const jumpTo = (seconds: number) => {
     if (seconds >= total) return finish();
     setBase(seconds);
-    if (running) { const at = Date.now(); setNow(at); setStartedAt(at); }
+    if (running) { bank(); const at = Date.now(); setNow(at); setStartedAt(at); }
   };
 
   // A light tap when the step or the breathing phase changes, so the screen can stay out of sight.
@@ -118,13 +134,16 @@ function SessionPlayer({ session }: { session: Session }) {
             <Check size={26} color={colors.surface} strokeWidth={1.6} />
           </View>
           <LightTitle size={28}>Pronto</LightTitle>
-          <Text muted style={{ fontSize: 15, lineHeight: 21, textAlign: 'center' }}>Repare em como o corpo está agora. Até amanhã.</Text>
+          <Text muted style={{ fontSize: 15, lineHeight: 21, textAlign: 'center' }}>Repare em como o corpo está agora. Já entrou na sua semana.</Text>
         </View>
       ) : session.breath && phase ? (
         <BreathGuide label={running || elapsed > 0 ? phase.label : 'Sente-se confortável'} to={phase.to} duration={phase.duration} running={running}
           left={clock(total - elapsed)} />
       ) : session.steps && step ? (
         <MoveGuide session={session} index={step.index} left={step.left} running={running} started={elapsed > 0} />
+      ) : null}
+      {!finished && isRestful(session) && elapsed === 0 ? (
+        <Text muted style={{ fontSize: 14, lineHeight: 20, textAlign: 'center' }}>Pode fechar os olhos. O celular vibra quando for hora de mudar.</Text>
       ) : null}
     </Page>
   );

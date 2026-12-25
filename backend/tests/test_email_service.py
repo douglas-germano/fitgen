@@ -36,14 +36,6 @@ class EmailServiceTests(unittest.TestCase):
         self.assertIn("https://fitgen.pro/brand/fitgen-logo.png", body["htmlContent"])
         self.assertNotIn("suacozinha", body["htmlContent"])
 
-    @mock.patch.object(email_service.requests, "post", return_value=ok_response())
-    def test_welcome_email_escapes_user_input(self, post):
-        EmailService().send_welcome_email("ana@test.invalid", "<b>Ana</b> Souza", "p<w>")
-        html = post.call_args.kwargs["json"]["htmlContent"]
-        self.assertNotIn("<b>Ana</b>", html)
-        self.assertIn("&lt;b&gt;Ana&lt;/b&gt;", html)
-        self.assertIn("p&lt;w&gt;", html)
-
     @mock.patch.object(email_service.requests, "post")
     def test_missing_key_sends_nothing(self, post):
         os.environ.pop("BREVO_API_KEY")

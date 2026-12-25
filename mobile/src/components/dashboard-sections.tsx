@@ -77,7 +77,7 @@ export function useTrendRows() {
       caption: Math.abs(delta) < 0.05 ? 'Estável' : `${delta > 0 ? '+' : '−'}${formatDecimal(Math.abs(delta))} kg nos últimos registros`,
     });
   }
-  const sessions = (history.data ?? []).filter((s) => !s.outdoor_type);
+  const sessions = (history.data ?? []).filter((s) => !s.outdoor_type && !s.practice_key);
   if (sessions.length) {
     const fourWeeks = sessions.filter((s) => new Date(s.started_at).getTime() > since).length;
     rows.push({ title: 'Treinos por semana', value: formatDecimal(fourWeeks / 4), icon: Dumbbell, caption: 'Média das últimas 4 semanas' });

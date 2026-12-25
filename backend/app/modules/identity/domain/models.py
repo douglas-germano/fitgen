@@ -23,10 +23,15 @@ class User(db.Model):
     subscription_expires_at = db.Column(db.DateTime, nullable=True)  # Data de expiração da assinatura
     onboarding_completed = db.Column(db.Boolean, default=False, nullable=False)
     profile_picture = db.Column(db.String(500), nullable=True) # URL or Path
-    phone = db.Column(db.String(20), unique=True, nullable=True) # WhatsApp number
+    phone = db.Column(db.String(20), unique=True, nullable=True)  # optional contact
     last_login = db.Column(db.DateTime, nullable=True)  # Track last login time
     timezone = db.Column(db.String(64), nullable=True)  # IANA name from the phone; see app.shared.user_timezone
     
+    # Tokens issued before this moment no longer work (password change / reset); see app.shared.sessions
+    sessions_valid_from = db.Column(db.DateTime, nullable=True)
+    # Proof that the person reads this inbox (password reset link, or Google/Apple vouching for it)
+    email_verified_at = db.Column(db.DateTime, nullable=True)
+
     # Password Reset
     reset_token = db.Column(db.String(100), nullable=True)
     reset_token_expires = db.Column(db.DateTime, nullable=True)

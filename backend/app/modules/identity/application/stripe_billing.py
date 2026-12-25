@@ -35,6 +35,7 @@ from uuid import UUID
 import stripe
 from flask import current_app
 
+from app.modules.identity.application.access_window import end_period, extend_to
 from app.modules.identity.application.referrals import preserve_bonus, record_referral_payment
 from app.modules.identity.application.billing_recorder import safe_record
 from app.modules.identity.domain.models import User
@@ -62,15 +63,15 @@ def _site() -> str:
 
 
 def _branding() -> dict:
-    """Per-session Checkout branding (Volt Fit identity). Kept per session on purpose: the Stripe
+    """Per-session Checkout branding (black and white). Kept per session on purpose: the Stripe
     account is shared with other businesses, so the account-wide branding stays untouched."""
     site = _site() if _site().startswith("https://") else "https://fitgen.pro"
     return {
         "display_name": "FitGen",
         "logo": {"type": "url", "url": f"{site}/brand/fitgen-logo.png"},
         "icon": {"type": "url", "url": f"{site}/brand/fitgen-icon-square.png"},
-        "button_color": "#a9ed00",
-        "background_color": "#f3f4f5",
+        "button_color": "#111111",
+        "background_color": "#ffffff",
         "border_style": "pill",
         "font_family": "be_vietnam_pro",
     }
@@ -172,8 +173,13 @@ def create_checkout_session(user, plan: str = "monthly") -> str:
 
 
 def has_card_subscription(user) -> bool:
+    """A card subscription that still renews by itself (so a second purchase would charge twice)."""
     sub = _subscription_row(user)
-    return bool(sub and sub.stripe_subscription_id and user.subscription_status in ("active", "past_due"))
+    if not sub or not sub.stripe_subscription_id or sub.payment_method == "pix":
+        return False
+    if user.subscription_status == "past_due":
+        return True
+    return user.subscription_status == "active" and (user.subscription_expires_at or datetime.min) > datetime.utcnow()
 
 
 def create_pix_checkout_session(user, plan: str = "monthly") -> str:
@@ -197,7 +203,7 @@ def create_pix_checkout_session(user, plan: str = "monthly") -> str:
         "client_reference_id": str(user.id),
         "line_items": [{"price": prices.data[0].id, "quantity": 1}],
         "metadata": metadata,
-        "payment_intent_data": {"metadata": metadata, "description": "FitGen Completo · " + ("1 ano" if yearly else f"{days} dias") + " (Pix)"},
+        "payment_intent_data": {"metadata": metadata, "description": "FitGen Premium · " + ("1 ano" if yearly else f"{days} dias") + " (Pix)"},
         "payment_method_options": {"pix": {"expires_after_seconds": 3600}},
         "locale": "pt-BR",
         "branding_settings": _branding(),
@@ -248,6 +254,16 @@ def create_portal_session(user) -> str:
         "customer": sub.stripe_customer_id, "return_url": f"{_site()}/assinar",
     })
     return session.url
+
+
+def cancel_for_deletion(user) -> None:
+    """Stops every Stripe subscription of an account about to be erased. Raises if Stripe can't be reached."""
+    sub = _subscription_row(user)
+    if not sub or not sub.stripe_customer_id:
+        return
+    client = _client()
+    for subscription in client.v1.subscriptions.list(params={"customer": sub.stripe_customer_id, "limit": 100}).data:
+        client.v1.subscriptions.cancel(subscription.id)
 
 
 # ---------------------------------------------------------------------------
@@ -312,7 +328,7 @@ def _apply_subscription(user, subscription) -> str:
         previous_expiry = user.subscription_expires_at
         canceling = bool(_get(subscription, "cancel_at_period_end") or _get(subscription, "cancel_at"))
         user.subscription_status = "canceled" if canceling else "active"  # canceled keeps access until expiry
-        user.subscription_expires_at = expires or user.subscription_expires_at
+        extend_to(user, expires)
         safe_record(user, kind="canceled" if canceling else "paid", next_billing=expires, record_payment=False, **common)
         preserve_bonus(user, previous_expiry)
         return "canceling" if canceling else status
@@ -323,7 +339,9 @@ def _apply_subscription(user, subscription) -> str:
     if status in ENDED:
         previous_expiry = user.subscription_expires_at
         user.subscription_status = "canceled"
-        user.subscription_expires_at = _dt(_get(subscription, "ended_at")) or datetime.utcnow()
+        end_period(user, expires, _dt(_get(subscription, "ended_at")))
+        if row:
+            row.stripe_subscription_id = None  # over: the person may buy again (the customer id stays)
         safe_record(user, kind="expired", **common)
         preserve_bonus(user, previous_expiry)
         return "ended"
@@ -386,8 +404,7 @@ def apply_stripe_event(event, client: stripe.StripeClient | None = None) -> str:
         expires = _dt(period_end)
         previous_expiry = user.subscription_expires_at
         user.subscription_status = "active"
-        if expires and expires > (user.subscription_expires_at or datetime.min):
-            user.subscription_expires_at = expires
+        extend_to(user, expires)
         safe_record(user, kind="paid", gateway=GATEWAY, method=method, amount=amount,
                     currency=(_get(obj, "currency") or "brl").upper(), external_id=_get(obj, "id"),
                     subscription_external_id=sub_id, paid_at=_dt(_get(_get(obj, "status_transitions", {}), "paid_at")),

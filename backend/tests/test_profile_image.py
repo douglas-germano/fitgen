@@ -10,11 +10,17 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4
 from flask import Flask
+from PIL import Image
 from flask_jwt_extended import JWTManager, create_access_token
 from app.modules.identity.interface.routes import profile as routes
 
-JPEG = b'\xff\xd8\xff\xe0' + b'\0' * 32
-PNG = b'\x89PNG\r\n\x1a\n' + b'\0' * 32
+def photo(fmt):
+    out = io.BytesIO()
+    Image.new('RGB', (40, 60), (120, 90, 60)).save(out, fmt)
+    return out.getvalue()
+
+
+JPEG, PNG = photo('JPEG'), photo('PNG')
 
 
 class ProfileImageTests(unittest.TestCase):
@@ -50,7 +56,7 @@ class ProfileImageTests(unittest.TestCase):
 
     def test_accepts_file_without_extension(self):
         self.assertEqual(self.upload(PNG, 'photo').status_code, 200)
-        self.assertTrue(self.user.profile_picture.endswith('.png'))
+        self.assertTrue(self.user.profile_picture.endswith('.jpg'))
 
     def test_rejects_non_images_regardless_of_name(self):
         res = self.upload(b'not an image', 'profile.jpg')

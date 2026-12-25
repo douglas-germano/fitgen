@@ -10,9 +10,9 @@ import { View } from 'react-native';
 import { BUBBLE_CLEARANCE, OttoBubble } from '@/components/action-menu';
 
 import { MetricRow, Panel, WeekChart } from '@/components/cinematic';
+import { PhotoStory } from '@/components/editorial';
 import { Group, GroupRow, GroupTitle, HeaderCard, SCREEN_COLUMN } from '@/components/grouped';
 import { MEAL_ICONS, MEAL_TYPES, MealLogger } from '@/components/meal-logger';
-import { OttoAvatar } from '@/components/otto';
 import { Spacing } from '@/constants/theme';
 import {
   useDailyNutrition,
@@ -134,6 +134,9 @@ export default function DietScreen() {
         plan.refetch();
       }}>
       <LargeTitle title="Nutrição" inBar />
+      <PhotoStory cover="mesa" titleSize={26} style={{ height: 260 }} over={plan.data ? 'Para esta semana' : 'Do seu jeito'}
+        title={plan.data ? 'Seu cardápio' : 'Um cardápio para a sua rotina'} meta={plan.data ? 'Refeições montadas pelo Otto' : 'O Otto monta com o que você gosta de comer'}
+        onPress={() => router.push(plan.data ? '/diet-plan' : '/diet-preferences')} />
       <Group title="O que você comeu hoje">
         {meals.length === 0 ? (
           <GroupRow icon={Utensils} title="Nada por aqui ainda" caption="Tire uma foto do prato ou conte o que você comeu" onPress={() => setLoggerOpen(true)} />
@@ -164,10 +167,7 @@ export default function DietScreen() {
 
       <WaterCard />
 
-      <Group title="Para a semana">
-        <GroupRow leading={<OttoAvatar size={26} />} title={plan.data ? 'Cardápio da semana' : 'Peça um plano ao Otto'}
-          caption={plan.data ? 'Refeições e metas montadas pelo Otto' : 'Um cardápio com base nas suas preferências'}
-          onPress={() => router.push(plan.data ? '/diet-plan' : '/diet-preferences')} />
+      <Group title="Mais">
         {plan.data?.shopping_list?.length ? (
           <GroupRow icon={ShoppingBasket} title="Lista de compras" value={`${plan.data.shopping_list.length} itens`} onPress={() => router.push('/shopping-list')} />
         ) : null}
