@@ -4,9 +4,9 @@ import styles from "./landing.module.css";
 import { SiteFooter, SiteHeader, SUPPORT_EMAIL } from "./site-kit";
 
 const pillars = [
-  { image: "movimento", alt: "Mulher treinando com halteres em um espaço claro", title: "Movimento", text: "Treino em casa ou na academia, com yoga, pilates e meditação nos dias mais leves." },
-  { image: "nutricao", alt: "Tigela com salmão, arroz integral, abacate e folhas", title: "Nutrição", text: "Um cardápio para a semana com o que você gosta, receitas simples e lista de compras." },
-  { image: "calma", alt: "Homem meditando em um jardim interno", title: "Calma", text: "Seu sono e seu estresse contam. Eles ajudam a dosar o esforço e o descanso do plano." },
+  { image: "movimento", alt: "Mulher treinando ao lado de janelas grandes", title: "Movimento", text: "Treino em casa ou na academia, com yoga, pilates e meditação nos dias mais leves." },
+  { image: "nutricao", alt: "Prato com salmão, grãos, vagem e tomates", title: "Nutrição", text: "Um cardápio para a semana com o que você gosta, receitas simples e lista de compras." },
+  { image: "calma", alt: "Mulher meditando de olhos fechados", title: "Calma", text: "Seu sono e seu estresse contam. Eles ajudam a dosar o esforço e o descanso do plano." },
 ];
 
 const steps = [
@@ -34,7 +34,7 @@ export default function LandingPage() {
   return (
     <div className={styles.site}>
       <section className={styles.hero}>
-        <Image src="/landing/hero.webp" alt="Uma mulher e um homem caminhando lado a lado ao sol" fill priority sizes="100vw" unoptimized className={styles.heroPhoto} />
+        <Image src="/landing/hero.webp" alt="Um homem e uma mulher em roupa de treino numa escadaria ao sol" fill priority sizes="100vw" unoptimized className={styles.heroPhoto} />
         <SiteHeader overPhoto><a className={styles.headerLink} href="#planos">Planos</a></SiteHeader>
         <div className={styles.heroCopy}>
           <p className={styles.accent}>No ritmo da sua semana</p>
@@ -67,7 +67,7 @@ export default function LandingPage() {
         </section>
 
         <section className={styles.otto}>
-          <div className={styles.ottoPhoto}><Image src="/landing/otto.webp" alt="Homem se alongando na sala de casa pela manhã" fill sizes="(max-width: 800px) 100vw, 50vw" unoptimized /></div>
+          <div className={styles.ottoPhoto}><Image src="/landing/otto.webp" alt="Homem meditando em uma sala clara" fill sizes="(max-width: 800px) 100vw, 50vw" unoptimized /></div>
           <div className={styles.ottoCopy}>
             <p className={styles.accent}>Conheça o Otto</p>
             <h2>Alguém que conhece a sua rotina</h2>

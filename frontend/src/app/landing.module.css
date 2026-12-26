@@ -46,6 +46,7 @@
 .pillars { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(16px, 2vw, 28px); }
 .photo { position: relative; aspect-ratio: 4 / 5; border-radius: 24px; overflow: hidden; margin-bottom: 22px; background: #d8d0c7; }
 .photo img, .ottoPhoto img { object-fit: cover; }
+.ottoPhoto img { object-position: 50% 0; }
 .pillars p { max-width: 38ch; margin-top: 6px; }
 
 .split { display: grid; grid-template-columns: 5fr 7fr; gap: 40px clamp(32px, 7vw, 96px); align-items: start; }
@@ -87,6 +88,7 @@
 .footer small { font-size: 14px; color: var(--quiet); }
 
 @media (max-width: 800px) {
+  .heroPhoto { object-position: 63% 30%; }
   .split, .otto, .plans { grid-template-columns: 1fr; }
   .otto { min-height: 0; }
   .ottoPhoto { aspect-ratio: 4 / 5; min-height: 0; }
