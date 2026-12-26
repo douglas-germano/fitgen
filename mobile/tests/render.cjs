@@ -272,7 +272,9 @@ try {
           assert.ok(result.includes('Configurações do clube'), 'admin opens the club options from the gear');
           assert.ok(result.includes(', ver membros"'), 'club header opens the members');
           assert.ok(result.includes('Adicionar ao clube'), 'club uses the shared floating add button');
-          assert.ok(!result.includes('Membros e ranking') && !result.includes('Nova publicação'), 'no shortcuts or publication button above club feed');
+          assert.ok(!result.includes('Membros e ranking'), 'no shortcuts above club feed');
+          // The mocked club has no posts, so the empty-feed photo invitation is the one place that offers a publication.
+          assert.equal(result.split('>Nova publicação<').length - 1, 1, 'only the empty-feed invitation offers a publication');
           assert.ok(!result.includes('Editar grupo') && !result.includes('Excluir grupo') && !result.includes('Alterar foto do clube'), 'club feed does not contain settings');
         }
 
