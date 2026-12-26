@@ -104,3 +104,32 @@ class AISpanTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def test_comma_separated_models_become_fallback_list(monkeypatch):
+    from app.modules.coach.infrastructure import ai_service as mod
+    monkeypatch.setenv("OPENROUTER_API_KEY", "k")
+    monkeypatch.setenv("OPENROUTER_MODEL", "a/one, b/two:free ,c/three,d/four")
+    svc = mod.AIService()
+    sent = {}
+
+    def fake_post(payload, seconds):
+        sent.update(payload)
+        return {"choices": [{"message": {"content": "oi"}, "finish_reason": "stop"}], "usage": {}}
+
+    monkeypatch.setattr(svc, "_post", fake_post)
+    svc.generate_text("oi")
+    assert sent["model"] == "a/one"
+    assert sent["models"] == ["a/one", "b/two:free", "c/three"]
+
+
+def test_single_model_sends_no_models_list(monkeypatch):
+    from app.modules.coach.infrastructure import ai_service as mod
+    monkeypatch.setenv("OPENROUTER_API_KEY", "k")
+    monkeypatch.setenv("OPENROUTER_MODEL", "a/one")
+    svc = mod.AIService()
+    sent = {}
+    monkeypatch.setattr(svc, "_post", lambda p, s: sent.update(p) or
+                        {"choices": [{"message": {"content": "oi"}, "finish_reason": "stop"}], "usage": {}})
+    svc.generate_text("oi")
+    assert sent["model"] == "a/one" and "models" not in sent

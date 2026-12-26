@@ -3,7 +3,8 @@ AI provider client backed by OpenRouter (OpenAI-compatible Chat Completions API)
 
 Env vars:
     OPENROUTER_API_KEY  (required)
-    OPENROUTER_MODEL    (optional, default: google/gemini-2.5-pro)
+    OPENROUTER_MODEL    (optional, default: google/gemini-2.5-pro). A comma-separated list
+                        ("a/x,b/y") is sent as OpenRouter's `models` fallback list, first one preferred.
     OPENROUTER_BASE_URL (optional, default: https://openrouter.ai/api/v1)
     OPENROUTER_TIMEOUT  (optional, seconds, default: 120)
     AI_MAX_TOKENS_<FEATURE> (optional) overrides one entry of MAX_TOKENS, e.g. AI_MAX_TOKENS_DIET_WEEK=16000
@@ -176,7 +177,10 @@ class AIService:
         self.api_key = os.environ.get("OPENROUTER_API_KEY")
         if not self.api_key:
             raise ValueError("OPENROUTER_API_KEY environment variable not set")
-        self.model = model or os.environ.get("OPENROUTER_MODEL") or DEFAULT_MODEL
+        raw = model or os.environ.get("OPENROUTER_MODEL") or DEFAULT_MODEL
+        # "a,b,c" -> primary "a" plus fallbacks; OpenRouter rejects the joined string as a model ID
+        self.models = [m.strip() for m in raw.split(",") if m.strip()] or [DEFAULT_MODEL]
+        self.model = self.models[0]
         self.base_url = (os.environ.get("OPENROUTER_BASE_URL") or DEFAULT_BASE_URL).rstrip("/")
         self.timeout = float(os.environ.get("OPENROUTER_TIMEOUT", "120"))
         # Totals for every call made through this instance (e.g. all rounds of one coach answer)
@@ -193,6 +197,9 @@ class AIService:
         if seconds <= 0:
             raise AIDeadlineExceeded("no time left for the AI call")
         payload = {"model": self.model, "messages": messages, "max_tokens": max_tokens_for(feature)}
+        if len(self.models) > 1:
+            # OpenRouter takes at most 3 entries in `models`; extra fallbacks are dropped
+            payload["models"] = self.models[:3]
         reasoning = reasoning_for(payload["max_tokens"])
         if reasoning:
             payload["reasoning"] = reasoning
