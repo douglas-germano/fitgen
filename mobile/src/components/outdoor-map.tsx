@@ -51,7 +51,7 @@ function RouteMap({ route, live }: { route: OutdoorRoute; live: boolean }) {
   const polylines = segments.filter((segment) => segment.length > 1).map((segment, index) => ({
     id: `segment-${index}`,
     coordinates: segment.map(([latitude, longitude]) => ({ latitude, longitude })),
-    color: colors.voltInk,
+    color: colors.route,
     width: 5,
   }));
   const markers: AppleMaps.Marker[] = [

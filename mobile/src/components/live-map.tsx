@@ -44,7 +44,7 @@ export function LiveMap({ route, user, follow = false, bottomInset = 0, style }:
       <WebView
         ref={web}
         originWhitelist={['*']}
-        source={{ html: html(colors.volt, colors.surface, bottomInset), baseUrl: 'https://fitgen.pro' }}
+        source={{ html: html(colors.volt, colors.route, colors.surface, bottomInset), baseUrl: 'https://fitgen.pro' }}
         onLoadEnd={() => { setReady(true); web.current?.injectJavaScript(`window.updateMap(${payload}); true;`); }}
         style={[StyleSheet.absoluteFill, { backgroundColor: colors.surface }]}
         containerStyle={{ backgroundColor: colors.surface }}
@@ -58,7 +58,7 @@ export function LiveMap({ route, user, follow = false, bottomInset = 0, style }:
   );
 }
 
-const html = (accent: string, background: string, bottomInset: number) => `<!doctype html>
+const html = (accent: string, route: string, background: string, bottomInset: number) => `<!doctype html>
 <html><head>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
@@ -82,7 +82,7 @@ const html = (accent: string, background: string, bottomInset: number) => `<!doc
     map.addSource('route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({ id: 'route', type: 'line', source: 'route',
       layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': '${accent}', 'line-width': 6 } });
+      paint: { 'line-color': '${route}', 'line-width': 6 } });
     loaded = true;
     if (pending) window.updateMap(pending);
   });

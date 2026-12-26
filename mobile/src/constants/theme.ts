@@ -25,6 +25,8 @@ const Dark = {
   dangerSoft: '#33130f',
   /** Live / in-progress dot. */
   live: '#ffffff',
+  /** GPS route line on maps: the one colour in the interface. */
+  route: '#34d058',
 
   ground: '#000000',
   /** Screen background, sheets. */
@@ -75,6 +77,7 @@ export const LightColors: ThemeColors = {
   danger: '#b42318',
   dangerSoft: '#fdecea',
   live: '#000000',
+  route: '#16a34a',
 
   ground: '#f2f2f2',
   surface: '#ffffff',

@@ -1,6 +1,7 @@
 import { G, Image, Line, Polyline, Rect, Text } from 'react-native-svg';
 
 import { projectRoute } from '@/components/outdoor-summary';
+import { DarkColors } from '@/constants/theme';
 import { distanceLabel, elapsedLabel, OUTDOOR_NAMES, paceLabel, speedLabel } from '@/lib/outdoor';
 import type { OutdoorRecord } from '@/lib/outdoor-recording';
 
@@ -17,6 +18,8 @@ export type OutdoorShareModel = (typeof outdoorShareModels)[number]['id'];
 
 const ink = '#fff';
 const accent = ink;
+// The route is the one colour on the white artwork, same green as the dark-theme maps.
+const routeColor = DarkColors.route;
 
 type Metric = { label: string; value: string };
 
@@ -131,7 +134,7 @@ export function OutdoorShareArtwork({ model, record, height, showRoute, mark }: 
         <G y={126}>
           {route.map((segment, index) => segment.length > 1 && (
             <Polyline key={index} points={segment.map(([x, y]) => `${x},${y}`).join(' ')}
-              stroke={accent} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+              stroke={routeColor} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
           ))}
         </G>
       )}
