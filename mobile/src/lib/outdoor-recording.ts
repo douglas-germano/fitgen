@@ -36,6 +36,9 @@ const draftKey = (owner: string) => `outdoor.draft.${owner}`;
 const pendingKey = (owner: string) => `outdoor.pending.${owner}`;
 
 const FIX_GRACE_MS = 10_000;
+// Fixes this rough still prove the signal is alive (no false GPS gap) but never become route points.
+const MAX_SIGNAL_ACCURACY = 100;
+const MAX_POINT_ACCURACY = 50;
 
 let cachedDraft: { key: string; raw: string | null; value: OutdoorDraft | null } | undefined;
 
@@ -133,15 +136,17 @@ export function recordLocations(locations: LocationObject[], expectedOwner?: str
     if (!Number.isFinite(fixedAt) || fixedAt < draft.runningSince - FIX_GRACE_MS) continue;
     const timestamp = Math.max(fixedAt, draft.runningSince);
     if (durationSeconds(draft, timestamp) >= 86400) continue;
-    if (timestamp <= (lastFix ?? 0) || accuracy === null || !Number.isFinite(accuracy) || accuracy > 30 || accuracy < 0 ||
+    if (timestamp <= (lastFix ?? 0) || accuracy === null || !Number.isFinite(accuracy) || accuracy > MAX_SIGNAL_ACCURACY || accuracy < 0 ||
         !Number.isFinite(latitude) || Math.abs(latitude) > 90 ||
         !Number.isFinite(longitude) || Math.abs(longitude) > 180) continue;
+
+    const gpsGap = lastFix !== null && timestamp - lastFix > 45_000;
+    lastFix = timestamp;
+    if (accuracy > MAX_POINT_ACCURACY) continue;
 
     const point: RoutePoint = [Number(latitude.toFixed(6)), Number(longitude.toFixed(6))];
     const previous = route.at(-1)?.at(-1);
     const sincePoint = lastPointAt === null ? Infinity : timestamp - lastPointAt;
-    const gpsGap = lastFix !== null && timestamp - lastFix > 45_000;
-    lastFix = timestamp;
 
     if (!previous || lastPointAt === null || gpsGap) {
       route.push([point]);

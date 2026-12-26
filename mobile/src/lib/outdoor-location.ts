@@ -5,7 +5,9 @@ import { Platform } from 'react-native';
 import { readDraft, recordLocations } from './outdoor-recording';
 
 const TASK = 'fitgen-outdoor-location';
-const options = { accuracy: Location.Accuracy.High, distanceInterval: 5, timeInterval: 3000 };
+// High is only kCLLocationAccuracyNearestTenMeters on iOS, which mostly returns Wi-Fi/cell fixes
+// of 35–65 m; workouts need the full GPS (kCLLocationAccuracyBestForNavigation).
+const options = { accuracy: Location.Accuracy.BestForNavigation, distanceInterval: 5, timeInterval: 3000 };
 let watcher: Location.LocationSubscription | undefined;
 
 TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TASK, async ({ data, error }) => {

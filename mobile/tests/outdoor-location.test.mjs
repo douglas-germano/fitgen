@@ -14,7 +14,7 @@ function setup(platform, { taskAvailable = true, registrationFails = false } = {
   const exports = {};
   const modules = {
     'expo-location': {
-      Accuracy: { High: 4 },
+      Accuracy: { High: 4, BestForNavigation: 6 },
       ActivityType: { Fitness: 3 },
       requestForegroundPermissionsAsync: async () => ({ granted: true, ios: { scope: 'whenInUse', accuracy: 'full' } }),
       getBackgroundPermissionsAsync: async () => ({ granted: false }),
