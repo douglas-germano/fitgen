@@ -34,11 +34,11 @@ const COVERS = {
   // Life outside the gym, for the short sessions, rest days and outdoor training.
   /** Calm, seated, natural light: breathing. */
   respirar: require('../../assets/images/covers/cover-respirar.jpg'),
-  /** At home on a mat by a window: mobility. */
+  /** At home on a mat: mobility. */
   casa: require('../../assets/images/covers/cover-casa.jpg'),
   /** Outdoors in the morning: waking up, walks, runs. */
   arlivre: require('../../assets/images/covers/cover-arlivre.jpg'),
-  // Yoga, pilates and meditation practices: same studio, same light.
+  // Yoga, pilates and meditation practices.
   yoga: require('../../assets/images/covers/cover-yoga.jpg'),
   yoganoite: require('../../assets/images/covers/cover-yoganoite.jpg'),
   pilates: require('../../assets/images/covers/cover-pilates.jpg'),
@@ -54,7 +54,12 @@ const COVERS = {
 export type CoverName = keyof typeof COVERS;
 
 /** Which part of the height a wide crop keeps, for the photos whose subject is not near the top. */
-const COVER_TOP: Partial<Record<CoverName, `${number}%`>> = { mesa: '55%', cafe: '70%', arlivre: '8%', cardio: '8%', juntos: '40%' };
+const COVER_TOP: Partial<Record<CoverName, `${number}%`>> = {
+  mesa: '55%', cafe: '62%', arlivre: '38%', cardio: '42%', juntos: '35%', casa: '6%', core: '55%', ombros: '14%', peito: '6%',
+  pernas: '45%', gluteos: '36%', mobilidade: '42%', meditar: '14%', respirar: '42%', postura: '62%', yoga: '55%', yoganoite: '80%',
+};
+/** The same for the photos in FEMALE_COVERS, which are framed differently. */
+const FEMALE_COVER_TOP: Partial<Record<CoverName, `${number}%`>> = { arlivre: '20%', core: '62%', costas: '6%', fullbody: '34%', peito: '88%', pernas: '16%' };
 
 /** Same scenes with a woman, for accounts whose profile says so. Covers missing here already show a woman. */
 const FEMALE_COVERS: Partial<Record<CoverName, number>> = {
@@ -115,6 +120,7 @@ export function Photo({ cover, icon: Icon, style }: { cover?: CoverName; icon?: 
   const colors = useColors();
   // Reads what is already loaded: a photo never asks the server for the profile itself.
   const female = useProfile(false).data?.gender === 'female';
+  const femaleCover = female && cover ? FEMALE_COVERS[cover] : undefined;
   return (
     <View style={[{ overflow: 'hidden', backgroundColor: colors.photoWarmLow }, style]}>
       <LinearGradient
@@ -126,7 +132,7 @@ export function Photo({ cover, icon: Icon, style }: { cover?: CoverName; icon?: 
       />
       {cover ? (
         // Tall photos with the person in the middle and the face in the upper third: a wide crop keeps the top.
-        <Image source={(female && FEMALE_COVERS[cover]) || COVERS[cover]} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ left: '50%', top: COVER_TOP[cover] ?? '28%' }} accessibilityIgnoresInvertColors />
+        <Image source={femaleCover ?? COVERS[cover]} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ left: '50%', top: (femaleCover ? FEMALE_COVER_TOP : COVER_TOP)[cover] ?? '28%' }} accessibilityIgnoresInvertColors />
       ) : Icon ? (
         <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
           <Icon size={48} color={colors.onBadge} strokeWidth={1.1} opacity={0.8} />
