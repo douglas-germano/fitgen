@@ -10,7 +10,7 @@ import { track } from '@/lib/analytics';
 import { ChoiceOption } from '@/components/choice';
 import { OnboardingWorkoutReview } from '@/components/onboarding-workout-review';
 import { OttoArrival, OttoAvatar, OTTO_GREETING_DELAY } from '@/components/otto';
-import { Accent, Avatar, Button, Card, HeaderButton, Input, Row, Text, TopBar, PageSkeleton, QueryError } from '@/components/ui';
+import { Avatar, Button, Card, HeaderButton, Input, Row, Text, TopBar, PageSkeleton, QueryError } from '@/components/ui';
 import { PhotoStory } from '@/components/editorial';
 import { useProfile } from '@/hooks/queries';
 import { api, errorMessage } from '@/lib/api';
@@ -215,7 +215,6 @@ export default function OnboardingScreen() {
     <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', gap: 16, padding: 24, paddingTop: 56 }}>
       <OttoArrival size={94} variant="welcome" />
       <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(360).delay(OTTO_GREETING_DELAY)} style={{ alignItems: 'center', gap: 8 }}>
-        <Accent size={22} muted>Prazer em conhecer você</Accent>
         <Text variant="display" style={{ textAlign: 'center', fontSize: 32, lineHeight: 36 }}>Oi, eu sou o Otto!</Text>
         <Text muted style={{ textAlign: 'center', maxWidth: 300 }}>São poucas perguntas, uns dois minutos, para montar uma semana de movimento, comida e descanso que caiba na sua rotina.</Text>
       </Animated.View>

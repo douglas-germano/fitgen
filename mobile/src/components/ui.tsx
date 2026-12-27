@@ -56,7 +56,7 @@ import { GestureDetector, GestureHandlerRootView, type useCompetingGestures } fr
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { tabBarClearance, Control, DarkColors, displayFontFor, fontFor, Fonts, LightColors, Radius, Spacing } from '@/constants/theme';
+import { tabBarClearance, Control, DarkColors, displayFontFor, fontFor, LightColors, Radius, Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
 import { Motion } from '@/constants/motion';
 import { MEDIA_URL, errorMessage } from '@/lib/api';
@@ -118,11 +118,6 @@ export function Text({
   return <RNText style={[restStyle, { fontFamily: displayFontFor(size), letterSpacing: size >= 20 ? -size * 0.025 : 0 }]} {...rest} />;
 }
 
-/** One short line in the brand's serif italic (a greeting, the line over a photo's title). It reads small, so it is set larger than Inter. */
-export function Accent({ size = 20, color, muted, style, ...rest }: TextProps & { size?: number; color?: string; muted?: boolean }) {
-  const Colors = useColors();
-  return <RNText style={[{ fontFamily: Fonts.serif, fontSize: size, lineHeight: Math.round(size * 1.3), color: color ?? (muted ? Colors.inkMuted : Colors.ink) }, style]} {...rest} />;
-}
 
 // ---------- Layout ----------
 

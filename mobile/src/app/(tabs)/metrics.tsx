@@ -16,7 +16,7 @@ import {
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { BarChart3, Bolt, Camera, Dumbbell, Flame, Plus, Scale, Target, TrendingUp, User } from 'lucide-react-native';
+import { Bolt, Camera, ChevronDown, ChevronUp, Dumbbell, Flame, Flower2, Footprints, History, Moon, PersonStanding, Plus, Target, TrendingUp, User, Wind, type LucideIcon } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -25,14 +25,14 @@ import { BUBBLE_CLEARANCE, OttoBubble } from '@/components/action-menu';
 import { BodyMetricRow, METRIC_KEYS, orderedHistory, type Metric } from '@/components/body-metrics';
 import { Group, GroupRow, HeaderCard } from '@/components/grouped';
 import { useDayDashboard } from '@/components/dashboard-sections';
-import { MetricRow, Panel, TrendBadge, WeekChart } from '@/components/cinematic';
-import { PhotoStory } from '@/components/editorial';
+import { HairlineProgress, LightTitle, PhotoAction, PhotoStory, PlainList, PlainRow, SectionTitle, WeekStrip } from '@/components/editorial';
 import { Radius, Spacing } from '@/constants/theme';
 import { useLogMetrics, useMetricHistory, useRecentRecords, useWorkoutHistory } from '@/hooks/queries';
 import { useDeleteMetric, useMetricEntries, useProgressPhotos, useUpdateMetric, type MetricEntryRow } from '@/hooks/progress';
 import { errorMessage } from '@/lib/api';
 import { decimal } from '@/lib/forms';
-import { countsAsWorkout, formatDayMonth, formatDecimal, formatInt, isSameDay } from '@/lib/workout';
+import { countsAsWorkout, formatDayMonth, formatDecimal, formatInt, weekCells } from '@/lib/workout';
+import { SESSIONS, type SessionId } from '@/lib/sessions';
 import { useColors } from '@/providers/theme';
 import type { HistoryPoint } from '@/types/api';
 
@@ -74,7 +74,8 @@ export default function MetricsScreen() {
       refreshing={weight.isRefetching || day.isRefetching}
       onRefresh={refresh}>
       <LargeTitle title="Progresso" inBar />
-      <WeeklyReport day={day} currentWeight={currentWeight} />
+      <WeekSection day={day} />
+      <MonthMovement />
       <PhotosGroup />
 
       <Group title="Seu corpo">
@@ -83,11 +84,9 @@ export default function MetricsScreen() {
             loading={key !== 'weight' && { fat, muscle, waist }[key].isLoading} />
         ))}
       </Group>
+      <MeasureHistory entries={entries.data ?? []} onEdit={(entry) => setSheet({ mode: 'edit', entry })} />
       <GoalCard start={histories.weight[0]?.value ?? currentWeight} current={currentWeight} target={profile.data?.target_weight_kg ?? undefined} />
-      <TrainingGroup volume={day.dashboard.data?.workout_volume ?? undefined} />
-      <RecordsGroup entries={entries.data ?? []} onNew={() => setSheet({ mode: 'new' })} onEdit={(entry) => setSheet({ mode: 'edit', entry })} />
       <IndicatorsGroup weight={currentWeight} heightCm={profile.data?.height_cm ?? undefined} bmr={profile.data?.bmr} tdee={profile.data?.tdee} />
-      <Button size="lg" icon={Scale} title="Registrar medidas" onPress={() => setSheet({ mode: 'new' })} />
 
       {sheet && <MetricsSheet sheet={sheet} latestWeight={currentWeight} onClose={() => setSheet(null)} />}
     </Page>
@@ -96,9 +95,8 @@ export default function MetricsScreen() {
   );
 }
 
-/** "Meta de peso": how much is left, a progress bar from the first record to the goal. */
+/** "Seu objetivo": how far the goal is, in plain words, and a thin line from the first record to it. */
 function GoalCard({ start, current, target }: { start?: number; current?: number; target?: number }) {
-  const Colors = useColors();
   if (target === undefined || current === undefined || start === undefined) {
     return (
       <Group>
@@ -110,27 +108,20 @@ function GoalCard({ start, current, target }: { start?: number; current?: number
   }
   const total = Math.abs(start - target);
   const done = total > 0 ? Math.min(Math.max((start - current) / (start - target), 0), 1) : 1;
-  const left = current - target;
+  const left = Math.abs(current - target);
   return (
-    <HeaderCard title="Seu objetivo" value={`${Math.round(done * 100)}% do caminho`}>
-      <View style={{ paddingHorizontal: Spacing.four, paddingBottom: Spacing.four, gap: Spacing.three }}>
-        {Math.abs(left) < 0.1 ? (
-          <Text variant="titleLg" color={Colors.volt}>Você chegou lá. Agora é manter.</Text>
-        ) : (
-          <Row style={{ alignItems: 'baseline', gap: Spacing.two }}>
-            <Text font="display" style={{ fontSize: 30, lineHeight: 36 }}>{formatDecimal(Math.abs(left))} kg</Text>
-            <Text muted>{left > 0 ? 'para perder' : 'para ganhar'}</Text>
-          </Row>
-        )}
-        <View style={{ height: 2, backgroundColor: Colors.voltSoft, overflow: 'hidden' }}>
-          <View style={{ width: `${done * 100}%`, height: '100%', backgroundColor: Colors.volt }} />
-        </View>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Text variant="label" muted>Início {formatDecimal(start)} kg</Text>
-          <Text variant="label" muted>Objetivo {formatDecimal(target)} kg</Text>
-        </Row>
+    <View style={{ gap: Spacing.four }}>
+      <SectionTitle title="Seu objetivo" />
+      <View style={{ gap: Spacing.one }}>
+        <LightTitle size={28}>{left < 0.1 ? 'Você chegou lá' : `Faltam ${formatDecimal(left)} kg`}</LightTitle>
+        <Text muted style={{ fontSize: 14, lineHeight: 20 }}>{left < 0.1 ? 'Agora é manter, no seu ritmo' : `para chegar aos ${formatDecimal(target)} kg`}</Text>
       </View>
-    </HeaderCard>
+      <HairlineProgress value={done} />
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Text muted style={{ fontSize: 13 }}>Início {formatDecimal(start)} kg</Text>
+        <Text muted style={{ fontSize: 13 }}>Objetivo {formatDecimal(target)} kg</Text>
+      </Row>
+    </View>
   );
 }
 
@@ -149,16 +140,14 @@ function PhotosGroup() {
       <View style={{ paddingHorizontal: Spacing.four, paddingBottom: Spacing.four }}>
         {latest.length === 0 ? (
           <Pressable onPress={open} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three }}>
-            <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: Colors.voltSoft, alignItems: 'center', justifyContent: 'center' }}>
-              <Camera size={18} color={Colors.voltInk} />
-            </View>
+            <Camera size={22} color={Colors.ink} strokeWidth={1.4} />
             <Text muted style={{ flex: 1 }}>Guarde fotos do seu caminho. Só você vê.</Text>
           </Pressable>
         ) : (
           <Pressable onPress={open} accessibilityRole="button" accessibilityLabel="Abrir fotos de progresso" style={{ flexDirection: 'row', gap: Spacing.two }}>
             {[0, 1, 2].map((i) => latest[i] ? (
               <Image key={latest[i].id} source={latest[i].url ?? undefined} contentFit="cover"
-                style={{ flex: 1, aspectRatio: 3 / 4, borderRadius: Radius.sm, backgroundColor: Colors.surfaceChip }} />
+                style={{ flex: 1, aspectRatio: 3 / 4, borderRadius: Radius.lg, borderCurve: 'continuous', backgroundColor: Colors.surfaceChip }} />
             ) : <View key={i} style={{ flex: 1, aspectRatio: 3 / 4 }} />)}
           </Pressable>
         )}
@@ -167,26 +156,65 @@ function PhotosGroup() {
   );
 }
 
-/** "Treino": weekly volume and the latest personal records. */
-function TrainingGroup({ volume }: { volume?: { volume_kg: number; change_percentage: number } }) {
+type MoveKind = 'treino' | 'yoga' | 'pilates' | 'meditacao' | 'pausa' | 'arlivre';
+const MOVE_KINDS: { key: MoveKind; icon: LucideIcon; one: string; many: string }[] = [
+  { key: 'treino', icon: Dumbbell, one: 'treino', many: 'treinos' },
+  { key: 'yoga', icon: Flower2, one: 'aula de yoga', many: 'aulas de yoga' },
+  { key: 'pilates', icon: PersonStanding, one: 'aula de pilates', many: 'aulas de pilates' },
+  { key: 'meditacao', icon: Moon, one: 'meditação', many: 'meditações' },
+  { key: 'pausa', icon: Wind, one: 'pausa curta', many: 'pausas curtas' },
+  { key: 'arlivre', icon: Footprints, one: 'atividade ao ar livre', many: 'atividades ao ar livre' },
+];
+const MONTH_NAMES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+const kindOf = (s: { outdoor_type?: unknown; practice_key?: SessionId }): MoveKind =>
+  s.outdoor_type ? 'arlivre' : s.practice_key ? (SESSIONS[s.practice_key]?.kind ?? 'pausa') : 'treino';
+
+/** "3 h 20 min", "45 min". */
+function duration(seconds: number) {
+  const min = Math.round(seconds / 60);
+  return min >= 60 ? `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}` : `${min} min`;
+}
+
+/**
+ * "Seu movimento em dezembro": every kind of practice counts the same (workouts, yoga, pilates, meditation,
+ * short breaks, outdoors), then the latest strength marks for whoever lifts.
+ */
+function MonthMovement() {
+  const history = useWorkoutHistory();
   const records = useRecentRecords();
-  const list = (records.data ?? []).slice(0, 3);
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), 1);
+  const month = (history.data ?? []).filter((s) => countsAsWorkout(s) && new Date(s.started_at) >= start);
+  const rows = MOVE_KINDS.map((k) => {
+    const list = month.filter((s) => kindOf(s) === k.key);
+    return { ...k, count: list.length, seconds: list.reduce((sum, s) => sum + s.duration_seconds, 0) };
+  }).filter((k) => k.count > 0);
+  const marks = (records.data ?? []).slice(0, 3);
   return (
-    <Group title="Força">
-      {records.isLoading ? <GroupRow icon={BarChart3} title="Carregando…" /> : null}
-      {!records.isLoading && volume && volume.volume_kg > 0 ? (
-        <GroupRow icon={BarChart3} title="Volume na semana"
-          caption={`${volume.change_percentage >= 0 ? '+' : '−'}${formatInt(Math.abs(volume.change_percentage))}% vs. semana anterior`}
-          value={`${formatInt(volume.volume_kg)} kg`} />
+    <View style={{ gap: Spacing.two }}>
+      <SectionTitle title={`Seu movimento em ${MONTH_NAMES[now.getMonth()]}`} />
+      <PlainList>
+        {history.isLoading ? <PlainRow title="Carregando…" /> : null}
+        {!history.isLoading && rows.length === 0 ? (
+          <PlainRow icon={Footprints} title="Nada registrado neste mês" caption="Treinos, yoga, pilates, meditação e caminhadas aparecem aqui" />
+        ) : null}
+        {rows.map((k) => (
+          <PlainRow key={k.key} icon={k.icon} title={`${k.count} ${k.count === 1 ? k.one : k.many}`} value={duration(k.seconds)} />
+        ))}
+      </PlainList>
+      {marks.length ? (
+        <View style={{ gap: Spacing.two, marginTop: Spacing.five }}>
+          <SectionTitle title="Suas marcas" />
+          <PlainList>
+            {marks.map((r) => (
+              <PlainRow key={r.exercise_library_id} icon={TrendingUp} title={r.name}
+                caption={r.previous_kg > 0 ? `Antes ${formatDecimal(r.previous_kg)} kg` : 'Sua primeira marca'} value={`${formatDecimal(r.weight_kg)} kg`} />
+            ))}
+          </PlainList>
+        </View>
       ) : null}
-      {!records.isLoading && list.map((r) => (
-        <GroupRow key={r.exercise_library_id} icon={TrendingUp} title={r.name}
-          caption={r.previous_kg > 0 ? `Antes ${formatDecimal(r.previous_kg)} kg` : 'Sua primeira marca'} value={`${formatDecimal(r.weight_kg)} kg`} />
-      ))}
-      {!records.isLoading && !(volume && volume.volume_kg > 0) && list.length === 0 ? (
-        <GroupRow icon={Dumbbell} title="Nada por aqui ainda" caption="Seus treinos de força aparecem aqui depois do primeiro" />
-      ) : null}
-    </Group>
+    </View>
   );
 }
 
@@ -206,9 +234,11 @@ function IndicatorsGroup({ weight, heightCm, bmr, tdee }: { weight?: number; hei
   );
 }
 
-/** "Registros": every measurement, tap to edit. */
-function RecordsGroup({ entries, onNew, onEdit }: { entries: MetricEntryRow[]; onNew: () => void; onEdit: (entry: MetricEntryRow) => void }) {
-  const [showAll, setShowAll] = useState(false);
+/** "Histórico de medidas": one line that opens every record in place, each one editable. */
+function MeasureHistory({ entries, onEdit }: { entries: MetricEntryRow[]; onEdit: (entry: MetricEntryRow) => void }) {
+  const colors = useColors();
+  const [open, setOpen] = useState(false);
+  if (!entries.length) return null;
   const details = (e: MetricEntryRow) => [
     e.body_fat_percentage != null ? `Gordura ${formatDecimal(e.body_fat_percentage)}%` : null,
     e.muscle_mass_kg != null ? `Músculo ${formatDecimal(e.muscle_mass_kg)} kg` : null,
@@ -216,64 +246,49 @@ function RecordsGroup({ entries, onNew, onEdit }: { entries: MetricEntryRow[]; o
     e.notes || null,
   ].filter(Boolean).join(' · ');
   return (
-    <Group title="Registros" action={entries.length > 5 ? (showAll ? 'Ver menos' : 'Ver todos') : undefined} onAction={() => setShowAll((v) => !v)}>
-      {entries.length === 0 ? (
-        <GroupRow icon={Scale} title="Nenhum registro ainda" caption="Suas medidas aparecem aqui quando você anotar a primeira" onPress={onNew} />
-      ) : (showAll ? entries : entries.slice(0, 5)).map((e) => (
-        <GroupRow key={e.id} icon={Scale} title={formatDayMonth(e.recorded_at)} caption={details(e) || null}
-          value={e.weight_kg != null ? `${formatDecimal(e.weight_kg)} kg` : null} onPress={() => onEdit(e)} />
-      ))}
-    </Group>
+    <View style={{ marginTop: -Spacing.six }}>
+      <PlainList>
+        <PlainRow icon={History} title="Histórico de medidas" caption={`${entries.length} ${entries.length === 1 ? 'registro' : 'registros'}`}
+          onPress={() => setOpen((v) => !v)} trailing={open ? <ChevronUp size={18} color={colors.inkMuted} strokeWidth={1.4} /> : <ChevronDown size={18} color={colors.inkMuted} strokeWidth={1.4} />} />
+        {open ? entries.map((e) => (
+          <PlainRow key={e.id} title={formatDayMonth(e.recorded_at)} caption={details(e) || null}
+            value={e.weight_kg != null ? `${formatDecimal(e.weight_kg)} kg` : null} onPress={() => onEdit(e)} />
+        )) : null}
+      </PlainList>
+    </View>
   );
 }
 
-/** Minutes trained this week, change vs last week, Mon–Sun bars and three key numbers (iPhone "Activity Report"). */
-function WeeklyReport({ day, currentWeight }: { day: ReturnType<typeof useDayDashboard>; currentWeight: number | undefined }) {
-  const colors = useColors();
+/**
+ * "Sua semana": how many days had some movement and the time in total, over the Monday–Sunday strip. No
+ * streaks, no percentages; a week with nothing yet is an invitation instead of a row of zeros.
+ */
+function WeekSection({ day }: { day: ReturnType<typeof useDayDashboard> }) {
   const history = useWorkoutHistory();
+  const sessions = (history.data ?? []).filter(countsAsWorkout);
   const now = new Date();
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
-  const lastStart = new Date(start.getFullYear(), start.getMonth(), start.getDate() - 7);
-  const sessions = history.data ?? [];
-  const minutes = Array.from({ length: 7 }, (_, offset) => {
-    const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + offset);
-    return sessions.filter((s) => isSameDay(new Date(s.started_at), day))
-      .reduce((sum, s) => sum + s.duration_seconds, 0) / 60;
-  });
-  const total = minutes.reduce((a, b) => a + b, 0);
-  const lastWeek = sessions.filter((s) => { const t = new Date(s.started_at).getTime(); return t >= lastStart.getTime() && t < start.getTime(); })
-    .reduce((sum, s) => sum + s.duration_seconds, 0) / 60;
-  const change = lastWeek > 0 ? ((total - lastWeek) / lastWeek) * 100 : undefined;
-  const stats = day.dashboard.data;
-  // Workouts and guided sessions count the same here: it is the week that was planned.
-  const planned = (day.plan?.days?.length ?? 0) + Object.keys(day.plan?.practices ?? {}).length;
-  const done = sessions.filter((s) => !s.outdoor_type && countsAsWorkout(s) && new Date(s.started_at) >= start).length;
-  const streak = stats?.consistency?.current_streak ?? day.streaks.data?.workout_streak ?? 0;
-
+  const week = sessions.filter((s) => new Date(s.started_at) >= start);
+  const days = new Set(week.map((s) => new Date(s.started_at).toDateString())).size;
+  const seconds = week.reduce((sum, s) => sum + s.duration_seconds, 0);
+  const cells = weekCells(day.plan, history.data ?? []);
+  if (history.isLoading) return <SectionTitle title="Sua semana" />;
   return (
-    // The rule closes the block, like the ones under each measure, instead of sitting under the page title.
-    <View style={{ gap: Spacing.four, paddingBottom: Spacing.five, borderBottomWidth: 1, borderBottomColor: colors.line }}>
-      {/* The number opens the section, its label right below it. */}
-      <Panel style={{ borderTopWidth: 0, paddingTop: 0 }}>
+    <View style={{ gap: Spacing.five }}>
+      <SectionTitle title="Sua semana" action="Histórico" onAction={() => router.push('/workout/history')} />
+      {days ? (
         <View style={{ gap: Spacing.one }}>
-          <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <Row style={{ alignItems: 'baseline', gap: 4 }}>
-              <Text font="display" style={{ fontSize: 40, lineHeight: 48 }}>{formatInt(total)}</Text>
-              <Text font="display" muted style={{ fontSize: 15, fontWeight: '500' }}>min</Text>
-            </Row>
-            {change !== undefined && <TrendBadge text={`${Math.round(Math.abs(change))}%`} up={change >= 0} />}
-          </Row>
-          <Text muted style={{ fontSize: 12 }}>Minutos em movimento na semana</Text>
+          <LightTitle size={30}>{days} {days === 1 ? 'dia' : 'dias'} com movimento</LightTitle>
+          <Text muted style={{ fontSize: 14, lineHeight: 20 }}>{duration(seconds)} no total</Text>
         </View>
-        <View style={{ paddingTop: Spacing.two }}>
-          <WeekChart values={minutes} selected={(now.getDay() + 6) % 7} />
-        </View>
-      </Panel>
-      <MetricRow items={[
-        { value: String(done), unit: planned ? `de ${planned}` : undefined, label: 'Nesta semana' },
-        { value: String(streak), unit: streak === 1 ? 'dia' : 'dias', label: 'Seguidos' },
-        { value: currentWeight !== undefined ? formatDecimal(currentWeight) : '—', unit: 'kg', label: 'Peso atual' },
-      ]} />
+      ) : null}
+      <WeekStrip cells={cells} />
+      {!days ? (
+        <PhotoStory cover={SESSIONS.yoga.cover} titleSize={26} style={{ height: 300 }} over="Esta semana"
+          title="Comece quando quiser" meta="Um treino, uma aula de yoga ou uma caminhada já contam." onPress={() => router.push('/(tabs)/workouts')}>
+          <PhotoAction title="Ver o que fazer hoje" onPress={() => router.push('/(tabs)/workouts')} />
+        </PhotoStory>
+      ) : null}
     </View>
   );
 }

@@ -7,7 +7,7 @@ import { ActionMenu } from '@/components/action-menu';
 import { CommunityFeed } from '@/components/community-feed';
 import { LightTitle, QuietMetrics } from '@/components/editorial';
 import { BackBar, GroupTitle, SCREEN_COLUMN } from '@/components/grouped';
-import { Accent, Avatar, Button, Card, HeaderButton, Page, PageSkeleton, QueryError, Row, Text, TitleAnchor } from '@/components/ui';
+import { Avatar, Button, Card, HeaderButton, Page, PageSkeleton, QueryError, Row, Text, TitleAnchor } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useBlockUser, useCommunityProfile, useFollowUser, useReport, useRespondFriendRequest } from '@/hooks/community';
 import { useCommunityRefresh } from '@/hooks/use-community-refresh';
@@ -60,7 +60,7 @@ export default function UserScreen() {
         <Avatar name={p.name} uri={p.profile_picture} size={112} />
         <View style={{ alignItems: 'center', gap: Spacing.one }}>
           <TitleAnchor title={p.name}><LightTitle size={34} center lines={2}>{p.name}</LightTitle></TitleAnchor>
-          {p.follows_me && !isSelf ? <Accent muted size={18}>segue você</Accent> : null}
+          {p.follows_me && !isSelf ? <Text muted style={{ fontSize: 14, lineHeight: 20 }}>Segue você</Text> : null}
         </View>
       </View>
 

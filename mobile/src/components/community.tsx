@@ -22,7 +22,7 @@ import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Group, GroupRow, GroupTitle } from '@/components/grouped';
 import { Photo } from '@/components/cinematic';
 import { HairlineProgress, QuietTag } from '@/components/editorial';
-import { Accent, Avatar, Row, Text } from '@/components/ui';
+import { Avatar, Row, Text } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { imageQueryOptions, imageUri, useBlockUser, useChallenges, useDeleteActivity, useReact, useReport, type ImagePayload } from '@/hooks/community';
 import { api, API_URL, errorMessage } from '@/lib/api';
@@ -295,7 +295,7 @@ export function WorkoutOverlay({ workout, overlay = false }: { workout: PostWork
         ? { position: 'absolute', left: Spacing.three, right: Spacing.three, bottom: Spacing.three, padding: Spacing.four, borderRadius: Radius.md, borderCurve: 'continuous', backgroundColor: 'rgba(27,21,17,0.62)' }
         : { paddingVertical: Spacing.four, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: Colors.lineStrong }]}>
     <Row style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
-      <Accent size={17} color={ink}>Treino concluído</Accent>
+      <Text style={{ fontSize: 13, lineHeight: 18 }} color={ink}>Treino concluído</Text>
       <Text style={{ fontSize: 11, letterSpacing: 0.4 }} color={ink}>FitGen</Text>
     </Row>
     <Text style={{ fontSize: 22, lineHeight: 27, fontWeight: '300', letterSpacing: -0.5 }} color={ink} numberOfLines={2}>{workout.title}</Text>

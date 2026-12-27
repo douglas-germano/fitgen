@@ -10,7 +10,7 @@ import Animated, { Easing, FadeInDown, useAnimatedStyle, useReducedMotion, useSh
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Photo, type CoverName } from '@/components/cinematic';
-import { Accent, HeaderBrand, Text, TopBar } from '@/components/ui';
+import { HeaderBrand, Text, TopBar } from '@/components/ui';
 import { fontFor, Spacing } from '@/constants/theme';
 import { DarkTheme, useColors } from '@/providers/theme';
 
@@ -41,8 +41,6 @@ export function AuthScreen(props: {
   photo?: number;
   title: string;
   subtitle?: string;
-  /** Sets the subtitle in the brand's serif italic (opening screen). */
-  signature?: boolean;
   /** Remounts (and replays) the copy and the form, for steps. */
   step?: string | number;
   back?: boolean;
@@ -54,7 +52,7 @@ export function AuthScreen(props: {
   return <DarkTheme><AuthLayout {...props} /></DarkTheme>;
 }
 
-function AuthLayout({ cover, photo = 0.58, title, subtitle, signature = false, step, back = true, onBack, children, footer }: Parameters<typeof AuthScreen>[0]) {
+function AuthLayout({ cover, photo = 0.58, title, subtitle, step, back = true, onBack, children, footer }: Parameters<typeof AuthScreen>[0]) {
   const Colors = useColors();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -82,7 +80,7 @@ function AuthLayout({ cover, photo = 0.58, title, subtitle, signature = false, s
           <View key={step} onLayout={(e) => setCopyTop(e.nativeEvent.layout.y)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} style={{ gap: Spacing.eight }}>
             <Animated.View entering={enter(60)} style={{ gap: Spacing.one }}>
               <Text accessibilityRole="header" font="display" {...ONE_LINE} style={{ fontSize: 32, lineHeight: 40, textAlign: 'center' }}>{title}</Text>
-              {subtitle && signature ? <Accent size={21} color={Colors.inkBody} {...ONE_LINE} style={{ textAlign: 'center' }}>{subtitle}</Accent> : subtitle ? <Text color={Colors.inkBody} {...ONE_LINE} style={{ fontSize: 15, lineHeight: 22, textAlign: 'center' }}>{subtitle}</Text> : null}
+              {subtitle ? <Text color={Colors.inkBody} {...ONE_LINE} style={{ fontSize: 15, lineHeight: 22, textAlign: 'center' }}>{subtitle}</Text> : null}
             </Animated.View>
             <Animated.View entering={enter(160)} style={{ gap: Spacing.six }}>{children}</Animated.View>
           </View>

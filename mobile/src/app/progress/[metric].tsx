@@ -5,8 +5,9 @@ import { View } from 'react-native';
 import { formatDelta, formatMetric, isMetric, METRICS, orderedHistory, PERIOD_DAYS, PERIODS, type Metric, type Period } from '@/components/body-metrics';
 import { emaTrend, TrendDotsChart } from '@/components/charts';
 import { Eyebrow, MetricRow, Panel } from '@/components/cinematic';
-import { BackBar, Group, GroupRow, SCREEN_COLUMN } from '@/components/grouped';
-import { Page, PageSkeleton, QueryError, Row, Segmented, Text, LargeTitle } from '@/components/ui';
+import { BackBar, SCREEN_COLUMN } from '@/components/grouped';
+import { PlainList, PlainRow, QuietTabs, SectionTitle } from '@/components/editorial';
+import { Page, PageSkeleton, QueryError, Row, Text, LargeTitle } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
 import { useMetricHistory } from '@/hooks/queries';
@@ -47,9 +48,9 @@ export default function BodyMetricScreen() {
     <Page topBar={<BackBar />} contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.five }} refreshing={history.isRefetching} onRefresh={history.refetch}>
       <LargeTitle title={title} />
 
-      <Segmented options={PERIODS.map((p) => ({ value: p, label: p }))} value={period} onChange={setPeriod} />
+      <QuietTabs options={PERIODS.map((p) => ({ value: p, label: p }))} value={period} onChange={setPeriod} />
 
-      <Panel>
+      <Panel style={{ borderTopWidth: 0, paddingTop: 0 }}>
         <View style={{ gap: 4 }}>
           <Eyebrow text="Média" />
           <Row style={{ alignItems: 'baseline', gap: 4 }}>
@@ -79,13 +80,16 @@ export default function BodyMetricScreen() {
         { value: formatDecimal(Math.max(...values)), unit, label: 'Máximo' },
       ]} />}
 
-      <Group title="Todos os registros">
-        {all.length === 0
-          ? <GroupRow icon={METRICS[metric].icon} title="Nenhum registro ainda" caption="Você anota suas medidas na tela de Progresso" onPress={() => router.back()} />
-          : [...all].reverse().map((p, i) => (
-            <GroupRow key={`${p.date}-${i}`} icon={METRICS[metric].icon} title={formatDayMonth(p.date, false)} value={fmt(p.value)} />
-          ))}
-      </Group>
+      <View style={{ gap: Spacing.two }}>
+        <SectionTitle title="Todos os registros" />
+        <PlainList>
+          {all.length === 0
+            ? <PlainRow icon={METRICS[metric].icon} title="Nenhum registro ainda" caption="Você anota suas medidas na tela de Progresso" onPress={() => router.back()} />
+            : [...all].reverse().map((p, i) => (
+              <PlainRow key={`${p.date}-${i}`} title={formatDayMonth(p.date, false)} value={fmt(p.value)} />
+            ))}
+        </PlainList>
+      </View>
     </Page>
   );
 }

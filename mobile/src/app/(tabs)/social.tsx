@@ -12,7 +12,7 @@ import { ClubPresenceCard, SuggestedPeople } from '@/components/community-discov
 import { ChallengeSection, openProfile } from '@/components/community';
 import { PhotoStory, QuietTabs, QuietTag } from '@/components/editorial';
 import { Group, GroupRow, MediaRow, SCREEN_COLUMN } from '@/components/grouped';
-import { Accent, Avatar, Button, HeaderButton, LargeTitle, Page, Row, Text, TopBar } from '@/components/ui';
+import { Avatar, Button, HeaderButton, LargeTitle, Page, Row, Text, TopBar } from '@/components/ui';
 import { tabBarClearance, Spacing } from '@/constants/theme';
 import { useUnreadMessages } from '@/hooks/messages';
 import { useChallenges, useFriends, useGroups, useJoinGroup, usePublicGroups } from '@/hooks/community';
@@ -55,10 +55,7 @@ export default function SocialScreen() {
         action={<HeaderButton icon={Plus} label="Adicionar à comunidade" hint="Abre as ações da comunidade" onPress={() => setActionsOpen(true)} />} />}
       refreshing={refreshing} onRefresh={refresh}
       contentStyle={{ ...SCREEN_COLUMN, gap: Spacing.five, paddingBottom: OTTO_CLEARANCE }}>
-      <View style={{ gap: Spacing.one }}>
-        <LargeTitle title="Comunidade" />
-        <Accent muted size={19}>Melhor em boa companhia</Accent>
-      </View>
+      <LargeTitle title="Comunidade" />
       <QuietTabs options={TABS} value={tab} onChange={setTab}
         trailing={tab === 'feed' ? <FeedPicker value={feedKind} onChange={setFeedKind} /> : undefined} />
 

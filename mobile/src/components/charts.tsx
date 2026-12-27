@@ -183,9 +183,11 @@ export function TrendDotsChart({ points, color, height = 190, formatValue }: {
   const ticks = [0, 1, 2, 3].map((i) => high - ((high - low) * (i + 0.5)) / 4);
   const dateTicks = points.length > 1 ? [0, 1, 2, 3].map((i) => t0 + (span * i) / 3) : [t0];
   const end = trend.at(-1)!;
+  // The big dot is the latest record itself, so it always matches the "Último" number under the chart.
+  const latest = points.at(-1)!;
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} accessible accessibilityRole="image"
-      accessibilityLabel={`Gráfico com ${points.length} registros. Tendência atual ${formatValue(end.value)}`}>
+      accessibilityLabel={`Gráfico com ${points.length} registros. Último ${formatValue(latest.value)}, tendência ${formatValue(end.value)}`}>
       {width > 0 && (
         <>
           <View style={{ flexDirection: 'row' }}>
@@ -195,7 +197,7 @@ export function TrendDotsChart({ points, color, height = 190, formatValue }: {
               {trend.length > 1 && (
                 <Polyline points={trend.map((p) => `${x(p.timestamp)},${y(p.value)}`).join(' ')} fill="none" stroke={color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
               )}
-              <Circle cx={x(end.timestamp)} cy={y(end.value)} r={5.5} fill={color} />
+              <Circle cx={x(latest.timestamp)} cy={y(latest.value)} r={5.5} fill={color} />
             </Svg>
             <View style={{ width: axis, height }}>
               {ticks.map((t) => (

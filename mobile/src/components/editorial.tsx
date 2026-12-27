@@ -8,7 +8,7 @@ import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'rea
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { Photo, type CMetric, type CoverName } from '@/components/cinematic';
-import { Accent, Text, TitleAnchor } from '@/components/ui';
+import { Text, TitleAnchor } from '@/components/ui';
 import { DarkColors, Radius, Spacing } from '@/constants/theme';
 import { SESSIONS } from '@/lib/sessions';
 import type { WeekCell } from '@/lib/workout';
@@ -100,7 +100,7 @@ function PhotoCopy({ over, title, meta, size, anchor = false, children }: { over
   return (
     <View style={{ gap: Spacing.two }}>
       <CopyShade />
-      {over ? <Accent color={ON_PHOTO} size={size >= 32 ? 23 : 20} style={{ marginBottom: -Spacing.one }}>{over}</Accent> : null}
+      {over ? <Text color={ON_PHOTO} style={{ fontSize: 14, lineHeight: 20 }}>{over}</Text> : null}
       {anchor ? <TitleAnchor title={title}>{line}</TitleAnchor> : line}
       {meta ? <Text color={ON_PHOTO_MUTED} style={{ fontSize: 14, lineHeight: 20 }} numberOfLines={2}>{meta}</Text> : null}
       {children ? <View style={{ marginTop: Spacing.three }}>{children}</View> : null}
