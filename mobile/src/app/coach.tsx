@@ -17,6 +17,7 @@ import { PremiumLocked } from '@/components/premium-locked';
 import { usePremium } from '@/hooks/use-premium';
 import { HeaderButton, QueryError, Row, Text, TopBar } from '@/components/ui';
 import { Eyebrow } from '@/components/cinematic';
+import { useLayout } from '@/constants/layout';
 import { Motion } from '@/constants/motion';
 import { fontFor, Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
@@ -76,6 +77,7 @@ export default function CoachScreen() {
 function CoachChat() {
   const Colors = useColors();
   const insets = useSafeAreaInsets();
+  const { gutter } = useLayout();
   const reducedMotion = useReducedMotion();
   const queryClient = useQueryClient();
   const { data: history = [], isLoading, error, refetch } = useChatHistory();
@@ -186,7 +188,7 @@ function CoachChat() {
         keyboardVerticalOffset={-bottomInset}>
         {isLoading ? <ActivityIndicator style={{ flex: 1 }} color={Colors.inkMuted} /> : showEmpty ? (
           // Empty chat: the 3D Otto (he has just leapt here from the floating button), greeting and suggestions.
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ alignItems: 'center', gap: 16, paddingHorizontal: Spacing.five, paddingTop: 28, paddingBottom: Spacing.five }}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ alignItems: 'center', gap: 16, paddingHorizontal: gutter, paddingTop: 28, paddingBottom: Spacing.five }}>
             {ottoHero}
             <Animated.View entering={enter(0)}><Eyebrow text="Seu coach" /></Animated.View>
             <Animated.View entering={enter(1)}>
@@ -219,7 +221,7 @@ function CoachChat() {
             maintainVisibleContentPosition={ANCHOR}
             contentInsetAdjustmentBehavior="never"
             automaticallyAdjustKeyboardInsets={false}
-            contentContainerStyle={{ paddingHorizontal: Spacing.five, paddingVertical: Spacing.four, gap: Spacing.six, flexGrow: 1 }}
+            contentContainerStyle={{ paddingHorizontal: gutter, paddingVertical: Spacing.four, gap: Spacing.six, flexGrow: 1 }}
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
             ListHeaderComponent={sending ? (
@@ -250,7 +252,7 @@ function CoachChat() {
             }}
           />
         )}
-        <View style={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.three, paddingBottom: Spacing.three + bottomInset, gap: Spacing.three, flexShrink: 0, borderTopWidth: 1, borderTopColor: Colors.line, backgroundColor: Colors.surface }}>
+        <View style={{ paddingHorizontal: gutter, paddingTop: Spacing.three, paddingBottom: Spacing.three + bottomInset, gap: Spacing.three, flexShrink: 0, borderTopWidth: 1, borderTopColor: Colors.line, backgroundColor: Colors.surface }}>
           {Platform.OS === 'web' && <Row style={{ gap: Spacing.two }}>
             {QUICK_PROMPTS.map((prompt) => (
               <Pressable key={prompt.label} onPress={() => {

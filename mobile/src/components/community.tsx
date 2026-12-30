@@ -17,12 +17,13 @@ import {
   UserPlus,
   Users,
   type LucideIcon } from 'lucide-react-native';
-import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
 
 import { Group, GroupRow, GroupTitle } from '@/components/grouped';
 import { Photo } from '@/components/cinematic';
 import { HairlineProgress, QuietTag } from '@/components/editorial';
 import { Avatar, Row, Text } from '@/components/ui';
+import { useLayout } from '@/constants/layout';
 import { Radius, Spacing } from '@/constants/theme';
 import { imageQueryOptions, imageUri, useBlockUser, useChallenges, useDeleteActivity, useReact, useReport, type ImagePayload } from '@/hooks/community';
 import { api, API_URL, errorMessage } from '@/lib/api';
@@ -309,10 +310,14 @@ export function WorkoutOverlay({ workout, overlay = false }: { workout: PostWork
 }
 
 function ActivityImage({ id, aspect }: { id: string; aspect: number }) {
+  const { wide } = useLayout();
+  const { height } = useWindowDimensions();
+  // On a tablet the whole photo fits the screen, lying down too, with the author and the caption near it.
+  const maxWidth = wide ? Math.round(height * 0.7 * aspect) : undefined;
   const query = useQuery({ queryKey: ['community', 'image', id], queryFn: () => api<ImagePayload>(`/community/activities/${id}/image`), ...imageQueryOptions });
   const uri = imageUri(query.data);
-  if (!uri) return <View style={{ width: '100%', aspectRatio: aspect, alignItems: 'center', justifyContent: 'center', backgroundColor: undefined }}><Text variant="caption">{query.error ? 'Foto indisponível' : 'Carregando foto…'}</Text></View>;
-  return <Image source={{ uri, cacheKey: `post-${id}` }} cachePolicy={query.data?.url ? 'disk' : 'none'} recyclingKey={id} style={{ width: '100%', aspectRatio: aspect, borderRadius: Radius.lg, borderCurve: 'continuous' }} contentFit="cover" accessibilityLabel="Foto da publicação" />;
+  if (!uri) return <View style={{ width: '100%', maxWidth, aspectRatio: aspect, alignItems: 'center', justifyContent: 'center', backgroundColor: undefined }}><Text variant="caption">{query.error ? 'Foto indisponível' : 'Carregando foto…'}</Text></View>;
+  return <Image source={{ uri, cacheKey: `post-${id}` }} cachePolicy={query.data?.url ? 'disk' : 'none'} recyclingKey={id} style={{ width: '100%', maxWidth, aspectRatio: aspect, borderRadius: Radius.lg, borderCurve: 'continuous' }} contentFit="cover" accessibilityLabel="Foto da publicação" />;
 }
 
 /** Titled list of challenge cards with loading, error and empty states as group rows. */

@@ -13,6 +13,7 @@ import { MetricRow, Panel, WeekChart } from '@/components/cinematic';
 import { PhotoAction, PhotoStory } from '@/components/editorial';
 import { Group, GroupRow, GroupTitle, HeaderCard, SCREEN_COLUMN } from '@/components/grouped';
 import { MEAL_ICONS, MEAL_TYPES, MealLogger } from '@/components/meal-logger';
+import { Columns } from '@/components/columns';
 import { Spacing } from '@/constants/theme';
 import {
   useDailyNutrition,
@@ -125,6 +126,7 @@ export default function DietScreen() {
     <View style={{ flex: 1 }}>
     <Page
       tab
+      spread
       topBar={<TopBar action={<HeaderButton icon={Plus} label="Registrar refeição" onPress={() => setLoggerOpen(true)} />} />}
       // Room for the Otto bubble so it never covers the last meal.
       contentStyle={{ ...SCREEN_COLUMN, gap: 40, paddingBottom: BUBBLE_CLEARANCE }}
@@ -134,6 +136,7 @@ export default function DietScreen() {
         plan.refetch();
       }}>
       <LargeTitle title="Nutrição" inBar />
+      <Columns gap={40} left={<>
       {/* Nothing logged yet: an invitation instead of a board of zeros. The numbers come with the first meal. */}
       {!meals.length ? (
         <PhotoStory cover="cafe" titleSize={30} style={{ height: 400 }} over="Hoje" title="O que você comeu?" meta="Tire uma foto do prato ou escreva" onPress={() => setLoggerOpen(true)}>
@@ -143,7 +146,7 @@ export default function DietScreen() {
       <PhotoStory cover="mesa" titleSize={26} style={{ height: 260 }} over={plan.data ? 'Para esta semana' : 'Do seu jeito'}
         title={plan.data ? 'Seu cardápio' : 'Um cardápio para a sua rotina'} meta={plan.data ? 'Refeições montadas pelo Otto' : 'O Otto monta com o que você gosta de comer'}
         onPress={() => router.push(plan.data ? '/diet-plan' : '/diet-preferences')} />
-      {meals.length ? <>
+      {meals.length ? (
       <Group title="O que você comeu hoje">
         {[...meals.map((meal) => {
           const type = MEAL_TYPES.find((m) => m.value === meal.meal_type);
@@ -157,8 +160,10 @@ export default function DietScreen() {
           );
         }), <GroupRow key="add" icon={CirclePlus} title="Adicionar refeição" chevron={false} onPress={() => setLoggerOpen(true)} />]}
       </Group>
-
+      ) : null}
+      </>} right={<>
       {/* Food first, numbers after: the day's balance sits under what was eaten, never above it. */}
+      {meals.length ? (
       <View style={{ gap: Spacing.four }}>
         <GroupTitle title="Equilíbrio do dia" />
         <CaloriesPanel calories={calories} goal={target} hasGoal={!!(plan.data?.calories || t)} />
@@ -169,7 +174,7 @@ export default function DietScreen() {
           { value: formatInt(totals.fats ?? 0), unit: 'g', label: 'Gorduras', note: t ? `de ${formatInt(t.fats)} g` : undefined },
         ]} />
       </View>
-      </> : null}
+      ) : null}
 
       <WaterCard />
 
@@ -179,6 +184,7 @@ export default function DietScreen() {
         ) : null}
         <GroupRow icon={History} title="Histórico alimentar" caption="Como foram os últimos dias" onPress={() => router.push('/nutrition-history')} />
       </Group>
+      </>} />
 
       <MealLogger visible={loggerOpen} onClose={() => setLoggerOpen(false)} />
       {editing && <MealLogger visible meal={editing} onClose={() => setEditing(null)} />}

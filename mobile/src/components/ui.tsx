@@ -56,6 +56,7 @@ import { GestureDetector, GestureHandlerRootView, type useCompetingGestures } fr
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PHONE_COLUMN, useLayout } from '@/constants/layout';
 import { tabBarClearance, Control, DarkColors, displayFontFor, fontFor, LightColors, Radius, Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
 import { Motion } from '@/constants/motion';
@@ -146,6 +147,10 @@ const PageHeaderContext = createContext<{
   /** Runs `fn` each time a drag starts on the page, without re-rendering it; returns the unsubscribe. */
   onDrag?: (fn: () => void) => () => void;
   ready: boolean;
+  /** Reads the large title's edges again, when what is around it changed size. */
+  remeasure?: () => void;
+  /** Width of the page's column, so the bar and the opening photo's copy line up with it. */
+  column?: number;
 }>({ large: null, collapsed: true, onPhoto: false, ready: true });
 
 /** Scroll distance that hands a title sitting in the bar's own row (tab roots) over to the small one. */
@@ -163,6 +168,7 @@ export function Page({
   children,
   topBar,
   tab = false,
+  spread = false,
   refreshing,
   onRefresh,
   contentStyle,
@@ -183,6 +189,8 @@ export function Page({
   topBar?: ReactNode;
   /** Pad for the native tab bar. */
   tab?: boolean;
+  /** On a tablet, use the whole width (for pages with `<Columns>` or carousels) instead of the reading column. */
+  spread?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
   contentStyle?: StyleProp<ViewStyle>;
@@ -193,6 +201,11 @@ export function Page({
 }) {
   const Colors = useColors();
   const insets = useSafeAreaInsets();
+  const layout = useLayout();
+  const column = spread ? layout.spread : layout.column;
+  // A page with a narrower column of its own keeps it.
+  const ownWidth = StyleSheet.flatten(contentStyle)?.maxWidth;
+  const widen: ViewStyle | null = layout.wide && (ownWidth === undefined || ownWidth === PHONE_COLUMN) ? { width: '100%', maxWidth: column, alignSelf: 'center' } : null;
   // Until it is measured: one large button with its padding.
   const [footerHeight, setFooterHeight] = useState(Spacing.three + 56 + insets.bottom + Spacing.three);
   const floating = !!footer && floatingFooter;
@@ -261,7 +274,7 @@ export function Page({
     setCollapsed(false);
   }, [tab, ios, inset, solidNow, collapsedNow, lastY]));
 
-  const header = useMemo(() => ({ large, collapsed, onPhoto, lightPhoto: lightHero, setLarge, content, onDrag, ready }), [large, collapsed, onPhoto, lightHero, onDrag, ready]);
+  const header = useMemo(() => ({ large, collapsed, onPhoto, lightPhoto: lightHero, setLarge, content, onDrag, remeasure: notifyDrag, ready, column }), [large, collapsed, onPhoto, lightHero, onDrag, notifyDrag, ready, column]);
 
   const onPullY = pull?.onScrollY;
   const onScroll = useAnimatedScrollHandler({
@@ -311,7 +324,7 @@ export function Page({
         }>
         <View ref={content} collapsable={false}>
           {hero ? <View onLayout={(e) => setHeroHeight(e.nativeEvent.layout.height)} style={{ marginHorizontal: -Spacing.five, marginTop: ios ? -inset : 0 }}>{hero}</View> : null}
-          <View style={[{ gap: Spacing.eight }, contentStyle, hero ? { marginTop: Spacing.six } : null]}>
+          <View style={[{ gap: Spacing.eight }, contentStyle, widen, hero ? { marginTop: Spacing.six } : null]}>
             {children}
           </View>
         </View>
@@ -341,7 +354,7 @@ export function Page({
             onLayout={floating ? (e) => setFooterHeight(e.nativeEvent.layout.height) : undefined}
             pointerEvents="box-none"
             // Floating: pulled up over the scroll view, which then takes the whole height (and it still rises with the keyboard).
-            style={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.three, paddingBottom: insets.bottom + Spacing.three, gap: Spacing.three, marginTop: floating ? -footerHeight : 0 }}>
+            style={{ paddingHorizontal: layout.gutter, paddingTop: Spacing.three, paddingBottom: insets.bottom + Spacing.three, gap: Spacing.three, marginTop: floating ? -footerHeight : 0 }}>
             {footer}
           </View>
         ) : null}
@@ -349,6 +362,16 @@ export function Page({
     </PageHeaderContext>
   );
 }
+
+/** Width of the page's column, for what sits outside it (the copy over an opening photo). */
+export function usePageColumn() {
+  const { column } = use(PageHeaderContext);
+  const layout = useLayout();
+  return column ?? layout.column;
+}
+
+/** For a block that holds the page's large title: call it when the block changes size, since the title gets no layout event of its own. */
+export const useTitleRemeasure = () => use(PageHeaderContext).remeasure;
 
 /** Fades its content in place; `rise` also lifts it a few points, like the native small title. */
 function Fade({ visible, rise = 0, style, children }: { visible: boolean; rise?: number; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
@@ -433,12 +456,13 @@ export function TopBar({
   /** Optional left action on root pages. */
   leading?: ReactNode;
 }) {
-  const { large, collapsed, ready } = use(PageHeaderContext);
+  const { large, collapsed, ready, column } = use(PageHeaderContext);
+  const layout = useLayout();
   const label = title ?? large?.title ?? '';
   const visible = ready && (!large || collapsed);
   return (
     // Equal side columns keep the title in the middle of the screen, whatever the buttons take.
-    <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: Spacing.three, height: Control.lg }}>
+    <View style={{ width: '100%', maxWidth: column ?? layout.column, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: Spacing.three, height: Control.lg }}>
       <View style={{ flex: 1, minWidth: Control.sm, alignItems: 'flex-start' }}>
         {leading ?? (back || onBack ? (
           <HeaderButton icon={ChevronLeft} label="Voltar" onPress={onBack ?? (() => router.canGoBack() ? router.back() : router.replace('/'))} />
@@ -1319,7 +1343,7 @@ export function Skeleton({ style }: { style?: StyleProp<ViewStyle> }) {
 /** Generic page skeleton. `title` is the large title the loaded page opens with; leave it out when that is not known yet. */
 export function PageSkeleton({ title, back, tab = true }: { title?: string; back?: boolean; tab?: boolean }) {
   return (
-    <Page tab={tab} topBar={title || back ? <TopBar back={back} /> : undefined}>
+    <Page tab={tab} spread={tab} topBar={title || back ? <TopBar back={back} /> : undefined}>
       {title ? <LargeTitle title={title} inBar={!back} /> : <Skeleton style={{ width: 180, height: 22, borderRadius: Radius.full }} />}
       <Skeleton style={{ height: 150 }} />
       <Row style={{ gap: Spacing.four }}>
@@ -1365,7 +1389,7 @@ export function QueryError({ title, error, onRetry, back = false, tab = false }:
   tab?: boolean;
 }) {
   return (
-    <Page tab={tab} topBar={<TopBar back={back} />}>
+    <Page tab={tab} spread={tab} topBar={<TopBar back={back} />}>
       <LargeTitle title={title} inBar={!back} />
       <EmptyState icon={CircleAlert} title="Não foi possível carregar" message={errorMessage(error, 'Tente novamente em instantes.')} action={<Button title="Tentar novamente" onPress={onRetry} />} />
     </Page>
@@ -1416,6 +1440,7 @@ export function Dialog({
   useEffect(() => visible ? registerFeedbackScope(scope) : undefined, [scope, visible]);
   const [progress] = useState(() => new NativeAnimated.Value(0));
   const closing = useRef(false);
+  const sheetColumn = useLayout().sheet;
   const height = sheetSize === 'registration' ? Math.min(window.height * 0.7, 640) : sheetSize === 'half' ? window.height * 0.5 : undefined;
   const drag = useCardDrag({
     onCommit: () => {
@@ -1489,6 +1514,7 @@ export function Dialog({
                 maxHeight: '92%',
                 height,
                 flexShrink: 1,
+                ...sheetColumn,
               }}>
               {/* Edge to edge, so the whole top of the card can be pulled. */}
               <CardTop drag={drag} style={{ gap: sheetSize === 'registration' ? Spacing.three : Spacing.five, paddingTop: Spacing.three, marginHorizontal: -Spacing.five, paddingHorizontal: Spacing.five }}>

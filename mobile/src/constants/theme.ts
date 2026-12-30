@@ -173,6 +173,7 @@ export const BottomTabInset = Platform.select({ ios: 50, android: 0 }) ?? 0;
 
 /** Bottom space a tab screen needs so its content and the "+" clear the tab bar. */
 export function tabBarClearance(insetBottom: number) {
-  if (Platform.OS === 'android' || Platform.OS === 'web') return insetBottom + AppTabBar.height;
+  // The iPad uses the app's own bar too (see `app-tabs-layout`).
+  if (Platform.OS !== 'ios' || Platform.isPad) return insetBottom + AppTabBar.height;
   return Math.max(insetBottom, BottomTabInset);
 }

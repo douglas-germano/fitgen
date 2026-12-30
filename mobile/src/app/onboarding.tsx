@@ -22,6 +22,7 @@ import { clearOnboardingDraft, readOnboardingDraft, writeOnboardingAnswer } from
 import { useAuth } from '@/providers/auth';
 import { useColors } from '@/providers/theme';
 import type { Profile } from '@/types/api';
+import { useLayout } from '@/constants/layout';
 import { usePremium } from '@/hooks/use-premium';
 
 /** How long the coach "types" before the next question appears. */
@@ -75,6 +76,7 @@ export default function OnboardingScreen() {
   const { locked } = usePremium();
   const Colors = useColors(), insets = useSafeAreaInsets(), reducedMotion = useReducedMotion();
   const { height: windowHeight } = useWindowDimensions();
+  const { gutter } = useLayout();
   const profile = useProfile(), queryClient = useQueryClient(), { signOut } = useAuth();
   const [answers, setAnswers] = useState<Answers>({});
   const [index, setIndex] = useState(0), [value, setValue] = useState<string | string[]>('');
@@ -212,19 +214,19 @@ export default function OnboardingScreen() {
 
   if (showWelcome) return <View style={{ flex: 1, backgroundColor: Colors.surface }}>
     {header}
-    <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', gap: 16, padding: 24, paddingTop: 56 }}>
+    <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', gap: 16, padding: 24, paddingHorizontal: Math.max(24, gutter), paddingTop: 56 }}>
       <OttoArrival size={94} variant="welcome" />
       <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(360).delay(OTTO_GREETING_DELAY)} style={{ alignItems: 'center', gap: 8 }}>
         <Text variant="display" style={{ textAlign: 'center', fontSize: 32, lineHeight: 36 }}>Oi, eu sou o Otto!</Text>
         <Text muted style={{ textAlign: 'center', maxWidth: 300 }}>São poucas perguntas, uns dois minutos, para montar uma semana de movimento, comida e descanso que caiba na sua rotina.</Text>
       </Animated.View>
     </ScrollView>
-    <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 16) }}>
+    <View style={{ paddingHorizontal: gutter, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 16) }}>
       <Button title="Começar" icon={ArrowRight} onPress={() => setShowWelcome(false)} />
     </View>
   </View>;
 
-  if (saved) return <View style={{ flex: 1, backgroundColor: Colors.surface }}>{header}<ScrollView contentContainerStyle={{ flexGrow: 1, padding: 24, justifyContent: 'center', gap: 24 }}>
+  if (saved) return <View style={{ flex: 1, backgroundColor: Colors.surface }}>{header}<ScrollView contentContainerStyle={{ flexGrow: 1, padding: 24, paddingHorizontal: Math.max(24, gutter), justifyContent: 'center', gap: 24 }}>
     <PhotoStory cover="fullbody" over="Tudo certo" title="Sua semana começa aqui" style={{ height: 320 }} />
     <Text muted>{locked('diet_plan') ? 'Suas respostas foram salvas. Quer montar o primeiro plano agora?' : 'Suas respostas foram salvas. Quer montar o primeiro plano e o cardápio da semana agora?'}</Text>
     <Card style={{ gap: 12 }}><Row><Check size={18} color={Colors.voltInk} /><Text>Perfil e preferências salvos</Text></Row><Text muted>{generation.workout ? '✓ Plano de treino pronto' : 'Plano de treino ainda não montado'}</Text>{locked('diet_plan') ? null : <Text muted>{generation.diet ? '✓ Cardápio pronto' : 'Cardápio ainda não montado'}</Text>}</Card>
@@ -254,7 +256,7 @@ export default function OnboardingScreen() {
   return <View style={{ flex: 1, backgroundColor: Colors.surface }}>
     {header}
     <KeyboardAvoidingView style={{ flex: 1, minHeight: 0 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
-      {reviewing ? <Animated.View key="review" entering={reducedMotion ? undefined : FadeIn.duration(240)} style={{ flex: 1 }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 16 }}>
+      {reviewing ? <Animated.View key="review" entering={reducedMotion ? undefined : FadeIn.duration(240)} style={{ flex: 1 }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingHorizontal: gutter, gap: 16 }}>
         <Text variant="display" style={{ fontSize: 30, lineHeight: 34 }}>Tudo do seu jeito?</Text>
         <Text muted style={{ fontSize: 13 }}>Confira as respostas. Toque em qualquer uma para ajustar antes de salvar.</Text>
         {onboardingSteps.map((s, i) => <Pressable key={s.key} accessibilityRole="button" accessibilityLabel={`Editar: ${s.question}`} onPress={() => edit(i)} disabled={busy} style={{ paddingVertical: 14, gap: 6, borderBottomWidth: 1, borderBottomColor: Colors.line }}>
@@ -266,7 +268,7 @@ export default function OnboardingScreen() {
         ListHeaderComponent={typing ? <TypingBubble /> : undefined}
         style={{ flex: 1, minHeight: 0 }}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentInsetAdjustmentBehavior="never" automaticallyAdjustKeyboardInsets={false}
-        initialNumToRender={onboardingSteps.length * 2} contentContainerStyle={{ padding: 20, gap: 16 }}
+        initialNumToRender={onboardingSteps.length * 2} contentContainerStyle={{ padding: 20, paddingHorizontal: gutter, gap: 16 }}
         ListFooterComponent={<View style={{ paddingBottom: 12, gap: 6 }}><Text variant="display" style={{ fontSize: 30, lineHeight: 34 }}>Vamos montar sua rotina.</Text><Text muted style={{ fontSize: 13 }}>Uma pergunta por vez. Você pode revisar tudo antes de salvar.</Text></View>}
         renderItem={({ item }) => {
           const mine = item.role === 'user';
@@ -287,7 +289,7 @@ export default function OnboardingScreen() {
         const animate = composerHeight.get() >= 0 && composerStep.current !== key && !reducedMotion;
         composerStep.current = key;
         composerHeight.set(animate ? withTiming(h, { duration: 240, easing: EASE }) : h);
-      }} style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 12), gap: 10 }}>
+      }} style={{ paddingHorizontal: gutter, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 12), gap: 10 }}>
         {!!storageError && <Text variant="caption" color={Colors.danger}>{storageError}</Text>}
         {!!error && <Text accessibilityRole="alert" color={Colors.danger}>{error}</Text>}
         {reviewing ? <><Text variant="caption">Seus planos atuais só mudam se você pedir planos novos.</Text><Button title="Salvar e continuar" icon={Check} onPress={save} loading={busy} /></> : <>

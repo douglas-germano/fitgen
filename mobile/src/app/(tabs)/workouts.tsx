@@ -15,6 +15,8 @@ import { BUBBLE_CLEARANCE, OttoBubble } from '@/components/action-menu';
 import { openSession, SessionRows } from '@/components/checkin';
 import { KIND_LABELS, PRACTICE_LIST, SESSIONS, sessionMinutes } from '@/lib/sessions';
 import { useSessionsDone } from '@/lib/checkin';
+import { Columns } from '@/components/columns';
+import { useLayout } from '@/constants/layout';
 import { Control, Spacing } from '@/constants/theme';
 import { useActiveSession, useActiveWorkoutPlan, useGenerateWorkout, useProfile, useWorkoutHistory } from '@/hooks/queries';
 import { errorMessage, isPremiumRequired } from '@/lib/api';
@@ -47,6 +49,7 @@ export default function WorkoutsScreen() {
   const generate = useGenerateWorkout();
   const { requirePremium } = usePremium();
   const { width } = useWindowDimensions();
+  const { wide } = useLayout();
   const [pickerOpen, setPickerOpen] = useState(false);
   const owner = useProfile().data?.id;
   const [outdoor, setOutdoor] = useState<OutdoorDraft | null>(null);
@@ -119,6 +122,7 @@ export default function WorkoutsScreen() {
     <GestureHandlerRootView style={{ flex: 1 }}>
     <Page
       tab
+      spread
       // Otto lives in the floating bubble, so the bar keeps only the history.
       topBar={<TopBar action={<HeaderButton icon={History} label="Histórico" onPress={() => router.push('/workout/history')} />} />}
       contentStyle={{ ...SCREEN_COLUMN, gap: plan ? Spacing.two : Spacing.six, paddingBottom: BUBBLE_CLEARANCE }}
@@ -209,7 +213,7 @@ export default function WorkoutsScreen() {
 
       <View style={{ gap: Spacing.three }}>
         <SectionTitle title="Ao ar livre" action="Percursos" onAction={() => router.push('/outdoor/history')} />
-        <PhotoStory cover="arlivre" title={'Corrida, caminhada ou\u00a0pedal'} meta="Grave seu percurso com GPS" titleSize={24} style={{ height: 220 }} onPress={() => router.push('/outdoor')} />
+        <PhotoStory cover="arlivre" title={'Corrida, caminhada ou\u00a0pedal'} meta="Grave seu percurso com GPS" titleSize={24} style={{ height: wide ? 300 : 220 }} onPress={() => router.push('/outdoor')} />
       </View>
 
       {/* Practices for the body and the mind, as much a part of the week as lifting. */}
@@ -225,11 +229,12 @@ export default function WorkoutsScreen() {
         </ScrollView>
       </View>
 
+      <Columns gap={48} left={
       <View style={{ gap: Spacing.two }}>
         <SectionTitle title="Pausas curtas" />
         <SessionRows />
       </View>
-
+      } right={
       <View style={{ gap: Spacing.two }}>
         <SectionTitle title="Mais" />
         <PlainList>
@@ -239,6 +244,7 @@ export default function WorkoutsScreen() {
           {plan ? <PlainRow icon={NotebookPen} title="Montar minha ficha" caption="Você escolhe os dias e os exercícios" onPress={() => router.push('/workout/new')} /> : null}
         </PlainList>
       </View>
+      } />
       </View>
       </BelowMonth>
     </Page>

@@ -5,6 +5,7 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/ui';
+import { useLayout } from '@/constants/layout';
 import { Control, LightColors, Radius, Spacing } from '@/constants/theme';
 
 /**
@@ -19,8 +20,9 @@ const FRAME = 0.095;
 export function ExerciseFigure({ url, name }: { url: string; name: string }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const { wide } = useLayout();
   const [failed, setFailed] = useState<string>();
-  const side = Math.round(Math.min(width * 0.84, 340));
+  const side = Math.round(Math.min(width * 0.84, wide ? 440 : 340));
   const drawing = side / (1 - 2 * FRAME);
   return (
     <View style={{ paddingTop: insets.top + Control.lg, paddingBottom: Spacing.five, alignItems: 'center', overflow: 'hidden', backgroundColor: '#ffffff', borderBottomLeftRadius: Radius.lg, borderBottomRightRadius: Radius.lg, borderCurve: 'continuous' }}>

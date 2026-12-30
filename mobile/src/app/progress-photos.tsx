@@ -204,7 +204,7 @@ function ComparisonSlider({ before, now }: { before: ProgressPhoto; now: Progres
   );
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} {...responder.panHandlers} accessible accessibilityLabel="Comparação antes e agora"
-      style={{ aspectRatio: 3 / 4, borderRadius: Radius.md, overflow: 'hidden', backgroundColor: Colors.surfaceSunken }}>
+      style={{ width: '100%', maxWidth: 520, alignSelf: 'center', aspectRatio: 3 / 4, borderRadius: Radius.md, overflow: 'hidden', backgroundColor: Colors.surfaceSunken }}>
       <Image source={photoSource(now)} contentFit="cover" style={StyleSheet.absoluteFill} />
       <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: x, overflow: 'hidden' }}>
         <Image source={photoSource(before)} contentFit="cover" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width }} />
@@ -224,12 +224,14 @@ function ComparisonSlider({ before, now }: { before: ProgressPhoto; now: Progres
 /** Full-screen photo with its date and a delete action. */
 function PhotoViewer({ photo, onClose, onDelete }: { photo: ProgressPhoto; onClose: () => void; onDelete: () => void }) {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const window = useWindowDimensions();
+  // The whole photo fits the screen, on a tablet lying down too.
+  const width = window.width > 600 ? Math.min(window.width, window.height * 3 / 4) : window.width;
   return (
     <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: '#000' }}>
         <ScrollView maximumZoomScale={3} minimumZoomScale={1} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
-          <Image source={photoSource(photo)} contentFit="contain" style={{ width, aspectRatio: 3 / 4 }} />
+          <Image source={photoSource(photo)} contentFit="contain" style={{ width, aspectRatio: 3 / 4, alignSelf: 'center' }} />
         </ScrollView>
         <Row style={{ position: 'absolute', top: insets.top + Spacing.three, left: Spacing.five, right: Spacing.five, justifyContent: 'space-between' }}>
           <IconButton icon={X} label="Fechar" onPress={onClose} />

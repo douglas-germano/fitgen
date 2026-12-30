@@ -8,7 +8,8 @@ import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'rea
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { Photo, type CMetric, type CoverName } from '@/components/cinematic';
-import { Text, TitleAnchor } from '@/components/ui';
+import { Text, TitleAnchor, usePageColumn, useTitleRemeasure } from '@/components/ui';
+import { useLayout } from '@/constants/layout';
 import { DarkColors, Radius, Spacing } from '@/constants/theme';
 import { SESSIONS } from '@/lib/sessions';
 import type { WeekCell } from '@/lib/workout';
@@ -103,7 +104,8 @@ function PhotoCopy({ over, title, meta, size, anchor = false, children }: { over
       {over ? <Text color={ON_PHOTO} style={{ fontSize: 14, lineHeight: 20 }}>{over}</Text> : null}
       {anchor ? <TitleAnchor title={title}>{line}</TitleAnchor> : line}
       {meta ? <Text color={ON_PHOTO_MUTED} style={{ fontSize: 14, lineHeight: 20 }} numberOfLines={2}>{meta}</Text> : null}
-      {children ? <View style={{ marginTop: Spacing.three }}>{children}</View> : null}
+      {/* On a tablet's wide photo the buttons keep a phone's width. */}
+      {children ? <View style={{ marginTop: Spacing.three, width: '100%', maxWidth: 440 }}>{children}</View> : null}
     </View>
   );
 }
@@ -140,6 +142,9 @@ export function PhotoHero({ height, cover, over, title, meta, onPress, children,
   onPress?: () => void;
   children?: ReactNode;
 }) {
+  const { wide, width } = useLayout();
+  const column = usePageColumn();
+  const remeasure = useTitleRemeasure();
   const revealed = useEntryRevealed();
   const reducedMotion = useReducedMotion();
   const settle = useSharedValue(revealed || reducedMotion ? 1 : 0);
@@ -151,10 +156,11 @@ export function PhotoHero({ height, cover, over, title, meta, onPress, children,
   return (
     <View style={{ height, justifyContent: 'flex-end', overflow: 'hidden', borderBottomLeftRadius: radius, borderBottomRightRadius: radius, borderCurve: 'continuous' }}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={onPress ? `Ver ${title}` : undefined}>
-        <Animated.View style={[StyleSheet.absoluteFill, zoom]}><Photo cover={cover} style={StyleSheet.absoluteFill} /></Animated.View>
+        <Animated.View style={[StyleSheet.absoluteFill, zoom]}><Photo cover={cover} style={StyleSheet.absoluteFill} panoramic={width > height * 1.6} /></Animated.View>
         <TopShade />
       </Pressable>
-      <Animated.View pointerEvents="box-none" style={[{ width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: Spacing.five, paddingBottom: Spacing.six }, rise]}>
+      {/* The button and the small lines arrive with the data and push the title up. */}
+      <Animated.View pointerEvents="box-none" onLayout={remeasure} style={[{ width: '100%', maxWidth: wide ? column + 2 * Spacing.five : 480, alignSelf: 'center', paddingHorizontal: Spacing.five, paddingBottom: Spacing.six }, rise]}>
         <PhotoCopy anchor over={over} title={title} meta={meta} size={40}>{children}</PhotoCopy>
       </Animated.View>
     </View>

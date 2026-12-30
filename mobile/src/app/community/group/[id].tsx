@@ -7,6 +7,7 @@ import { GroupAvatar } from '@/components/group-photo';
 import { CommunityFeed } from '@/components/community-feed';
 import { PhotoAction, PhotoStory } from '@/components/editorial';
 import { HeaderButton, Page, PageSkeleton, QueryError, Row, Text, TopBar, HeaderActions } from '@/components/ui';
+import { useLayout } from '@/constants/layout';
 import { Spacing } from '@/constants/theme';
 import { useGroup, useJoinGroup } from '@/hooks/community';
 import { useCommunityRefresh } from '@/hooks/use-community-refresh';
@@ -17,6 +18,7 @@ import { useColors } from '@/providers/theme';
 
 export default function GroupScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { column } = useLayout();
   const query = useGroup(id); const join = useJoinGroup(); const chat = useOpenGroupChat();
   const { refreshing, refresh } = useCommunityRefresh();
   const [createOpen, setCreateOpen] = useState(false);
@@ -36,7 +38,7 @@ export default function GroupScreen() {
     </PhotoStory>
   </Page>;
   // Header: back · club photo and name (opens members) · gear for admins (opens the club options).
-  const header = <Row style={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: Spacing.two }}>
+  const header = <Row style={{ width: '100%', maxWidth: column, alignSelf: 'center', gap: Spacing.two }}>
     <HeaderButton icon={ChevronLeft} label="Voltar" onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/social')} />
     <Pressable onPress={() => router.push(`/community/group/${id}/members`)} accessibilityRole="button" accessibilityLabel={`${g.name}, ver membros`}
       style={({ pressed }) => ({ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.one, paddingHorizontal: Spacing.two, borderRadius: 24, backgroundColor: pressed ? Colors.surfaceSunken : 'transparent' })}>

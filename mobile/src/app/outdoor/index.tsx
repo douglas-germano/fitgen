@@ -10,6 +10,7 @@ import { StatusBadge } from '@/components/cinematic';
 import { LiveMap } from '@/components/live-map';
 import { OutdoorTrace } from '@/components/outdoor-summary';
 import { Button, IconButton, Row, Text } from '@/components/ui';
+import { useLayout } from '@/constants/layout';
 import { Radius, Spacing } from '@/constants/theme';
 import { useProfile } from '@/hooks/queries';
 import { useColors } from '@/providers/theme';
@@ -36,6 +37,7 @@ const ACTIVITY_OPTIONS = [
 export default function OutdoorScreen() {
   const colors = useColors();
   const { width, fontScale } = useWindowDimensions();
+  const { gutter } = useLayout();
   const stackActions = width / Math.max(1, fontScale) < 300;
   const profile = useProfile().data;
   const owner = profile?.id;
@@ -256,7 +258,7 @@ export default function OutdoorScreen() {
       </View>
 
       {/* Bottom panel: activity pills + start, or the live numbers and controls. */}
-      <View style={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.four, paddingBottom: insets.bottom + Spacing.three, gap: 18,
+      <View style={{ paddingHorizontal: gutter, paddingTop: Spacing.four, paddingBottom: insets.bottom + Spacing.three, gap: 18,
         backgroundColor: colors.surfaceSunken, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderTopWidth: 1, borderColor: colors.line, marginTop: -28 }}>
         {!draft ? (
           <>

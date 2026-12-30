@@ -22,6 +22,7 @@ export default function HomeScreen() {
     <View style={{ flex: 1 }}>
     <Page
       tab
+      spread
       hero={<HomeHero d={day} height={heroHeight} />}
       topBar={<TopBar
         center={<HeaderBrand />}

@@ -10,6 +10,7 @@ import { type DayDashboard } from '@/components/dashboard-sections';
 import { PhotoAction, PhotoHero, PhotoStory, PlainList, PlainRow, SectionTitle, WeekStrip } from '@/components/editorial';
 import { MealLogger } from '@/components/meal-logger';
 import { WaterLogger } from '@/components/water-logger';
+import { Columns } from '@/components/columns';
 import { Radius, Spacing } from '@/constants/theme';
 import { useActiveSession, useWorkoutHistory } from '@/hooks/queries';
 import { useCheckin, useCheckinSkipped, useSkipCheckin } from '@/lib/checkin';
@@ -152,6 +153,7 @@ export function HomeBody({ d }: { d: DayDashboard }) {
         <PlainRow icon={Target} title="Termine seu perfil" caption="Conte seus objetivos e os dias em que pode treinar." onPress={() => router.push('/onboarding')} />
       )}
 
+      <Columns gap={48} left={
       <View style={{ gap: Spacing.two }}>
         <SectionTitle title="Hoje" />
         <PlainList>
@@ -166,7 +168,7 @@ export function HomeBody({ d }: { d: DayDashboard }) {
             onPress={() => setWaterOpen(true)} trailing={<Plus size={20} color={colors.ink} strokeWidth={1.4} />} />
         </PlainList>
       </View>
-
+      } right={
       <View style={{ gap: Spacing.five }}>
         <SectionTitle title="Sua semana" action="Histórico" onAction={() => router.push('/workout/history')} />
         <WeekStrip cells={cells} />
@@ -175,6 +177,7 @@ export function HomeBody({ d }: { d: DayDashboard }) {
             meta={next.day ? dayMeta(next.day) : next.practice ? `${sessionMinutes(SESSIONS[next.practice])} min` : undefined} titleSize={24} style={{ height: 240 }} onPress={goWorkouts} />
         ) : null}
       </View>
+      } />
 
       <View style={{ gap: Spacing.five }}>
         <SectionTitle title="Pausas curtas" action="Ver todas" onAction={goWorkouts} />

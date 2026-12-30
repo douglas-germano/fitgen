@@ -14,6 +14,7 @@ import { type CoverName } from '@/components/cinematic';
 import { LightTitle, PhotoAction, PhotoStory } from '@/components/editorial';
 import { OttoLive } from '@/components/otto-live';
 import { Button, IconButton, Text } from '@/components/ui';
+import { useLayout } from '@/constants/layout';
 import { Radius, Spacing } from '@/constants/theme';
 import { MOODS, suggestionFor, useSetCheckin, type Mood } from '@/lib/checkin';
 import { SESSIONS, sessionMinutes } from '@/lib/sessions';
@@ -54,6 +55,7 @@ export function CheckInSheet({ visible, current, name, workout, onClose, onSkip 
   const Colors = useColors();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
+  const layout = useLayout();
   const reducedMotion = useReducedMotion();
   const set = useSetCheckin();
   const [phase, setPhase] = useState<Phase>('ask');
@@ -110,7 +112,7 @@ export function CheckInSheet({ visible, current, name, workout, onClose, onSkip 
         <Animated.View accessibilityViewIsModal onLayout={drag.onLayout} style={[{
           backgroundColor: Colors.surface, borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg, borderCurve: 'continuous',
           maxHeight: '94%', paddingBottom: insets.bottom + Spacing.five,
-        }, sheet]}>
+        }, layout.sheet, sheet]}>
           <CardTop drag={drag} style={{ paddingTop: Spacing.three, paddingBottom: Spacing.three }} />
           <View style={{ position: 'absolute', top: Spacing.four, right: Spacing.four, zIndex: 1 }}>
             <IconButton icon={X} label="Fechar" onPress={close} />

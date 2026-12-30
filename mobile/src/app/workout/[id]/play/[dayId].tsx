@@ -27,6 +27,7 @@ import {
   HeaderTextButton,
 } from '@/components/ui';
 import { clock, defaultSets, InlineSets, RestCard, usePreviousSets, volumeOf, type SetEntry } from '@/components/workout-session';
+import { useLayout } from '@/constants/layout';
 import { Radius, Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
 import { Motion } from '@/constants/motion';
@@ -63,6 +64,7 @@ function StartOnce({ onStart }: { onStart: () => void }) {
 export default function WorkoutScreen() {
   const Colors = useColors();
   const insets = useSafeAreaInsets();
+  const { gutter, wide } = useLayout();
   const queryClient = useQueryClient();
   const { id, dayId, start: startNow } = useLocalSearchParams<{ id: string; dayId: string; start?: string }>();
   const { data: plan, isLoading, error, refetch } = useWorkoutPlan(id);
@@ -456,7 +458,7 @@ export default function WorkoutScreen() {
         />
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: Spacing.five, gap: Spacing.five }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: Spacing.five, paddingHorizontal: gutter, gap: Spacing.five }} keyboardShouldPersistTaps="handled">
         {other && !started && (
           <ListItem
             icon={Timer}
@@ -469,7 +471,7 @@ export default function WorkoutScreen() {
 
         {/* Cover photo with the day's name, then time · sets · exercises (iPhone "SessionHeader"). */}
         <View style={{ gap: Spacing.four }}>
-          <PhotoStory cover={coverFor(day)} over={started ? 'Em andamento' : 'Pronto para começar'} title={shortTitle(workoutTitle(day))} style={{ height: 200 }} />
+          <PhotoStory cover={coverFor(day)} over={started ? 'Em andamento' : 'Pronto para começar'} title={shortTitle(workoutTitle(day))} style={{ height: wide ? 320 : 200 }} />
           <MetricRow items={[
             { value: started ? clock(elapsed) : `${workoutMinutes(day)}`, unit: started ? undefined : 'min', label: started ? 'Tempo' : 'Estimado' },
             { value: started ? String(doneCount) : String(allSets.length), unit: started ? `/${allSets.length}` : undefined, label: 'Séries' },
@@ -534,7 +536,7 @@ export default function WorkoutScreen() {
         </View>
       </ScrollView>
 
-      <View style={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.three, paddingBottom: insets.bottom + Spacing.three, gap: 10 }}>
+      <View style={{ paddingHorizontal: gutter, paddingTop: Spacing.three, paddingBottom: insets.bottom + Spacing.three, gap: 10 }}>
         {showRest && <RestCard restLeft={restLeft} restTotal={restTotal} onAdjust={adjustRest} onSkip={skipRest} />}
         {waiting > 0 && (
           <Text variant="caption" accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>
@@ -578,6 +580,7 @@ function WorkoutDone({
 }) {
   const Colors = useColors();
   const insets = useSafeAreaInsets();
+  const { gutter } = useLayout();
   const reducedMotion = useReducedMotion();
   const streak = useStreaks().data?.workout_streak;
   const done = Object.values(logs).flat().filter((s) => s.done).length;
@@ -588,7 +591,7 @@ function WorkoutDone({
         <PhotoHero height={440} radius={Radius.lg} cover={coverFor(day)} over="Bom trabalho" title={shortTitle(workoutTitle(day))}
           meta={streak && streak > 1 ? `Treino concluído. São ${streak} dias seguidos.` : 'Treino concluído'} />
         <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(Motion.message)}
-          style={{ paddingHorizontal: Spacing.five, marginTop: Spacing.six, gap: Spacing.five }}>
+          style={{ paddingHorizontal: gutter, marginTop: Spacing.six, gap: Spacing.five }}>
           <MetricRow items={[
             { value: String(Math.max(1, Math.round(stats.duration / 60))), unit: 'min', label: 'Tempo' },
             { value: String(stats.calories), unit: 'kcal', label: 'Calorias' },
@@ -597,7 +600,7 @@ function WorkoutDone({
         </Animated.View>
       </ScrollView>
 
-      <View style={{ paddingHorizontal: Spacing.five, gap: Spacing.three }}>
+      <View style={{ paddingHorizontal: gutter, gap: Spacing.three }}>
         <Button size="lg" icon={Camera} title="Compartilhar na comunidade" onPress={() => router.push({ pathname: '/community/post', params: {
           workout: JSON.stringify({ title: workoutTitle(day), minutes: Math.max(1, Math.round(stats.duration / 60)), kcal: stats.calories, sets: done }),
         } })} />

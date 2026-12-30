@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExerciseThumbnailImage } from '@/components/exercise-thumbnail';
 import { Group, GroupRow } from '@/components/grouped';
 import { Chip, PageSkeleton, QueryError, Row, SearchField, Text, TopBar } from '@/components/ui';
+import { useLayout } from '@/constants/layout';
 import { Spacing } from '@/constants/theme';
 import { useExerciseLibrary } from '@/hooks/queries';
 import { exerciseCaption, filterLibrary, REGIONS, type Region } from '@/lib/exercise-library';
@@ -22,6 +23,7 @@ export default function ExerciseLibraryScreen() {
     workoutDay?: string;
   }>();
   const selecting = !!workoutId && !!workoutDay && (source === 'plan' || source === 'session');
+  const { gutter } = useLayout();
   const library = useExerciseLibrary();
   const [query, setQuery] = useState('');
   const [region, setRegion] = useState<Region>('all');
@@ -79,7 +81,7 @@ export default function ExerciseLibraryScreen() {
         data={items}
         keyExtractor={(ex) => ex.id}
         style={{ flex: 1 }}
-        contentContainerStyle={{ width: '100%', maxWidth: 480 + Spacing.five * 2, alignSelf: 'center', paddingHorizontal: Spacing.five, paddingBottom: insets.bottom + Spacing.six }}
+        contentContainerStyle={{ width: '100%', paddingHorizontal: gutter, paddingBottom: insets.bottom + Spacing.six }}
         contentInsetAdjustmentBehavior="never"
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"

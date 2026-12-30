@@ -9,6 +9,7 @@ import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 're
 import { WorkoutOverlay, type PostWorkout } from '@/components/community';
 import { BackBar, GroupTitle, SCREEN_COLUMN } from '@/components/grouped';
 import { Avatar, Button, Chip, IconButton, Input, Page, Row, Text, LargeTitle } from '@/components/ui';
+import { useLayout } from '@/constants/layout';
 import { Radius, Spacing } from '@/constants/theme';
 import { useCreatePost, useGroups } from '@/hooks/community';
 import { useProfile } from '@/hooks/queries';
@@ -31,6 +32,7 @@ const AUDIENCES: { value: Audience; icon: LucideIcon; title: string; caption: st
 export default function PostScreen() {
   const Colors = useColors();
   const window = useWindowDimensions();
+  const { column } = useLayout();
   const { groupId, workout: workoutParam } = useLocalSearchParams<{ groupId?: string; workout?: string }>();
   const [workout] = useState<PostWorkout | null>(() => {
     try { const w = workoutParam ? JSON.parse(workoutParam) : null; return w && typeof w.title === 'string' ? w : null; } catch { return null; }
@@ -100,7 +102,7 @@ export default function PostScreen() {
     );
 
   // Preview box: full width, but capped in height; centred when the cap wins (9:16).
-  const available = window.width - Spacing.five * 2;
+  const available = Math.min(window.width - Spacing.five * 2, column);
   const aspect = imageAspect(ratio);
   const previewWidth = Math.min(available, PREVIEW_MAX_HEIGHT * aspect);
 

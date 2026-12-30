@@ -6,6 +6,7 @@ import Reanimated, { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CardScroll, CardTail, CardTop, useCardDrag } from '@/components/card-drag';
+import { useLayout } from '@/constants/layout';
 import { Motion } from '@/constants/motion';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useColors } from '@/providers/theme';
@@ -19,6 +20,7 @@ function FeedbackSurface({ request }: { request: FeedbackRequest }) {
   const Colors = useColors();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
+  const { sheet } = useLayout();
   const [progress] = useState(() => new Animated.Value(0));
   const [closing, setClosing] = useState(false);
   const reducedMotion = useReducedMotion();
@@ -59,7 +61,7 @@ function FeedbackSurface({ request }: { request: FeedbackRequest }) {
             maxHeight: '90%', flexShrink: 1, gap: Spacing.five, backgroundColor: Colors.surface,
             borderWidth: 1, borderBottomWidth: 0, borderColor: Colors.line,
             borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg, borderCurve: 'continuous',
-            paddingHorizontal: Spacing.five, paddingBottom: insets.bottom + Spacing.five,
+            paddingHorizontal: Spacing.five, paddingBottom: insets.bottom + Spacing.five, ...sheet,
           }}>
             {/* A card that asks for an answer has no handle: it does not leave with a pull. */}
             <CardTop drag={drag} handle={request.cancelable} style={{ gap: Spacing.five, paddingTop: request.cancelable ? Spacing.three : Spacing.six, marginHorizontal: -Spacing.five, paddingHorizontal: Spacing.five }}>

@@ -1,12 +1,17 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
+import BottomTabs from '@/components/app-tabs-layout';
+import { IS_IPAD } from '@/constants/layout';
 import { useColors } from '@/providers/theme';
 
 /**
  * iPhone tab bar — kept native on purpose (Liquid Glass), tinted with the Cinematic palette.
+ * The iPad moves the native bar to the top, over the page's own bar, so it uses the app's bottom bar instead.
  * Labeled like the Android bar (`app-tabs-layout`); Android and web use their own layout files.
  */
-export default function TabsLayout() {
+export default IS_IPAD ? BottomTabs : PhoneTabs;
+
+function PhoneTabs() {
   const Colors = useColors();
   return (
     <NativeTabs

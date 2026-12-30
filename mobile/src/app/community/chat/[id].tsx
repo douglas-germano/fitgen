@@ -12,6 +12,7 @@ import { ActionMenu } from '@/components/action-menu';
 import { openProfile } from '@/components/community';
 import { GroupAvatar } from '@/components/group-photo';
 import { Avatar, HeaderButton, QueryError, Row, Text } from '@/components/ui';
+import { useLayout } from '@/constants/layout';
 import { fontFor, Radius, Spacing } from '@/constants/theme';
 import { imageUri, useBlockUser, useReport } from '@/hooks/community';
 import {
@@ -55,6 +56,7 @@ function MessagePhoto({ message, onOpen }: { message: DirectMessage; onOpen: (ur
 export default function ChatScreen() {
   const Colors = useColors();
   const insets = useSafeAreaInsets();
+  const { gutter } = useLayout();
   const qc = useQueryClient();
   const { id } = useLocalSearchParams<{ id: string }>();
   const thread = useThread(id);
@@ -142,7 +144,7 @@ export default function ChatScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: Colors.surface, paddingTop: insets.top + Spacing.three }}>
-      <Row style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.three, gap: Spacing.three, alignItems: 'center', borderBottomWidth: 1, borderBottomColor: Colors.line }}>
+      <Row style={{ paddingHorizontal: gutter, paddingBottom: Spacing.three, gap: Spacing.three, alignItems: 'center', borderBottomWidth: 1, borderBottomColor: Colors.line }}>
         <HeaderButton icon={ChevronLeft} label="Voltar" onPress={() => router.canGoBack() ? router.back() : router.replace('/community/messages')} />
         <Pressable onPress={() => isGroup ? t?.group && router.push(`/community/group/${t.group.id}`) : other && openProfile(other.id)} disabled={!t}
           accessibilityRole="button" accessibilityLabel={isGroup ? `Abrir clube ${title}` : `Ver perfil de ${title}`}
@@ -179,7 +181,7 @@ export default function ChatScreen() {
             keyboardShouldPersistTaps="handled"
             onEndReached={older}
             onEndReachedThreshold={0.3}
-            contentContainerStyle={{ paddingHorizontal: Spacing.five, paddingVertical: Spacing.four, gap: 4, flexGrow: 1 }}
+            contentContainerStyle={{ paddingHorizontal: gutter, paddingVertical: Spacing.four, gap: 4, flexGrow: 1 }}
             ListFooterComponent={loadingOlder ? <ActivityIndicator style={{ paddingVertical: Spacing.three }} color={Colors.inkMuted} /> : undefined}
             renderItem={({ item, index }) => {
               const mine = item.sender_id === myId;
@@ -220,7 +222,7 @@ export default function ChatScreen() {
             }}
           />
         )}
-        <View style={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.three, paddingBottom: Spacing.three + insets.bottom, borderTopWidth: 1, borderTopColor: Colors.line, backgroundColor: Colors.surface, gap: Spacing.two }}>
+        <View style={{ paddingHorizontal: gutter, paddingTop: Spacing.three, paddingBottom: Spacing.three + insets.bottom, borderTopWidth: 1, borderTopColor: Colors.line, backgroundColor: Colors.surface, gap: Spacing.two }}>
           {photo && <View style={{ alignSelf: 'flex-start' }}>
             <Image source={{ uri: photo }} contentFit="cover" style={{ width: 72, height: 72, borderRadius: Radius.sm }} />
             <Pressable onPress={() => setPhoto(null)} accessibilityRole="button" accessibilityLabel="Remover foto" hitSlop={8}

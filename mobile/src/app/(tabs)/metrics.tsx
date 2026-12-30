@@ -26,6 +26,7 @@ import { BodyMetricRow, METRIC_KEYS, orderedHistory, type Metric } from '@/compo
 import { Group, GroupRow, HeaderCard } from '@/components/grouped';
 import { useDayDashboard } from '@/components/dashboard-sections';
 import { HairlineProgress, LightTitle, PhotoAction, PhotoStory, PlainList, PlainRow, SectionTitle, WeekStrip } from '@/components/editorial';
+import { Columns } from '@/components/columns';
 import { Radius, Spacing } from '@/constants/theme';
 import { useLogMetrics, useMetricHistory, useRecentRecords, useWorkoutHistory } from '@/hooks/queries';
 import { useDeleteMetric, useMetricEntries, useProgressPhotos, useUpdateMetric, type MetricEntryRow } from '@/hooks/progress';
@@ -69,15 +70,17 @@ export default function MetricsScreen() {
     <View style={{ flex: 1 }}>
     <Page
       tab
+      spread
       topBar={<TopBar action={<HeaderButton icon={Plus} label="Registrar medidas" onPress={() => setSheet({ mode: 'new' })} />} />}
       contentStyle={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: 40, paddingBottom: BUBBLE_CLEARANCE }}
       refreshing={weight.isRefetching || day.isRefetching}
       onRefresh={refresh}>
       <LargeTitle title="Progresso" inBar />
+      <Columns gap={40} left={<>
       <WeekSection day={day} />
       <MonthMovement />
       <PhotosGroup />
-
+      </>} right={<>
       <Group title="Seu corpo">
         {METRIC_KEYS.map((key) => (
           <BodyMetricRow key={key} metric={key} points={histories[key]} fallback={key === 'weight' ? currentWeight : undefined}
@@ -87,6 +90,7 @@ export default function MetricsScreen() {
       <MeasureHistory entries={entries.data ?? []} onEdit={(entry) => setSheet({ mode: 'edit', entry })} />
       <GoalCard start={histories.weight[0]?.value ?? currentWeight} current={currentWeight} target={profile.data?.target_weight_kg ?? undefined} />
       <IndicatorsGroup weight={currentWeight} heightCm={profile.data?.height_cm ?? undefined} bmr={profile.data?.bmr} tdee={profile.data?.tdee} />
+      </>} />
 
       {sheet && <MetricsSheet sheet={sheet} latestWeight={currentWeight} onClose={() => setSheet(null)} />}
     </Page>

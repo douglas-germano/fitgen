@@ -116,11 +116,12 @@ export function coverForText(text: string): CoverName {
 // ---------- Photo ----------
 
 /** Side-lit photo: a cover image, or a dark placeholder with an optional glyph. */
-export function Photo({ cover, icon: Icon, style }: { cover?: CoverName; icon?: LucideIcon; style?: StyleProp<ViewStyle> }) {
+export function Photo({ cover, icon: Icon, style, panoramic = false }: { cover?: CoverName; icon?: LucideIcon; style?: StyleProp<ViewStyle>; /** Across a tablet lying down: so little of the height fits that the crop moves up to keep the face. */ panoramic?: boolean }) {
   const colors = useColors();
   // Reads what is already loaded: a photo never asks the server for the profile itself.
   const female = useProfile(false).data?.gender === 'female';
   const femaleCover = female && cover ? FEMALE_COVERS[cover] : undefined;
+  const top = (cover && (femaleCover ? FEMALE_COVER_TOP : COVER_TOP)[cover]) ?? '28%';
   return (
     <View style={[{ overflow: 'hidden', backgroundColor: colors.photoWarmLow }, style]}>
       <LinearGradient
@@ -132,7 +133,7 @@ export function Photo({ cover, icon: Icon, style }: { cover?: CoverName; icon?: 
       />
       {cover ? (
         // Tall photos with the person in the middle and the face in the upper third: a wide crop keeps the top.
-        <Image source={femaleCover ?? COVERS[cover]} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ left: '50%', top: (femaleCover ? FEMALE_COVER_TOP : COVER_TOP)[cover] ?? '28%' }} accessibilityIgnoresInvertColors />
+        <Image source={femaleCover ?? COVERS[cover]} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ left: '50%', top: panoramic ? `${parseFloat(top) * 0.6}%` : top }} accessibilityIgnoresInvertColors />
       ) : Icon ? (
         <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
           <Icon size={48} color={colors.onBadge} strokeWidth={1.1} opacity={0.8} />
